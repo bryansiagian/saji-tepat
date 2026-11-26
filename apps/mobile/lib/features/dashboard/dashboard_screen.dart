@@ -160,86 +160,47 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 sub: last.produced != null && last.wasted != null && last.produced! > 0 ? pct(last.wasted! / last.produced! * 100) : 'porsi',
                 color: AppColors.wasted)),
       ]),
-      if (last.remaining != null) ...[
-        const SizedBox(height: 10),
-        Panel(
-          padding: const EdgeInsets.all(14),
-          child: Row(children: [
-            const IconBox(Icons.eco_outlined, bg: AppColors.brand50, fg: AppColors.brand, size: 36, iconSize: 18, radius: 10),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${last.remaining} porsi tidak terjual, masih layak', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                const Text('Dicatat terpisah dari yang terbuang', style: TextStyle(color: AppColors.muted, fontSize: 12)),
-              ]),
-            ),
-            Text('${last.remaining}', style: const TextStyle(color: AppColors.unsold, fontWeight: FontWeight.w800, fontSize: 18)),
-          ]),
-        ),
-      ],
       if (last.stockoutMenus > 0) ...[
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: AppColors.accent50, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.accent100)),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const IconBox(Icons.warning_amber_rounded, bg: AppColors.accent100, fg: AppColors.accent700, size: 36, iconSize: 18, radius: 10),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${last.stockoutMenus} menu habis sebelum tutup', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                const SizedBox(height: 3),
-                const Text('Permintaan sebenarnya mungkin lebih tinggi dari yang tercatat. Cek rekomendasi hari ini sebelum memasak.',
-                    style: TextStyle(color: AppColors.ink2, fontSize: 12, height: 1.4)),
-              ]),
-            ),
-          ]),
-        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          const Icon(Icons.info_outline_rounded, size: 15, color: AppColors.accent700),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text('${last.stockoutMenus} menu habis sebelum tutup — rekomendasi hari ini sudah memperhitungkannya',
+                style: const TextStyle(color: AppColors.accent700, fontSize: 12, fontWeight: FontWeight.w600)),
+          ),
+        ]),
       ],
-      const SizedBox(height: 16),
+      const SizedBox(height: 28),
 
       // ---------- Tren 7 hari ----------
+      Row(children: [
+        const Expanded(child: Text('7 hari terakhir', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.2))),
+        if (waste7 != null) Text('Terbuang ${pct(waste7)}', style: const TextStyle(color: AppColors.wasted, fontWeight: FontWeight.w700, fontSize: 12.5)),
+      ]),
+      const SizedBox(height: 12),
       Panel(
-        padding: const EdgeInsets.all(18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Tren 7 hari terakhir', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                Text(last7.isEmpty ? '' : '${dayShort(last7.first.date)} – ${dayShort(last7.last.date)} · porsi per hari',
-                    style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-              ]),
-            ),
-            if (waste7 != null) Pill.red('Terbuang ${pct(waste7)}', icon: Icons.delete_outline_rounded),
-          ]),
-          const SizedBox(height: 16),
-          SizedBox(height: 150, child: _WeekBars(points: last7, today: today)),
-          const SizedBox(height: 14),
-          const Wrap(spacing: 14, runSpacing: 6, children: [
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+        child: Column(children: [
+          SizedBox(height: 140, child: _WeekBars(points: last7, today: today)),
+          const SizedBox(height: 12),
+          const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             _Legend('Terjual', AppColors.sold),
-            _Legend('Sisa layak', AppColors.unsold),
+            SizedBox(width: 14),
+            _Legend('Sisa', AppColors.unsold),
+            SizedBox(width: 14),
             _Legend('Terbuang', AppColors.wasted),
-            _Legend('Habis', AppColors.stockout),
           ]),
         ]),
       ),
-      const SizedBox(height: 26),
+      const SizedBox(height: 22),
 
       // ---------- Aksi cepat ----------
-      const SectionHeader('Aksi cepat'),
-      const SizedBox(height: 12),
-      Row(children: [
-        Expanded(child: _Action(Icons.photo_camera_outlined, 'Scan buku catatan', 'Foto → data otomatis', AppColors.accent50, AppColors.accent700, () => context.push('/scan'))),
-        const SizedBox(width: 10),
-        Expanded(
-            child: _Action(Icons.fact_check_outlined, 'Isi rekap harian', '${_plan.where((i) => i.actual == null).length} menu belum diisi', AppColors.brand50,
-                AppColors.brand, () => homeTab.value = 2)),
-      ]),
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: _Action(Icons.upload_file_outlined, 'Impor CSV', 'Riwayat dari Excel', AppColors.info50, AppColors.infoInk, () => context.push('/impor'))),
-        const SizedBox(width: 10),
-        Expanded(child: _Action(Icons.restaurant_menu_outlined, 'Kelola menu', '${_plan.length} menu aktif', AppColors.warn50, AppColors.warn, () => context.push('/menu'))),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+        _QuickAction(Icons.photo_camera_outlined, 'Scan', AppColors.accent50, AppColors.accent700, () => context.push('/scan')),
+        _QuickAction(Icons.fact_check_outlined, 'Rekap', AppColors.brand50, AppColors.brand, () => homeTab.value = 2),
+        _QuickAction(Icons.upload_file_outlined, 'Impor', AppColors.info50, AppColors.infoInk, () => context.push('/impor')),
+        _QuickAction(Icons.restaurant_menu_outlined, 'Menu', AppColors.warn50, AppColors.warn, () => context.push('/menu')),
       ]),
       const SizedBox(height: 26),
 
@@ -256,14 +217,29 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           if (_plan.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Belum ada menu aktif.', style: TextStyle(color: AppColors.muted))),
         ]),
       ),
-      const SizedBox(height: 26),
-
-      // ---------- Ringkasan 30 hari ----------
-      SectionHeader('Ringkasan $_range hari'),
-      const SizedBox(height: 12),
-      _Summary30(sum: sum),
     ];
   }
+}
+
+class _QuickAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color bg, fg;
+  final VoidCallback onTap;
+  const _QuickAction(this.icon, this.label, this.bg, this.fg, this.onTap);
+  @override
+  Widget build(BuildContext context) => InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Column(children: [
+            Container(width: 54, height: 54, decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18)), child: Icon(icon, color: fg, size: 24)),
+            const SizedBox(height: 6),
+            Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.ink2)),
+          ]),
+        ),
+      );
 }
 
 // =====================================================================
@@ -463,32 +439,6 @@ class _WeekBars extends StatelessWidget {
   }
 }
 
-class _Action extends StatelessWidget {
-  final IconData icon;
-  final String title, sub;
-  final Color bg, fg;
-  final VoidCallback onTap;
-  const _Action(this.icon, this.title, this.sub, this.bg, this.fg, this.onTap);
-  @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: Panel(
-            padding: const EdgeInsets.all(14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              IconBox(icon, bg: bg, fg: fg),
-              const SizedBox(height: 12),
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-              const SizedBox(height: 2),
-              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-            ]),
-          ),
-        ),
-      );
-}
-
 class _PlanRow extends StatelessWidget {
   final Recommendation rec;
   final int index;
@@ -500,8 +450,6 @@ class _PlanRow extends StatelessWidget {
     final ini = words.length >= 2 ? '${words[words.length - 2][0]}${words.last[0]}'.toUpperCase() : rec.menuName.substring(0, 1).toUpperCase();
     final odd = index.isOdd;
     final qty = rec.finalQuantity ?? rec.recommended;
-    // Habis pada hari sejenis terakhir → tanda permintaan bisa lebih tinggi.
-    final stockout = rec.rationale.valuesUsed.isNotEmpty && rec.rationale.valuesUsed.first.stockout;
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -526,7 +474,6 @@ class _PlanRow extends StatelessWidget {
                   const Pill('Isi manual', bg: AppColors.accent50, fg: AppColors.accent700)
                 else
                   const Pill.amber('Perlu dicek'),
-                if (stockout) const Pill.purple('Habis minggu lalu'),
               ]),
             ]),
           ),
@@ -541,96 +488,6 @@ class _PlanRow extends StatelessWidget {
   }
 }
 
-class _Summary30 extends StatelessWidget {
-  final Summary sum;
-  const _Summary30({required this.sum});
-  @override
-  Widget build(BuildContext context) {
-    final t = sum.totals;
-    Widget kpi(String label, String value, String sub, Color c) => Expanded(
-          child: Panel(
-            padding: const EdgeInsets.all(14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Dot(c),
-                const SizedBox(width: 6),
-                Text(label, style: const TextStyle(color: AppColors.ink2, fontSize: 12)),
-              ]),
-              const SizedBox(height: 6),
-              Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
-              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 11.5, fontWeight: FontWeight.w600)),
-            ]),
-          ),
-        );
-    final menus = [...sum.perMenu]..sort((a, b) => (b.t.wasteRate ?? 0).compareTo(a.t.wasteRate ?? 0));
-    return Column(children: [
-      Row(children: [
-        kpi('Diproduksi', num0(t.produced), 'porsi', AppColors.produced),
-        const SizedBox(width: 10),
-        kpi('Terjual', num0(t.sold), '${pct(t.sellThrough)} terserap', AppColors.sold),
-      ]),
-      const SizedBox(height: 10),
-      Row(children: [
-        kpi('Terbuang', num0(t.wasted), '${pct(t.wasteRate)}${t.wasteCostIdr != null ? ' · ±${idr(t.wasteCostIdr)}' : ''}', AppColors.wasted),
-        const SizedBox(width: 10),
-        kpi('Stok habis', '${t.stockoutDays}×', 'menu × hari', AppColors.stockout),
-      ]),
-      const SizedBox(height: 12),
-      Panel(
-        padding: EdgeInsets.zero,
-        child: Column(children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 14, 16, 10),
-            child: Row(children: [
-              Expanded(child: Text('Per menu', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
-              Text('Urut: terbuang tertinggi', style: TextStyle(color: AppColors.muted, fontSize: 12)),
-            ]),
-          ),
-          Container(
-            color: AppColors.surface2,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: const Row(children: [
-              Expanded(child: Text('MENU', style: _th)),
-              SizedBox(width: 60, child: Text('TERJUAL', textAlign: TextAlign.right, style: _th)),
-              SizedBox(width: 56, child: Text('BUANG', textAlign: TextAlign.right, style: _th)),
-              SizedBox(width: 44, child: Text('HABIS', textAlign: TextAlign.right, style: _th)),
-            ]),
-          ),
-          for (var i = 0; i < menus.length; i++)
-            Container(
-              decoration: BoxDecoration(
-                color: i == 0 && (menus[i].t.wasteRate ?? 0) >= 5 ? AppColors.danger50 : null,
-                border: const Border(top: BorderSide(color: AppColors.line2)),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(menus[i].menuName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                    Text('Diproduksi ${num0(menus[i].t.producedKnown > 0 ? menus[i].t.produced : null)}', style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
-                  ]),
-                ),
-                SizedBox(width: 60, child: Text(num0(menus[i].t.sold), textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
-                SizedBox(
-                  width: 56,
-                  child: Text(pct(menus[i].t.wasteRate),
-                      textAlign: TextAlign.right,
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: (menus[i].t.wasteRate ?? 0) >= 5 ? AppColors.danger : AppColors.ink)),
-                ),
-                SizedBox(
-                  width: 44,
-                  child: Text('${menus[i].t.stockoutDays}×',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: menus[i].t.stockoutDays >= 3 ? AppColors.stockout : AppColors.ink2)),
-                ),
-              ]),
-            ),
-        ]),
-      ),
-    ]);
-  }
-}
-
 /// Nama sapaan: "Bu Sari" tetap utuh, "Rina Wulandari" → "Rina".
 String _callName(String full) {
   final w = full.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
@@ -638,5 +495,3 @@ String _callName(String full) {
   const honor = {'bu', 'ibu', 'pak', 'bapak', 'mas', 'mbak', 'kak', 'bang'};
   return honor.contains(w.first.toLowerCase()) && w.length > 1 ? '${w[0]} ${w[1]}' : w.first;
 }
-
-const _th = TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.muted);

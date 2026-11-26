@@ -72,7 +72,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final open = (_records ?? []).where((r) => !r.isClosed).toList();
     final sold = open.fold<int>(0, (a, r) => a + (r.sold ?? 0));
     final wasted = open.fold<int>(0, (a, r) => a + (r.wasted ?? 0));
-    final stockout = open.where((r) => r.stockout == true).length;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -80,11 +79,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           onRefresh: _load,
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
             Row(children: [
-              const Expanded(
+              Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Riwayat', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
-                  SizedBox(height: 2),
-                  Text('Rekap per menu per hari', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                  const Text('Riwayat', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                  const SizedBox(height: 2),
+                  Text('${num0(sold)} terjual · ${num0(wasted)} terbuang · $_days hari', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                 ]),
               ),
               FilledButton.icon(
@@ -94,31 +93,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 label: const Text('Tambah'),
               ),
             ]),
-            const SizedBox(height: 14),
-            // ---------- Cara menambah data ----------
-            Row(children: [
-              Expanded(
-                child: _AddWay(Icons.photo_camera_outlined, 'Scan buku', AppColors.accent50, AppColors.accent700, () => context.push('/scan').then((_) => _load())),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _AddWay(Icons.upload_file_outlined, 'Impor CSV', AppColors.info50, AppColors.infoInk, () => context.push('/impor').then((_) => _load())),
-              ),
-            ]),
-            const SizedBox(height: 14),
-            // ---------- Ringkasan ----------
-            Panel(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-              child: Row(children: [
-                _sumCell('Hari tercatat', '${groups.values.where((g) => g.any((r) => !r.isClosed)).length}', '/ $_days hari', AppColors.brand),
-                _divider(),
-                _sumCell('Terjual', num0(sold), 'porsi', AppColors.sold),
-                _divider(),
-                _sumCell('Terbuang', num0(wasted), 'porsi', AppColors.wasted),
-                _divider(),
-                _sumCell('Habis', '$stockout', '× menu', AppColors.stockout),
-              ]),
-            ),
             const SizedBox(height: 14),
             SizedBox(
               height: 38,
@@ -178,17 +152,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       ),
     );
   }
-
-  Widget _sumCell(String label, String value, String unit, Color c) => Expanded(
-        child: Column(children: [
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.muted, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 2),
-          Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: c, letterSpacing: -0.3)),
-          Text(unit, style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
-        ]),
-      );
-
-  Widget _divider() => Container(width: 1, height: 36, color: AppColors.line);
 
   Widget _chip(String label, bool on, VoidCallback onTap) => Padding(
         padding: const EdgeInsets.only(right: 8),
@@ -268,32 +231,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         const SizedBox(width: 4),
         Text(t, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
       ]);
-}
-
-class _AddWay extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color bg, fg;
-  final VoidCallback onTap;
-  const _AddWay(this.icon, this.label, this.bg, this.fg, this.onTap);
-  @override
-  Widget build(BuildContext context) => Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            child: Row(children: [
-              Icon(icon, size: 20, color: fg),
-              const SizedBox(width: 8),
-              Expanded(child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: fg, fontSize: 13.5))),
-              Icon(Icons.chevron_right_rounded, size: 18, color: fg),
-            ]),
-          ),
-        ),
-      );
 }
 
 /// Lembar tambah/ubah satu rekap.

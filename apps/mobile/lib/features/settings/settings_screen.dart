@@ -58,81 +58,152 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  IconData _icon(String t) {
+    if (t.startsWith('auth.login')) return Icons.login_rounded;
+    if (t.startsWith('auth')) return Icons.person_add_alt_rounded;
+    if (t.startsWith('store')) return Icons.tune_rounded;
+    if (t.startsWith('menu')) return Icons.restaurant_menu_rounded;
+    if (t.contains('delete')) return Icons.delete_outline_rounded;
+    if (t.startsWith('daily_record')) return Icons.edit_note_rounded;
+    if (t.startsWith('import')) return Icons.upload_file_outlined;
+    if (t.startsWith('recommendation')) return Icons.event_available_outlined;
+    if (t.startsWith('ledger')) return Icons.photo_camera_outlined;
+    return Icons.science_outlined;
+  }
+
+  (Color, Color) _tone(String t) {
+    if (t.contains('delete') || t.contains('deactivated')) return (AppColors.danger50, AppColors.danger);
+    if (t.contains('update') || t.startsWith('ledger')) return (AppColors.accent50, AppColors.accent700);
+    if (t.startsWith('auth') || t.startsWith('store')) return (AppColors.info50, AppColors.infoInk);
+    if (t.startsWith('seed')) return (AppColors.surface2, AppColors.ink2);
+    return (AppColors.brand50, AppColors.brand);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(sessionProvider);
+    final storeName = s.store?.name ?? '';
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
-        Panel(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Toko', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            const SizedBox(height: 12),
-            TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nama usaha')),
-            const SizedBox(height: 16),
+      body: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 32), children: [
+        // ---------- Profil ----------
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.brand700, AppColors.brand]),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Expanded(child: Text('Buffer produksi', style: TextStyle(fontWeight: FontWeight.w700))),
+              Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: AppColors.accent100, borderRadius: BorderRadius.circular(14)),
+                child: Text(
+                  storeName.replaceFirst(RegExp(r'^(warung makan|warung|kantin|katering|rumah makan)\s+', caseSensitive: false), '').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join(),
+                  style: const TextStyle(color: AppColors.accent700, fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(storeName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                  Text('${s.user?.name ?? ''} · ${s.user?.email ?? ''}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5)),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+              child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.verified_user_outlined, color: Colors.white, size: 16),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text('Data toko terisolasi di server. Foto buku dihapus otomatis sesuai kebijakan retensi.',
+                      style: TextStyle(color: Colors.white, fontSize: 12, height: 1.4)),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        // ---------- Toko ----------
+        Panel(
+          padding: const EdgeInsets.all(18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Row(children: [
+              IconBox(Icons.storefront_outlined, bg: AppColors.brand50, fg: AppColors.brand, size: 36, iconSize: 18, radius: 10),
+              SizedBox(width: 10),
+              Text('Toko', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            ]),
+            const SizedBox(height: 16),
+            const FieldLabel('Nama usaha'),
+            TextField(controller: _name),
+            const SizedBox(height: 18),
+            Row(children: [
+              const Expanded(child: Text('Buffer produksi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.ink2))),
               Pill.green('${_buffer.round()}%'),
             ]),
             Slider(value: _buffer, min: 0, max: 30, divisions: 30, onChanged: (v) => setState(() => _buffer = v)),
-            const Text('Ditambahkan di atas estimasi statistik. Lebih besar = lebih jarang kehabisan, tetapi potensi sisa bertambah.',
-                style: TextStyle(color: AppColors.muted, fontSize: 12)),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: _busy ? null : _save, child: const Text('Simpan')),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: AppColors.accent50, borderRadius: BorderRadius.circular(12)),
+              child: Text('Contoh: estimasi 40 porsi → disarankan ${(40 * (1 + _buffer / 100)).ceil()} porsi',
+                  style: const TextStyle(color: AppColors.accent700, fontSize: 12.5, fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(height: 8),
+            const Text('Lebih besar = lebih jarang kehabisan, tetapi potensi sisa bertambah.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            const SizedBox(height: 14),
+            FilledButton(onPressed: _busy ? null : _save, child: const Text('Simpan pengaturan')),
           ]),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Panel(
           padding: EdgeInsets.zero,
           child: Column(children: [
             ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: Text(s.user?.name ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(s.user?.email ?? ''),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.dns_outlined),
-              title: const Text('Alamat server'),
+              leading: const IconBox(Icons.dns_outlined, bg: AppColors.info50, fg: AppColors.infoInk, size: 36, iconSize: 18, radius: 10),
+              title: const Text('Alamat server', style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(Api.I.baseUrl, style: const TextStyle(fontSize: 12)),
+              trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
               onTap: () async {
                 await showServerDialog(context);
                 setState(() {});
               },
             ),
-            const Divider(),
-            const ListTile(
-              leading: Icon(Icons.verified_user_outlined),
-              title: Text('Privasi data'),
-              subtitle: Text('Data toko terisolasi di server. Foto buku dihapus otomatis sesuai kebijakan retensi.', style: TextStyle(fontSize: 12)),
-            ),
-            const Divider(),
+            const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.logout, color: AppColors.danger),
+              leading: const IconBox(Icons.logout_rounded, bg: AppColors.danger50, fg: AppColors.danger, size: 36, iconSize: 18, radius: 10),
               title: const Text('Keluar', style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700)),
               onTap: () => ref.read(sessionProvider.notifier).logout(),
             ),
           ]),
         ),
-        const SizedBox(height: 18),
-        Text('Log audit', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 22),
+        const SectionHeader('Log audit'),
         const Text('Aktivitas terakhir, termasuk perubahan data riwayat.', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Panel(
           padding: EdgeInsets.zero,
           child: Column(children: [
             if (_events.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Belum ada aktivitas.', style: TextStyle(color: AppColors.muted))),
             for (final (i, e) in _events.take(40).indexed) ...[
-              if (i > 0) const Divider(),
-              ListTile(
-                dense: true,
-                leading: Icon(
-                  Icons.circle,
-                  size: 10,
-                  color: '${e['type']}'.contains('delete') ? AppColors.danger : '${e['type']}'.contains('update') ? AppColors.accent : AppColors.brand,
-                ),
-                title: Text(_label[e['type']] ?? '${e['type']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${e['actor_name'] ?? 'Sistem'} · ${dateTime(e['created_at'])}'),
+              if (i > 0) const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Row(children: [
+                  IconBox(_icon('${e['type']}'), bg: _tone('${e['type']}').$1, fg: _tone('${e['type']}').$2, size: 34, iconSize: 17, radius: 10),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(_label[e['type']] ?? '${e['type']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                      Text('${e['actor_name'] ?? 'Sistem'} · ${dateTime(e['created_at'])}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                    ]),
+                  ),
+                ]),
               ),
             ],
           ]),

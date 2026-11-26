@@ -74,16 +74,16 @@ async function finish(to: string) {
 }
 
 const choices = [
-  { icon: FileSpreadsheet, title: 'Saya punya CSV / Excel', text: 'Unggah file, cek pratinjau, lalu simpan.', to: '/impor' },
-  { icon: Table2, title: 'Isi manual', text: 'Isi tabel tanggal × terjual/diproduksi/terbuang.', to: '/riwayat?isi=1' },
-  { icon: BookOpenText, title: 'Saya punya buku catatan', text: 'Foto halaman buku lewat aplikasi Android SajiTepat (Smart Ledger Scan).', to: '/riwayat?scan=1' },
-  { icon: Sparkles, title: 'Mulai tanpa histori', text: 'Rencanakan manual dulu; rekomendasi muncul setelah 7 hari data.', to: '/rencana' },
+  { icon: FileSpreadsheet, title: 'Saya punya CSV / Excel', text: 'Unggah file, cek pratinjau, lalu simpan.', to: '/impor', tone: 't-blue' },
+  { icon: Table2, title: 'Isi manual', text: 'Isi tabel tanggal × terjual/diproduksi/terbuang.', to: '/riwayat?isi=1', tone: 't-green' },
+  { icon: BookOpenText, title: 'Saya punya buku catatan', text: 'Foto halaman buku lewat aplikasi Android SajiTepat (Smart Ledger Scan).', to: '/riwayat?scan=1', tone: 't-orange' },
+  { icon: Sparkles, title: 'Mulai tanpa histori', text: 'Rencanakan manual dulu; rekomendasi muncul setelah 7 hari data.', to: '/rencana', tone: 't-purple' },
 ]
 </script>
 
 <template>
   <div class="ob">
-    <header class="ob-head"><Logo /></header>
+    <header class="ob-head"><Logo :size="38" /><span class="ob-step">Langkah {{ step }} dari 3</span></header>
     <div class="ob-body">
       <ol class="steps">
         <li v-for="s in steps" :key="s.n" :class="{ done: step > s.n, on: step === s.n }">
@@ -106,6 +106,7 @@ const choices = [
               <input id="buf" v-model.number="buffer" type="range" min="0" max="30" step="1" class="range" />
               <span class="badge green num">{{ buffer }}%</span>
             </div>
+            <div class="example">Contoh: estimasi <b class="num">40</b> porsi → disarankan <b class="num">{{ Math.ceil(40 * (1 + buffer / 100)) }}</b> porsi</div>
             <span class="hint">Tambahan di atas estimasi untuk mengurangi risiko kehabisan. 0% = tanpa cadangan. Bisa diubah kapan saja.</span>
           </div>
           <div class="field">
@@ -143,7 +144,7 @@ const choices = [
         <p class="muted">Pilih salah satu. Anda tetap bisa memakai cara lain nanti.</p>
         <div class="choices">
           <button v-for="c in choices" :key="c.title" class="choice" :disabled="busy" @click="finish(c.to)">
-            <span class="ci"><component :is="c.icon" :size="22" /></span>
+            <span class="ci" :class="c.tone"><component :is="c.icon" :size="22" /></span>
             <span><b>{{ c.title }}</b><small>{{ c.text }}</small></span>
             <ArrowRight :size="18" class="go" />
           </button>
@@ -156,16 +157,20 @@ const choices = [
 
 <style scoped>
 .ob { min-height: 100vh; background: radial-gradient(80% 60% at 100% 0%, #fdf0e8 0%, transparent 60%), var(--bg); }
-.ob-head { padding: 20px 28px; }
+.ob-head { padding: 20px 28px; display: flex; align-items: center; justify-content: space-between; }
+.ob-step { font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+.example { padding: 10px 12px; border-radius: 12px; background: var(--accent-50); color: var(--accent-700); font-size: 0.84rem; }
+.example b { color: var(--ink); }
 .ob-body { max-width: 640px; margin: 0 auto; padding: 8px 16px 60px; }
 .steps { list-style: none; display: flex; gap: 8px; padding: 0; margin: 0 0 18px; }
 .steps li { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 650; color: var(--muted); padding: 8px 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
 .steps li.on { border-color: var(--brand); color: var(--brand-700); }
 .steps li.done { color: var(--brand-700); background: var(--brand-50); border-color: var(--brand-100); }
 .bubble { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--line-2); flex: none; }
-.on .bubble, .done .bubble { background: var(--brand); color: #fff; }
-.panel { padding: 28px; }
-.panel h1 { font-size: 1.45rem; }
+.on .bubble { background: var(--brand); color: #fff; box-shadow: 0 0 0 4px var(--brand-50); }
+.done .bubble { background: var(--brand-100); color: var(--brand); }
+.panel { padding: 32px; border-radius: 24px; }
+.panel h1 { font-size: 1.6rem; letter-spacing: -0.03em; }
 .panel > .muted { margin-top: 6px; }
 .form { margin-top: 22px; }
 .range { flex: 1; accent-color: var(--brand); }
@@ -181,7 +186,11 @@ const choices = [
 .choice:hover { border-color: var(--brand); box-shadow: var(--shadow); }
 .choice b { display: block; font-size: 0.98rem; }
 .choice small { color: var(--muted); }
-.ci { width: 46px; height: 46px; border-radius: 14px; background: var(--brand-50); color: var(--brand); display: grid; place-items: center; flex: none; }
+.ci { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; flex: none; }
+.t-blue { background: var(--info-50); color: var(--info); }
+.t-green { background: var(--brand-50); color: var(--brand); }
+.t-orange { background: var(--accent-50); color: var(--accent-700); }
+.t-purple { background: var(--stockout-50); color: var(--c-stockout); }
 .go { margin-left: auto; color: var(--muted); flex: none; }
 .back { margin-top: 16px; }
 @media (max-width: 520px) { .menu-row .price { width: 110px; } .panel { padding: 20px; } }

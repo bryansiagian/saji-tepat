@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/api.dart';
 import '../../core/format.dart';
@@ -182,34 +181,27 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
               const Panel(child: EmptyView(icon: Icons.restaurant_menu, title: 'Belum ada menu', text: 'Tambahkan menu di Lainnya → Menu.'))
             else ...[
               for (var k = 0; k < _rows.length; k++) Padding(padding: const EdgeInsets.only(bottom: 12), child: _card(_rows[k], k)),
-              const SizedBox(height: 4),
-              Material(
-                color: AppColors.accent50,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppColors.accent100)),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => context.push('/scan'),
-                  child: const Padding(
-                    padding: EdgeInsets.all(14),
-                    child: Row(children: [
-                      IconBox(Icons.photo_camera_outlined, bg: AppColors.accent100, fg: AppColors.accent700, size: 36, iconSize: 18, radius: 10),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('Masih di buku catatan?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                          Text('Foto halamannya, kami isi otomatis', style: TextStyle(color: AppColors.ink2, fontSize: 12)),
-                        ]),
-                      ),
-                      Icon(Icons.chevron_right_rounded, color: AppColors.accent700),
-                    ]),
-                  ),
-                ),
-              ),
             ],
           ]),
         ),
       ),
     );
+  }
+
+  Future<void> _editNote(RecordInput i) async {
+    final c = TextEditingController(text: i.note ?? '');
+    final v = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Catatan'),
+        content: TextField(controller: c, autofocus: true, maxLength: 500, decoration: const InputDecoration(hintText: 'Mis. hujan seharian, ada acara')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: const Text('Simpan')),
+        ],
+      ),
+    );
+    if (v != null) setState(() => i.note = v.isEmpty ? null : v);
   }
 
   Widget _status(_Row r, Map<String, String> e) {
@@ -223,18 +215,6 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
   Widget _card(_Row r, int index) {
     final i = r.input;
     final e = _err[i.menuId] ?? const {};
-    final u = unsold(i.produced, i.sold);
-    final rem = u != null && i.wasted != null ? u - i.wasted! : null;
-    String? summary;
-    if (e.isEmpty && u != null) {
-      if (u == 0) {
-        summary = i.stockout == true ? 'Semua terjual. Rekomendasi berikutnya akan memperhitungkan stok habis.' : 'Semua porsi terjual.';
-      } else if (rem == null) {
-        summary = 'Tidak terjual $u porsi. Isi “terbuang” agar sisa layak bisa dihitung.';
-      } else {
-        summary = 'Tidak terjual $u porsi · ${rem < 0 ? 0 : rem} masih layak, ${i.wasted} terbuang.';
-      }
-    }
     final errText = e.values.join(' ');
     return Container(
       decoration: BoxDecoration(
@@ -252,7 +232,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(r.menuName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                 Text(
-                  '${r.plan != null ? 'Rencana ${r.plan} porsi' : 'Belum ada rencana'}${r.source != null ? ' · ${sourceLabel[r.source] ?? r.source}' : ''}',
+                  r.plan != null ? 'Rencana ${r.plan} porsi' : 'Belum ada rencana',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: AppColors.muted, fontSize: 12),
@@ -285,7 +265,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
                 child: TextButton(
                   style: TextButton.styleFrom(padding: const EdgeInsets.only(top: 6), visualDensity: VisualDensity.compact),
                   onPressed: () => setState(() => i.produced = r.plan),
-                  child: Text('Isi “diproduksi” dari rencana (${r.plan})', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  child: Text('Pakai rencana (${r.plan})', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
                 ),
               ),
             if (errText.isNotEmpty) ...[
@@ -296,57 +276,22 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
                 Expanded(child: Text(errText, style: const TextStyle(color: AppColors.danger, fontSize: 12.5, fontWeight: FontWeight.w700))),
               ]),
             ],
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-              decoration: BoxDecoration(color: i.stockout == true ? AppColors.stockout50 : AppColors.surface2, borderRadius: BorderRadius.circular(12)),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Stok habis sebelum tutup?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                    Text(
-                      i.stockout == true ? 'Ya, habis lebih awal' : i.stockout == false ? 'Tidak, masih ada sisa' : 'Belum diketahui',
-                      style: TextStyle(fontSize: 12, color: i.stockout == true ? AppColors.stockout : AppColors.muted),
-                    ),
-                  ]),
-                ),
-                TriStateChips(value: i.stockout, enabled: !i.isClosed, onChanged: (v) => setState(() => i.stockout = v)),
-              ]),
-            ),
-            if (summary != null) ...[
-              const SizedBox(height: 10),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Icon(Icons.eco_outlined, size: 16, color: AppColors.brand),
-                const SizedBox(width: 6),
-                Expanded(child: Text(summary, style: const TextStyle(color: AppColors.ink2, fontSize: 12.5, height: 1.4))),
-              ]),
-            ],
-            const SizedBox(height: 10),
-            const Divider(height: 1),
+            const SizedBox(height: 14),
+            Row(children: [
+              const Expanded(child: Text('Stok habis?', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.ink2))),
+              TriStateChips(value: i.stockout, enabled: !i.isClosed, onChanged: (v) => setState(() => i.stockout = v)),
+            ]),
             const SizedBox(height: 6),
             Row(children: [
-              Expanded(
-                child: TextFormField(
-                  key: ValueKey('note-${i.menuId}-$_date'),
-                  initialValue: i.note,
-                  maxLength: 500,
-                  style: const TextStyle(fontSize: 13.5),
-                  decoration: const InputDecoration(
-                    hintText: 'Catatan (opsional)',
-                    hintStyle: TextStyle(fontSize: 13.5, color: AppColors.muted),
-                    isDense: true,
-                    counterText: '',
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    prefixIcon: Icon(Icons.edit_note_rounded, size: 20),
-                  ),
-                  onChanged: (v) => i.note = v,
-                ),
+              TextButton.icon(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact, foregroundColor: AppColors.muted),
+                onPressed: () => _editNote(i),
+                icon: Icon((i.note ?? '').isEmpty ? Icons.add_rounded : Icons.edit_note_rounded, size: 18),
+                label: Text((i.note ?? '').isEmpty ? 'Catatan' : i.note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
               ),
-              const Text('Tutup', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.ink2)),
-              Switch(value: i.isClosed, onChanged: (v) => setState(() => i.isClosed = v)),
+              const Spacer(),
+              const Text('Tutup', style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+              Transform.scale(scale: 0.8, child: Switch(value: i.isClosed, onChanged: (v) => setState(() => i.isClosed = v))),
             ]),
             if (e['is_closed'] != null) Text(e['is_closed']!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
           ]),

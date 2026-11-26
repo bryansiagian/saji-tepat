@@ -299,7 +299,7 @@ class _RecDetailState extends State<_RecDetail> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _recCard(r),
       const SizedBox(height: 16),
-      if (!it.isCold) ...[_whyCard(r), const SizedBox(height: 16)],
+      if (!it.isCold && _why) ...[_whyCard(r), const SizedBox(height: 16)],
       if (it.decided) _decidedCard() else _decideCard(),
       if (it.actual != null) ...[
         const SizedBox(height: 12),
@@ -344,13 +344,8 @@ class _RecDetailState extends State<_RecDetail> {
           Text(r.summary, style: const TextStyle(color: AppColors.ink2, fontSize: 13, height: 1.4)),
         ],
         if (!it.isCold && r.min != null && r.max != null) ...[
-          const SizedBox(height: 14),
-          Row(children: [
-            const Expanded(child: Text('Rentang data dipakai', style: TextStyle(color: AppColors.muted, fontSize: 12))),
-            Text('${r.min} – ${r.max} porsi', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-          ]),
-          const SizedBox(height: 8),
-          _RangeBar(min: r.min!, max: r.max!, rec: it.recommended ?? r.max!),
+          const SizedBox(height: 4),
+          Text('Biasanya terjual ${r.min}–${r.max} porsi', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
         ],
         if (!it.isCold && values.isNotEmpty) ...[
           const SizedBox(height: 16),
@@ -368,37 +363,18 @@ class _RecDetailState extends State<_RecDetail> {
                   _histBar('${it.recommended}', (it.recommended ?? 0) / maxV, dayShort(it.targetDate), AppColors.accent, rec: true),
                 ]),
               ),
-              const SizedBox(height: 10),
-              const Wrap(spacing: 12, runSpacing: 4, children: [
-                _Leg('Terjual', AppColors.brand),
-                _Leg('Habis terjual', AppColors.stockout),
-                _Leg('Rekomendasi', AppColors.accent),
-              ]),
             ]),
           ),
         ],
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
-            onPressed: () => setState(() => _why = !_why),
-            icon: Icon(_why ? Icons.expand_less : Icons.expand_more, size: 18),
-            label: const Text('Detail perhitungan', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-          ),
-        ),
-        if (_why)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.line2)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _row('Rumus', r.formula),
-              _row('Hari valid', '${r.validDays} hari (${dayShort(r.windowFrom)} – ${dayShort(r.windowTo)})'),
-              if (!it.isCold) _row('Data dipakai', '${r.observationsUsed} hari · min ${r.min} · maks ${r.max} · rata-rata ${num1(r.mean)}'),
-              _row('Buffer', '${r.bufferPercent}%${r.capacity != null ? ' · kapasitas ${r.capacity}' : ''}'),
-              _row('Stok habis', '${r.stockoutDays} hari (${r.excludedStockoutDays} dikeluarkan) · ${r.unknownStockoutDays} tidak diketahui'),
-              _row('Hari tutup', '${r.closedDays} (tidak dihitung)'),
-            ]),
+        if (!it.isCold)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+              onPressed: () => setState(() => _why = !_why),
+              icon: Icon(_why ? Icons.expand_less : Icons.expand_more, size: 18),
+              label: Text('Kenapa ${it.recommended} porsi?', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            ),
           ),
       ]),
     );
@@ -435,7 +411,10 @@ class _RecDetailState extends State<_RecDetail> {
                 'Penjualan di hari itu hanya batas bawah permintaan${r.excludedStockoutDays > 0 ? ', ${r.excludedStockoutDays} hari tidak dipakai' : ''}.'),
           _reasonRow(Icons.info_outline_rounded, AppColors.info50, AppColors.infoInk,
               'Buffer ${r.bufferPercent}%${r.bufferPortions > 0 ? ' (+${r.bufferPortions} porsi)' : ''}', 'Angka bisa kamu ubah. Data riwayat tidak ikut berubah.'),
-          for (final w in r.warnings) Padding(padding: const EdgeInsets.only(top: 4), child: AlertBox.warn(w)),
+          for (final w in r.warnings) Padding(padding: const EdgeInsets.only(bottom: 10), child: AlertBox.warn(w)),
+          const Divider(height: 20),
+          _row('Rumus', r.formula),
+          _row('Data dipakai', '${r.observationsUsed} hari · ${dayShort(r.windowFrom)} – ${dayShort(r.windowTo)}'),
         ]),
       );
 
@@ -552,50 +531,4 @@ class _RecDetailState extends State<_RecDetail> {
           Text(v, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
         ]),
       );
-}
-
-class _RangeBar extends StatelessWidget {
-  final int min, max, rec;
-  const _RangeBar({required this.min, required this.max, required this.rec});
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final lo = min < rec ? min : rec;
-        final hi = max > rec ? max : rec;
-        final span = (hi - lo) == 0 ? 1 : hi - lo;
-        final w = box.maxWidth;
-        double x(int v) => (v - lo) / span * w;
-        return SizedBox(
-          height: 16,
-          child: Stack(clipBehavior: Clip.none, children: [
-            Positioned(left: 0, right: 0, top: 3, child: Container(height: 10, decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(99)))),
-            Positioned(
-              left: x(min),
-              width: (x(max) - x(min)).clamp(4, w),
-              top: 3,
-              child: Container(height: 10, decoration: BoxDecoration(color: AppColors.brand100, borderRadius: BorderRadius.circular(99))),
-            ),
-            Positioned(
-              left: (x(rec) - 8).clamp(-2, w - 14),
-              top: 0,
-              child: Container(
-                width: 16,
-                height: 16,
-                decoration: BoxDecoration(color: AppColors.brand, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)),
-              ),
-            ),
-          ]),
-        );
-      });
-}
-
-class _Leg extends StatelessWidget {
-  final String label;
-  final Color color;
-  const _Leg(this.label, this.color);
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Dot(color),
-        const SizedBox(width: 5),
-        Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.ink2)),
-      ]);
 }

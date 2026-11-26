@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:sajitepat/core/models.dart';
+import 'package:sajitepat/features/onboarding/onboarding_screen.dart';
 import 'package:sajitepat/features/scan/scan_review_screen.dart';
 import 'package:sajitepat/widgets/common.dart';
 
@@ -59,5 +60,16 @@ void main() {
     await tester.tap(find.byIcon(Icons.remove_rounded));
     await tester.pump();
     expect(v, 0);
+  });
+
+  testWidgets('Onboarding langkah 1 tampil tanpa overflow di 360px', (tester) async {
+    tester.view.physicalSize = const Size(360 * 3, 800 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: OnboardingScreen())));
+    await tester.pump();
+    expect(find.text('Kenalkan usahamu'), findsOneWidget);
+    expect(find.textContaining('disarankan 40 porsi'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
