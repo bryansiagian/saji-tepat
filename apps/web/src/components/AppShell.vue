@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  LayoutDashboard, CalendarDays, ClipboardCheck, History, Upload, UtensilsCrossed, Settings, LogOut, Menu as MenuIcon, X, FlaskConical, Camera,
+  LayoutDashboard, CalendarDays, ClipboardCheck, History, Upload, UtensilsCrossed, Settings, LogOut, Menu as MenuIcon, X, Camera, Store,
 } from 'lucide-vue-next'
 import Logo from './Logo.vue'
 import { useAuth } from '../stores/auth'
@@ -31,16 +31,6 @@ const groups = [
 ]
 const nav = groups.flatMap((g) => g.items)
 const bottomNav = computed(() => nav.filter((n) => ['/', '/rencana', '/rekap', '/riwayat', '/menu'].includes(n.to)))
-const storeInitials = computed(() =>
-  (auth.store?.name || '?')
-    .replace(/^(warung makan|warung|kantin|katering|rumah makan)\s+/i, '')
-    .split(/\s+/)
-    .map((w) => w[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase(),
-)
 
 async function logout() {
   await auth.logout()
@@ -56,13 +46,12 @@ async function logout() {
         <button class="btn btn-ghost btn-icon close" aria-label="Tutup menu" @click="open = false"><X :size="18" /></button>
       </div>
       <RouterLink to="/pengaturan" class="store" title="Pengaturan toko" @click="open = false">
-        <span class="store-av">{{ storeInitials }}</span>
+        <span class="store-av"><Store :size="18" /></span>
         <span class="store-text">
           <span class="store-name">{{ auth.store?.name }}</span>
-          <span class="store-sub">{{ auth.user?.name }} · {{ auth.store?.timezone }}</span>
+          <span class="store-sub">{{ auth.user?.name }}</span>
         </span>
       </RouterLink>
-      <span v-if="auth.isSimulation" class="simulasi-tag sim"><FlaskConical :size="12" /> Data simulasi</span>
       <nav>
         <div v-for="g in groups" :key="g.title" class="group">
           <div class="group-title">{{ g.title }}</div>
@@ -89,7 +78,6 @@ async function logout() {
       <header class="topbar">
         <button class="btn btn-ghost btn-icon" aria-label="Buka menu" @click="open = true"><MenuIcon :size="20" /></button>
         <Logo :size="30" />
-        <span v-if="auth.isSimulation" class="simulasi-tag"><FlaskConical :size="12" /> Simulasi</span>
       </header>
       <RouterView v-slot="{ Component }">
         <Transition name="fade" mode="out-in">
@@ -121,11 +109,10 @@ async function logout() {
   border: 1px solid var(--line); text-decoration: none !important; color: inherit; transition: border-color 0.15s;
 }
 .store:hover { border-color: var(--line-strong); }
-.store-av { width: 34px; height: 34px; border-radius: 50%; background: var(--accent-100); color: var(--accent-700); display: grid; place-items: center; font-weight: 800; font-size: 0.8rem; flex: none; }
+.store-av { width: 34px; height: 34px; border-radius: 50%; border-radius: 11px; background: var(--brand-50); color: var(--brand); display: grid; place-items: center; flex: none; }
 .store-text { display: flex; flex-direction: column; min-width: 0; }
 .store-name { font-weight: 700; font-size: 0.88rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .store-sub { font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sim { align-self: flex-start; margin-top: -8px; }
 nav { display: flex; flex-direction: column; gap: 14px; }
 .group { display: flex; flex-direction: column; gap: 2px; }
 .group-title { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 0 12px 6px; }
@@ -156,7 +143,6 @@ nav { display: flex; flex-direction: column; gap: 14px; }
     display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 20;
     padding: 10px 14px; background: rgba(247, 244, 238, 0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
   }
-  .topbar .simulasi-tag { margin-left: auto; }
   .bottom {
     display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
     background: var(--surface); border-top: 1px solid var(--line); padding: 8px 4px calc(10px + env(safe-area-inset-bottom));

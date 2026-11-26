@@ -9,7 +9,7 @@ import EmptyState from '../components/EmptyState.vue'
 import { api, ApiError, errMsg } from '../api/client'
 import type { DailyRecord, LedgerScan, RecordInput } from '../api/types'
 import { useAuth } from '../stores/auth'
-import { addDays, dayShort, dayLong, num, pct, weekdayName, SOURCE_LABEL, dateTime } from '../lib/format'
+import { addDays, dayShort, num, pct, weekdayName, SOURCE_LABEL, dateTime } from '../lib/format'
 import { isBlank, validateRecord } from '../lib/validate'
 import { toast } from '../lib/toast'
 
@@ -261,43 +261,40 @@ const SCAN_STATUS: Record<string, [string, string]> = {
       <div v-if="loading" class="skeleton" style="height: 300px; margin: 16px" />
       <EmptyState v-else-if="!shown.length" :icon="HistoryIcon" title="Tidak ada rekap pada periode ini" text="Ubah filter, atau tambahkan data lewat isi manual / impor CSV." />
       <div v-else class="table-wrap">
-        <table class="table">
+        <table class="table hist">
+          <colgroup>
+            <col style="width: 104px" /><col /><col style="width: 96px" /><col style="width: 80px" /><col style="width: 88px" />
+            <col style="width: 64px" /><col style="width: 92px" /><col style="width: 80px" /><col style="width: 140px" /><col style="width: 92px" />
+          </colgroup>
           <thead>
             <tr><th>Tanggal</th><th>Menu</th><th class="r">Diproduksi</th><th class="r">Terjual</th><th class="r">Terbuang</th>
-              <th class="r">Tidak terjual</th><th>Stok habis</th><th>Sumber</th><th>Catatan</th><th class="r">Aksi</th></tr>
+              <th class="r">Sisa</th><th class="c">Stok habis</th><th class="c">Sumber</th><th>Catatan</th><th class="r">Aksi</th></tr>
           </thead>
           <tbody v-for="g in groups" :key="g.date" class="grp">
-            <tr class="day-row">
-              <td colspan="10">
-                <div class="day-h">
-                  <span class="day-date"><b>{{ dayLong(g.date) }}</b></span>
-                  <span v-if="g.closed" class="badge">Tutup</span>
-                  <template v-else>
-                    <span class="dstat"><i style="background: var(--c-produced)" />Diproduksi <b class="num">{{ num(g.produced) }}</b></span>
-                    <span class="dstat"><i style="background: var(--c-sold)" />Terjual <b class="num">{{ num(g.sold) }}</b></span>
-                    <span class="dstat"><i style="background: var(--c-wasted)" />Terbuang <b class="num">{{ num(g.wasted) }}</b></span>
-                    <span v-if="g.stockout" class="badge purple">{{ g.stockout }} menu habis</span>
-                  </template>
-                </div>
+            <tr v-for="(r, idx) in g.items" :key="r.id" :class="{ first: idx === 0, closed: r.is_closed }">
+              <td class="date-cell">
+                <template v-if="idx === 0">
+                  <b>{{ weekdayName(g.date) }}</b>
+                  <span>{{ dayShort(g.date) }}</span>
+                </template>
               </td>
-            </tr>
-            <tr v-for="r in g.items" :key="r.id">
-              <td class="nowrap muted small">{{ weekdayName(r.business_date).slice(0, 3) }}, {{ dayShort(r.business_date) }}</td>
               <td>
                 <div class="menu-cell">
                   <span class="av" :class="(menuIdx.get(r.menu_id) ?? 0) % 2 ? 'g' : 'o'">{{ initials(r.menu_name) }}</span>
-                  <b>{{ r.menu_name }}</b>
+                  <span class="mn">{{ r.menu_name }}</span>
                 </div>
               </td>
-              <template v-if="r.is_closed"><td colspan="5"><span class="badge">Tutup</span></td></template>
+              <template v-if="r.is_closed">
+                <td colspan="5" class="closed-cell">Tutup / tidak jual</td>
+              </template>
               <template v-else>
                 <td class="r num" :class="{ null: r.produced === null }">{{ num(r.produced) }}</td>
-                <td class="r num" :class="{ null: r.sold === null }"><b>{{ num(r.sold) }}</b></td>
-                <td class="r num" :class="{ null: r.wasted === null }" :style="r.wasted ? 'color: var(--c-wasted); font-weight: 700' : ''">{{ num(r.wasted) }}</td>
+                <td class="r num strong" :class="{ null: r.sold === null }">{{ num(r.sold) }}</td>
+                <td class="r num" :class="{ null: r.wasted === null, waste: !!r.wasted }">{{ num(r.wasted) }}</td>
                 <td class="r num" :class="{ null: r.unsold === null }">{{ num(r.unsold) }}</td>
-                <td><span v-if="r.stockout" class="badge purple">Habis</span><span v-else-if="r.stockout === false" class="muted small">Tidak</span><span v-else class="null">—</span></td>
+                <td class="c"><span v-if="r.stockout" class="badge purple">Habis</span><span v-else-if="r.stockout === false" class="muted">–</span><span v-else class="null">?</span></td>
               </template>
-              <td><span class="badge" :class="{ orange: r.source === 'vision_confirmed', blue: r.source === 'csv' }">{{ SOURCE_LABEL[r.source] }}</span></td>
+              <td class="c"><span class="src" :class="{ orange: r.source === 'vision_confirmed', blue: r.source === 'csv' }">{{ SOURCE_LABEL[r.source] }}</span></td>
               <td class="note-cell" :title="r.note || ''">{{ r.note || '' }}</td>
               <td class="r nowrap">
                 <button class="btn btn-ghost btn-icon btn-sm" aria-label="Ubah" @click="openEdit(r)"><Pencil :size="15" /></button>
@@ -321,7 +318,6 @@ const SCAN_STATUS: Record<string, [string, string]> = {
         <div class="field"><label>Stok habis?</label><TriState v-model="edit.stockout" :disabled="edit.is_closed" /></div>
         <div class="field"><label>Catatan</label><input v-model="edit.note" class="input" maxlength="500" /></div>
         <div v-if="Object.keys(editErr).length" class="alert danger">{{ Object.values(editErr).join(' ') }}</div>
-        <p class="muted small">Perubahan dicatat di log audit beserta nilai lamanya.</p>
       </div>
       <template #footer>
         <button class="btn btn-ghost" @click="edit = null">Batal</button>
@@ -331,7 +327,7 @@ const SCAN_STATUS: Record<string, [string, string]> = {
 
     <!-- Hapus -->
     <Modal v-if="toDelete" title="Hapus rekap ini?" @close="toDelete = null">
-      <p>Rekap <b>{{ toDelete.menu_name }}</b> tanggal <b>{{ dayShort(toDelete.business_date) }}</b> akan dihapus. Tindakan ini dicatat di log audit.</p>
+      <p>Rekap <b>{{ toDelete.menu_name }}</b> tanggal <b>{{ dayShort(toDelete.business_date) }}</b> akan dihapus. Data yang dihapus tidak bisa dikembalikan.</p>
       <template #footer>
         <button class="btn btn-ghost" @click="toDelete = null">Batal</button>
         <button class="btn btn-danger" @click="confirmDelete"><Trash2 :size="16" /> Hapus</button>
@@ -383,14 +379,23 @@ const SCAN_STATUS: Record<string, [string, string]> = {
 .seg { display: inline-flex; background: var(--line); border-radius: 10px; padding: 3px; gap: 2px; height: 36px; }
 .seg button { border: 0; background: transparent; font: inherit; font-size: 0.8rem; font-weight: 700; color: var(--muted); padding: 0 10px; border-radius: 8px; cursor: pointer; }
 .seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
-.day-row td { background: var(--surface-2); padding: 10px 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.grp:first-of-type .day-row td { border-top: 0; }
-.day-h { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; font-size: 0.82rem; }
-.day-date { min-width: 200px; font-size: 0.88rem; }
-.dstat { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
-.dstat i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.dstat b { color: var(--ink); }
-.menu-cell { display: flex; align-items: center; gap: 10px; }
+.menu-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mn { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hist { table-layout: fixed; min-width: 980px; }
+.hist th.c, .hist td.c { text-align: center; }
+.hist td { padding-top: 10px; padding-bottom: 10px; }
+.hist tr.first td { border-top: 2px solid var(--line); }
+.hist .grp:first-of-type tr.first td { border-top: 0; }
+.hist tr.closed td { background: var(--surface-2); }
+.date-cell { vertical-align: top; padding-top: 14px !important; }
+.date-cell b { display: block; font-size: 0.86rem; }
+.date-cell span { font-size: 0.78rem; color: var(--muted); }
+.strong { font-weight: 800; }
+.waste { color: var(--c-wasted); font-weight: 700; }
+.closed-cell { color: var(--muted); font-size: 0.84rem; font-style: italic; }
+.src { font-size: 0.76rem; font-weight: 700; color: var(--ink-2); }
+.src.orange { color: var(--accent-700); }
+.src.blue { color: var(--info); }
 .av { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-size: 0.7rem; font-weight: 800; flex: none; }
 .av.o { background: var(--accent-50); color: var(--accent-700); }
 .av.g { background: var(--brand-50); color: var(--brand); }
@@ -402,7 +407,7 @@ const SCAN_STATUS: Record<string, [string, string]> = {
 .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); }
 .search .input { padding-left: 32px; }
 .nowrap { white-space: nowrap; }
-.note-cell { max-width: 220px; color: var(--muted); font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-cell { max-width: 160px; color: var(--muted); font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scan-card { margin-bottom: 14px; }
 .grid-ctl { margin-bottom: 12px; align-items: flex-end; }
 .grid-ctl .field { min-width: 150px; }

@@ -49,7 +49,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return AuthScaffold(
       title: 'Daftarkan usahamu',
       subtitle: 'Satu akun untuk satu kantin atau katering. Datamu terpisah dari toko lain.',
-      showFeatures: false,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Buat akun baru', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
         const SizedBox(height: 20),

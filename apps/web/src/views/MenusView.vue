@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Plus, Pencil, Trash2, X, Tag, UtensilsCrossed, Save, Power, Wallet, Gauge, Info } from 'lucide-vue-next'
+import { Plus, Pencil, Trash2, X, Tag, UtensilsCrossed, Save, Power, Wallet, Gauge, Info, Search } from 'lucide-vue-next'
 import Modal from '../components/Modal.vue'
 import NumField from '../components/NumField.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -27,6 +27,13 @@ function margin(m: Menu) {
   const v = m.price_idr - m.cost_per_portion_idr
   return { value: v, pct: (v / m.price_idr) * 100, costPct: Math.min(100, (m.cost_per_portion_idr / m.price_idr) * 100) }
 }
+const q = ref('')
+/** Cari berdasarkan nama menu atau alias di buku catatan. */
+const shownMenus = computed(() => {
+  const t = q.value.trim().toLowerCase()
+  if (!t) return auth.menus
+  return auth.menus.filter((m) => m.name.toLowerCase().includes(t) || m.aliases.some((a) => a.alias.toLowerCase().includes(t)))
+})
 const activeCount = computed(() => auth.menus.filter((m) => m.active).length)
 const avgMargin = computed(() => {
   const ms = auth.menus.filter((m) => m.active).map(margin).filter((x): x is NonNullable<ReturnType<typeof margin>> => x !== null)
@@ -133,8 +140,15 @@ async function removeAlias(id: string) {
         </div>
       </div>
 
+      <div class="search card">
+        <Search :size="18" />
+        <input v-model="q" class="search-in" placeholder="Cari menu atau alias, mis. Nasi Goreng / NG" aria-label="Cari menu" />
+        <button v-if="q" class="clear" aria-label="Hapus pencarian" @click="q = ''"><X :size="16" /></button>
+      </div>
+      <p v-if="q && !shownMenus.length" class="muted none">Tidak ada menu yang cocok dengan “{{ q }}”.</p>
+
       <div class="grid grid-3">
-        <article v-for="(m, i) in auth.menus" :key="m.id" class="menu card" :class="{ off: !m.active }">
+        <article v-for="(m, i) in shownMenus" :key="m.id" class="menu card" :class="{ off: !m.active }">
           <header>
             <div class="mi" :class="i % 2 ? 'g' : 'o'">{{ initials(m.name) }}</div>
             <div class="mt">
@@ -171,7 +185,7 @@ async function removeAlias(id: string) {
             <button class="btn btn-ghost btn-sm danger-text" @click="toDelete = m"><Trash2 :size="14" /> Hapus</button>
           </footer>
         </article>
-        <button class="menu add card" type="button" @click="openNew">
+        <button v-if="!q" class="menu add card" type="button" @click="openNew">
           <span class="icon-box"><Plus :size="20" /></span>
           <b>Tambah menu</b>
           <small>Nama, harga, dan biaya bahan per porsi</small>
@@ -221,6 +235,11 @@ async function removeAlias(id: string) {
 .mi { width: 44px; height: 44px; border-radius: 13px; font-weight: 800; font-size: 0.88rem; display: grid; place-items: center; flex: none; }
 .mi.o { background: var(--accent-50); color: var(--accent-700); }
 .mi.g { background: var(--brand-50); color: var(--brand); }
+.search { display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 50px; margin-bottom: 16px; color: var(--muted); }
+.search:focus-within { border-color: var(--brand); box-shadow: var(--focus); }
+.search-in { flex: 1; border: 0; outline: none; background: transparent; font: inherit; font-size: 0.95rem; color: var(--ink); }
+.clear { border: 0; background: var(--surface-2); border-radius: 50%; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; color: var(--muted); }
+.none { margin: 0 0 16px; }
 .summary { display: grid; grid-template-columns: 220px 240px 1fr; gap: 14px; margin-bottom: 16px; }
 .sum { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
 .sum div { display: flex; flex-direction: column; }

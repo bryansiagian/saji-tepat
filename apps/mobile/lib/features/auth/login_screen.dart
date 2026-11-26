@@ -12,8 +12,7 @@ import '../../widgets/common.dart';
 class AuthScaffold extends StatelessWidget {
   final String title, subtitle;
   final Widget child;
-  final bool showFeatures;
-  const AuthScaffold({super.key, required this.title, required this.subtitle, required this.child, this.showFeatures = true});
+  const AuthScaffold({super.key, required this.title, required this.subtitle, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -81,14 +80,6 @@ class AuthScaffold extends StatelessWidget {
                                 padding: const EdgeInsets.only(right: 72),
                                 child: Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: 0.82), fontSize: 14, height: 1.5)),
                               ),
-                              if (showFeatures) ...[
-                                const SizedBox(height: 16),
-                                const Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [_FeaturePill(Icons.insights_rounded, 'Rekomendasi'), _FeaturePill(Icons.photo_camera_outlined, 'Scan buku')],
-                                ),
-                              ],
                             ],
                           ),
                         ),
@@ -114,28 +105,6 @@ class AuthScaffold extends StatelessWidget {
       ),
     );
   }
-}
-
-class _FeaturePill extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  const _FeaturePill(this.icon, this.label);
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: Colors.white),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
-        ),
-      ],
-    ),
-  );
 }
 
 /// Label di atas kolom input (gaya formulir SajiTepat).
@@ -257,41 +226,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             FilledButton(
               onPressed: _busy ? null : _submit,
               child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Masuk'),
-            ),
-            const SizedBox(height: 16),
-            InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () {
-                _email.text = 'demo@sajitepat.id';
-                _pw.text = 'sajitepat123';
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppColors.accent50,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.accent100),
-                ),
-                child: const Row(
-                  children: [
-                    IconBox(Icons.auto_awesome_rounded, bg: AppColors.accent100, fg: AppColors.accent700, size: 36, iconSize: 18, radius: 10),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Coba akun demo',
-                            style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink),
-                          ),
-                          Text('Data simulasi 60 hari, siap dicoba', style: TextStyle(fontSize: 12.5, color: AppColors.ink2)),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right_rounded, color: AppColors.accent700),
-                  ],
-                ),
-              ),
             ),
             const Spacer(),
             const SizedBox(height: 12),

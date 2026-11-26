@@ -174,6 +174,61 @@ func (s *Service) Login(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
+type passwordReq struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
+// ChangePassword mengganti kata sandi pengguna yang sedang masuk.
+// Kata sandi lama wajib benar; sesi lain milik pengguna dicabut, sesi saat ini tetap aktif.
+func (s *Service) ChangePassword(c *gin.Context) {
+	t := tenant.From(c)
+	var req passwordReq
+	if err := httpx.BindJSON(c, &req); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	fields := map[string]string{}
+	if utf8.RuneCountInString(req.NewPassword) < 8 {
+		fields["new_password"] = "Kata sandi baru minimal 8 karakter."
+	} else if len(req.NewPassword) > 72 {
+		fields["new_password"] = "Kata sandi baru maksimal 72 karakter."
+	} else if req.NewPassword == req.CurrentPassword {
+		fields["new_password"] = "Kata sandi baru harus berbeda dari yang lama."
+	}
+	var hash string
+	if err := s.Pool.QueryRow(c, `SELECT password_hash FROM users WHERE id=$1`, t.UserID).Scan(&hash); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.CurrentPassword)) != nil {
+		fields["current_password"] = "Kata sandi saat ini salah."
+	}
+	if len(fields) > 0 {
+		httpx.Fail(c, httpx.Validation("Periksa kembali kata sandi.", fields))
+		return
+	}
+	newHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), 12)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	err = pgx.BeginFunc(c, s.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(c, `UPDATE users SET password_hash=$1 WHERE id=$2`, string(newHash), t.UserID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(c, `UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND id<>$2 AND revoked_at IS NULL`, t.UserID, t.SessionID); err != nil {
+			return err
+		}
+		return audit.Log(c, tx, t.StoreID, t.UserID, "auth.password_changed", nil)
+	})
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 func (s *Service) Logout(c *gin.Context) {
 	t := tenant.From(c)
 	if _, err := s.Pool.Exec(c, `UPDATE sessions SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL`, t.SessionID); err != nil {

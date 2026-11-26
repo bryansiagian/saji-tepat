@@ -83,13 +83,12 @@ class _MoreScreen extends ConsumerWidget {
         Panel(
           color: AppColors.surface2,
           child: Row(children: [
-            MenuAvatar((s.store?.name ?? '?').replaceFirst(RegExp(r'^(warung makan|warung|kantin|katering|rumah makan)\s+', caseSensitive: false), ''), size: 44),
+            const IconBox(Icons.storefront_rounded, bg: AppColors.brand50, fg: AppColors.brand, size: 44, iconSize: 22, radius: 14),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(s.store?.name ?? '', style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text(s.user?.email ?? '', style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
-                if (s.store?.isSimulation == true) const Padding(padding: EdgeInsets.only(top: 6), child: SimulasiBadge()),
+                Text(s.user?.name ?? '', style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
               ]),
             ),
           ]),
@@ -98,7 +97,7 @@ class _MoreScreen extends ConsumerWidget {
         tile(Icons.photo_camera_outlined, 'Scan buku catatan', 'Foto halaman buku → AI membaca → kamu periksa', () => context.push('/scan'), color: AppColors.accent),
         tile(Icons.upload_file_outlined, 'Impor CSV', 'Unggah riwayat dari Excel / Google Sheets', () => context.push('/impor'), color: AppColors.produced),
         tile(Icons.restaurant_menu_outlined, 'Menu', 'Tambah, ubah, alias nama di buku', () => context.push('/menu'), color: AppColors.warn),
-        tile(Icons.settings_outlined, 'Pengaturan', 'Buffer produksi, server, log audit, keluar', () => context.push('/pengaturan'), color: AppColors.ink2),
+        tile(Icons.settings_outlined, 'Pengaturan', 'Toko, kata sandi, keluar', () => context.push('/pengaturan'), color: AppColors.ink2),
       ]),
     );
   }

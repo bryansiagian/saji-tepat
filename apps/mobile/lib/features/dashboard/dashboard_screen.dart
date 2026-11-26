@@ -56,14 +56,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final s = ref.watch(sessionProvider);
     final h = DateTime.now().hour;
     final greet = h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam';
-    final storeName = s.store?.name ?? '';
-    final initials = storeName
-        .replaceFirst(RegExp(r'^(warung makan|warung|kantin|katering|rumah makan)\s+', caseSensitive: false), '')
-        .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty)
-        .take(2)
-        .map((w) => w[0].toUpperCase())
-        .join();
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -72,20 +64,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
             // ---------- Header ----------
             Row(children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(color: AppColors.accent100, shape: BoxShape.circle),
-                child: Text(initials.isEmpty ? '?' : initials, style: const TextStyle(color: AppColors.accent700, fontWeight: FontWeight.w800)),
-              ),
+              const IconBox(Icons.storefront_rounded, bg: AppColors.brand50, fg: AppColors.brand, size: 44, iconSize: 22, radius: 14),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('$greet, ${_callName(s.user?.name ?? '')}',
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.2)),
                   Text(dayLong(todayStore()), style: const TextStyle(color: AppColors.muted, fontSize: 12.5, fontWeight: FontWeight.w500)),
-                  if (s.store?.isSimulation == true) const Padding(padding: EdgeInsets.only(top: 4), child: SimulasiBadge()),
                 ]),
               ),
               const SizedBox(width: 8),

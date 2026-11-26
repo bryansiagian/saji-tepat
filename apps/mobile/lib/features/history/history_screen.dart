@@ -271,7 +271,7 @@ class _RecordSheetState extends State<_RecordSheet> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Hapus rekap ini?'),
-        content: Text('${widget.rec!.menuName}, ${dayShort(widget.rec!.businessDate)}. Tindakan dicatat di log audit.'),
+        content: Text('${widget.rec!.menuName}, ${dayShort(widget.rec!.businessDate)}. Data yang dihapus tidak bisa dikembalikan.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
           FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.danger), onPressed: () => Navigator.pop(c, true), child: const Text('Hapus')),

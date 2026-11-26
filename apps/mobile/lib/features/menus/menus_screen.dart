@@ -8,8 +8,14 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
 
-class MenusScreen extends ConsumerWidget {
+class MenusScreen extends ConsumerStatefulWidget {
   const MenusScreen({super.key});
+  @override
+  ConsumerState<MenusScreen> createState() => _MenusScreenState();
+}
+
+class _MenusScreenState extends ConsumerState<MenusScreen> {
+  String _q = '';
 
   Future<void> _reload(WidgetRef ref) => ref.read(sessionProvider.notifier).loadMenus();
 
@@ -64,9 +70,11 @@ class MenusScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final menus = ref.watch(sessionProvider).menus;
-    final active = menus.where((m) => m.active).toList();
+  Widget build(BuildContext context) {
+    final all = ref.watch(sessionProvider).menus;
+    final q = _q.trim().toLowerCase();
+    final menus = q.isEmpty ? all : all.where((m) => m.name.toLowerCase().contains(q) || m.aliases.any((a) => a.alias.toLowerCase().contains(q))).toList();
+    final active = all.where((m) => m.active).toList();
     final margins = [
       for (final m in active)
         if (m.priceIdr != null && m.costIdr != null && m.priceIdr! > 0) (m.priceIdr! - m.costIdr!) / m.priceIdr! * 100
@@ -91,12 +99,12 @@ class MenusScreen extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: () => _reload(ref),
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 32), children: [
-          if (menus.isEmpty)
+          if (all.isEmpty)
             const Panel(child: EmptyView(icon: Icons.restaurant_menu, title: 'Belum ada menu', text: 'Tambahkan menu yang kamu jual setiap hari.'))
           else ...[
             Row(children: [
               Expanded(
-                child: _Stat(icon: Icons.restaurant_menu_rounded, bg: AppColors.brand50, fg: AppColors.brand, label: 'Menu aktif', value: '${active.length}', unit: '/ ${menus.length}'),
+                child: _Stat(icon: Icons.restaurant_menu_rounded, bg: AppColors.brand50, fg: AppColors.brand, label: 'Menu aktif', value: '${active.length}', unit: '/ ${all.length}'),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -113,7 +121,17 @@ class MenusScreen extends ConsumerWidget {
               const SizedBox(height: 10),
               AlertBox.warn('$missingCost menu belum punya biaya bahan. Isi agar nilai makanan terbuang bisa dihitung.'),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+            TextField(
+              onChanged: (v) => setState(() => _q = v),
+              decoration: InputDecoration(
+                hintText: 'Cari menu atau alias',
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                suffixIcon: _q.isEmpty ? null : IconButton(icon: const Icon(Icons.close_rounded, size: 18), onPressed: () => setState(() => _q = '')),
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (menus.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text('Tidak ada menu yang cocok dengan “$_q”.', style: const TextStyle(color: AppColors.muted))),
           ],
           for (final (i, m) in menus.indexed)
             Padding(

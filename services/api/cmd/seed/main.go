@@ -77,12 +77,12 @@ func main() {
 			return err
 		}
 		var uid, sid string
-		if err := tx.QueryRow(ctx, `INSERT INTO users (email, name, password_hash) VALUES ($1,'Bu Sari (Simulasi)',$2) RETURNING id`,
+		if err := tx.QueryRow(ctx, `INSERT INTO users (email, name, password_hash) VALUES ($1,'Bu Sari',$2) RETURNING id`,
 			email, string(hash)).Scan(&uid); err != nil {
 			return err
 		}
 		if err := tx.QueryRow(ctx, `INSERT INTO stores (owner_user_id, name, timezone, buffer_percent, onboarding_done)
-			VALUES ($1,'Kantin Bu Sari — Data Simulasi','Asia/Jakarta',5,true) RETURNING id`, uid).Scan(&sid); err != nil {
+			VALUES ($1,'Kantin Bu Sari','Asia/Jakarta',5,true) RETURNING id`, uid).Scan(&sid); err != nil {
 			return err
 		}
 		for mi, m := range menus {

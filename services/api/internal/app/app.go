@@ -83,6 +83,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 
 	p := v1.Group("", authSvc.Middleware())
 	p.POST("/auth/logout", authSvc.Logout)
+	p.POST("/auth/password", authSvc.ChangePassword)
 	p.GET("/me", authSvc.Me)
 
 	p.GET("/store", storeH.Get)
