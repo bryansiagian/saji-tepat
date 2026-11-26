@@ -1,0 +1,65 @@
+import { defineStore } from 'pinia'
+import { api, tokenStore } from '../api/client'
+import type { AuthResponse, Menu, Store, User } from '../api/types'
+import { todayJakarta } from '../lib/format'
+
+export const useAuth = defineStore('auth', {
+  state: () => ({
+    user: null as User | null,
+    store: null as Store | null,
+    menus: [] as Menu[],
+    loaded: false,
+  }),
+  getters: {
+    isLoggedIn: (s) => !!s.user,
+    activeMenus: (s) => s.menus.filter((m) => m.active),
+    today: (s) => todayJakarta(s.store?.timezone || 'Asia/Jakarta'),
+    isSimulation: (s) => !!s.store?.name.toLowerCase().includes('simulasi'),
+  },
+  actions: {
+    async bootstrap() {
+      if (this.loaded) return
+      this.loaded = true
+      if (!tokenStore.get()) return
+      try {
+        const me = await api.get<{ user: User; store: Store }>('/api/v1/me')
+        this.user = me.user
+        this.store = me.store
+        await this.loadMenus()
+      } catch {
+        this.reset()
+      }
+    },
+    applyAuth(r: AuthResponse) {
+      tokenStore.set(r.token)
+      this.user = r.user
+      this.store = r.store
+      this.loaded = true
+    },
+    async login(email: string, password: string) {
+      this.applyAuth(await api.post<AuthResponse>('/api/v1/auth/login', { email, password }))
+      await this.loadMenus()
+    },
+    async register(payload: { name: string; email: string; password: string; store_name: string }) {
+      this.applyAuth(await api.post<AuthResponse>('/api/v1/auth/register', { ...payload, timezone: 'Asia/Jakarta' }))
+      this.menus = []
+    },
+    async loadMenus() {
+      const r = await api.get<{ menus: Menu[] }>('/api/v1/menus')
+      this.menus = r.menus
+    },
+    async updateStore(patch: Partial<Pick<Store, 'name' | 'timezone' | 'buffer_percent' | 'onboarding_done'>>) {
+      this.store = await api.patch<Store>('/api/v1/store', patch)
+    },
+    async logout() {
+      try { await api.post('/api/v1/auth/logout') } catch { /* sesi mungkin sudah berakhir */ }
+      this.reset()
+    },
+    reset() {
+      tokenStore.clear()
+      this.user = null
+      this.store = null
+      this.menus = []
+    },
+  },
+})

@@ -1,0 +1,423 @@
+openapi: 3.0.3
+info:
+  title: SajiTepat API
+  version: 1.0.0
+  description: |
+    REST API SajiTepat (satu aktor: penjual/pengelola). Satu kontrak untuk Flutter dan Vue.
+    - Semua endpoint bisnis memerlukan `Authorization: Bearer <token>` dan otomatis dibatasi pada toko milik pengguna.
+    - `null` = tidak diketahui; `0` = diketahui nol. Satuan jumlah adalah **porsi**; uang dalam integer IDR.
+    - Format error: `{ "code": "VALIDATION_ERROR", "message": "...", "fields": { "field": "pesan" } }`.
+servers:
+  - url: http://localhost:8080
+    description: Lokal
+security:
+  - bearerAuth: []
+
+paths:
+  /healthz:
+    get:
+      summary: Status layanan
+      security: []
+      responses:
+        '200': { description: OK }
+        '503': { description: Database tidak tersedia }
+
+  /api/v1/auth/register:
+    post:
+      summary: Daftar akun + buat toko
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, store_name]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, maxLength: 72 }
+                store_name: { type: string }
+                timezone: { type: string, default: Asia/Jakarta }
+      responses:
+        '201': { description: Terdaftar, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/auth/login:
+    post:
+      summary: Masuk
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/auth/logout:
+    post:
+      summary: Keluar (mencabut sesi token ini)
+      responses: { '204': { description: OK } }
+  /api/v1/me:
+    get:
+      summary: Pengguna & toko saat ini
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { user: { $ref: '#/components/schemas/User' }, store: { $ref: '#/components/schemas/Store' } } } } }
+
+  /api/v1/store:
+    get:
+      summary: Pengaturan toko
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Store' } } } } }
+    patch:
+      summary: Ubah pengaturan toko
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                timezone: { type: string }
+                buffer_percent: { type: integer, minimum: 0, maximum: 100 }
+                onboarding_done: { type: boolean }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Store' } } } }
+        '422': { $ref: '#/components/responses/Validation' }
+
+  /api/v1/menus:
+    get:
+      summary: Daftar menu (+alias)
+      parameters: [{ name: active, in: query, schema: { type: boolean } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { menus: { type: array, items: { $ref: '#/components/schemas/Menu' } } } } } } }
+    post:
+      summary: Tambah menu
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/MenuInput' } } } }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Menu' } } } }
+        '422': { $ref: '#/components/responses/Validation' }
+  /api/v1/menus/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      summary: Ubah menu (clear_* untuk mengosongkan nilai opsional)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/MenuInput' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Menu' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Hapus menu — dinonaktifkan bila sudah punya riwayat
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { result: { type: string, enum: [deleted, deactivated] } } } } } }
+  /api/v1/menus/{id}/aliases:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      summary: Tambah alias nama menu (mis. "NG")
+      requestBody: { content: { application/json: { schema: { type: object, required: [alias], properties: { alias: { type: string, maxLength: 40 } } } } } }
+      responses: { '201': { description: OK }, '422': { $ref: '#/components/responses/Validation' } }
+  /api/v1/menu-aliases/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    delete:
+      summary: Hapus alias
+      responses: { '204': { description: OK } }
+
+  /api/v1/daily-records:
+    get:
+      summary: Riwayat rekap
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: menu_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { records: { type: array, items: { $ref: '#/components/schemas/DailyRecord' } } } } } } }
+    put:
+      summary: Upsert banyak rekap (semua divalidasi; gagal satu = tidak ada yang disimpan)
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [records], properties: { records: { type: array, maxItems: 1000, items: { $ref: '#/components/schemas/RecordInput' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { created: { type: integer }, updated: { type: integer } } } } } }
+        '422': { $ref: '#/components/responses/Validation' }
+  /api/v1/daily-records/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    delete:
+      summary: Hapus rekap (tercatat di audit)
+      responses: { '204': { description: OK } }
+
+  /api/v1/imports/csv/template:
+    get:
+      summary: Unduh template CSV
+      responses: { '200': { description: CSV, content: { text/csv: {} } } }
+  /api/v1/imports/csv/preview:
+    post:
+      summary: Validasi & staging CSV (tidak menulis rekap)
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                mapping: { type: string, description: 'JSON {field: header}. field ∈ business_date, menu_name, sold, produced, wasted, stockout, note' }
+      responses:
+        '200': { description: Pratinjau, content: { application/json: { schema: { $ref: '#/components/schemas/Preview' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /api/v1/imports/{id}/commit:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      summary: Simpan baris valid (idempoten)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { duplicate_action: { type: string, enum: [skip, replace], default: skip } } } } } }
+      responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/Error' } }
+  /api/v1/imports/{id}/cancel:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post: { summary: Batalkan staging, responses: { '204': { description: OK } } }
+  /api/v1/imports:
+    get: { summary: Riwayat impor, responses: { '200': { description: OK } } }
+
+  /api/v1/recommendations:
+    get:
+      summary: Rekomendasi produksi semua menu aktif pada tanggal (snapshot; yang sudah diputuskan tidak dihitung ulang)
+      parameters: [{ name: date, in: query, schema: { type: string, format: date } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  date: { type: string, format: date }
+                  weekday: { type: string }
+                  buffer_percent: { type: integer }
+                  items: { type: array, items: { $ref: '#/components/schemas/Recommendation' } }
+  /api/v1/recommendations/{id}/override:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      summary: Setujui (tanpa quantity) atau ubah (quantity + reason wajib bila berbeda dari rekomendasi)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { quantity: { type: integer, minimum: 0 }, reason: { type: string, maxLength: 300 } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Recommendation' } } } }
+        '422': { $ref: '#/components/responses/Validation' }
+  /api/v1/recommendations/{id}/reset:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post: { summary: Batalkan keputusan, responses: { '204': { description: OK } } }
+  /api/v1/recommendations/backtest:
+    get:
+      summary: Uji mundur walk-forward vs baseline (P1)
+      parameters:
+        - { name: menu_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: days, in: query, schema: { type: integer, enum: [14, 28, 56] } }
+      responses: { '200': { description: OK } }
+
+  /api/v1/reports/summary:
+    get:
+      summary: Ringkasan dashboard (terjual ≠ terbuang; tidak terjual ≠ terbuang)
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: menu_id, in: query, schema: { type: string, format: uuid } }
+      responses: { '200': { description: OK } }
+  /api/v1/reports/export.csv:
+    get:
+      summary: Ekspor rekap CSV (P1)
+      responses: { '200': { description: CSV, content: { text/csv: {} } } }
+
+  /api/v1/ledger-scans/config:
+    get: { summary: Status fitur scan & kuota, responses: { '200': { description: OK } } }
+  /api/v1/ledger-scans:
+    get: { summary: 20 scan terakhir, responses: { '200': { description: OK } } }
+    post:
+      summary: Unggah 1 foto halaman buku (diproses di latar belakang, P1)
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, consent]
+              properties:
+                image: { type: string, format: binary, description: JPG/PNG/WEBP, maks. MAX_UPLOAD_MB }
+                consent: { type: string, enum: ['true'] }
+      responses:
+        '202': { description: Diterima (status processing), content: { application/json: { schema: { $ref: '#/components/schemas/LedgerScan' } } } }
+        '422': { $ref: '#/components/responses/Validation' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/ledger-scans/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      summary: Status & draft hasil scan
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LedgerScan' } } } } }
+    delete:
+      summary: Buang draft & hapus foto
+      responses: { '204': { description: OK } }
+  /api/v1/ledger-scans/{id}/image:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: Foto asli (hanya pemilik toko), responses: { '200': { description: Gambar } } }
+  /api/v1/ledger-scans/{id}/confirm:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      summary: Simpan baris yang dipilih & dikoreksi penjual (source=vision_confirmed)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rows]
+              properties:
+                duplicate_action: { type: string, enum: [skip, replace] }
+                rows:
+                  type: array
+                  items:
+                    allOf:
+                      - $ref: '#/components/schemas/RecordInput'
+                      - type: object
+                        properties: { index: { type: integer, nullable: true, description: Baris draft asal } }
+      responses:
+        '200': { description: OK }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Validation' }
+
+  /api/v1/audit-events:
+    get: { summary: 100 aktivitas terakhir toko, responses: { '200': { description: OK } } }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error:
+      description: Error
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Validation:
+      description: Validasi gagal
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    RateLimited:
+      description: Terlalu banyak permintaan
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        code: { type: string, example: VALIDATION_ERROR }
+        message: { type: string }
+        fields: { type: object, additionalProperties: { type: string } }
+    User:
+      type: object
+      properties: { id: { type: string }, email: { type: string }, name: { type: string }, created_at: { type: string, format: date-time } }
+    Store:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        timezone: { type: string }
+        buffer_percent: { type: integer }
+        onboarding_done: { type: boolean }
+    AuthResponse:
+      type: object
+      properties:
+        token: { type: string }
+        expires_at: { type: string, format: date-time }
+        user: { $ref: '#/components/schemas/User' }
+        store: { $ref: '#/components/schemas/Store' }
+    MenuInput:
+      type: object
+      properties:
+        name: { type: string, maxLength: 80 }
+        price_idr: { type: integer, nullable: true }
+        cost_per_portion_idr: { type: integer, nullable: true }
+        capacity: { type: integer, nullable: true }
+        active: { type: boolean }
+        clear_price: { type: boolean }
+        clear_cost: { type: boolean }
+        clear_capacity: { type: boolean }
+    Menu:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        unit: { type: string, example: porsi }
+        price_idr: { type: integer, nullable: true }
+        cost_per_portion_idr: { type: integer, nullable: true }
+        capacity: { type: integer, nullable: true }
+        active: { type: boolean }
+        record_count: { type: integer }
+        aliases: { type: array, items: { type: object, properties: { id: { type: string }, menu_id: { type: string }, alias: { type: string } } } }
+    RecordInput:
+      type: object
+      required: [menu_id, business_date]
+      properties:
+        menu_id: { type: string, format: uuid }
+        business_date: { type: string, format: date }
+        produced: { type: integer, nullable: true, minimum: 0 }
+        sold: { type: integer, nullable: true, minimum: 0 }
+        wasted: { type: integer, nullable: true, minimum: 0, description: 'Benar-benar dibuang; ≤ produced − sold' }
+        stockout: { type: boolean, nullable: true }
+        is_closed: { type: boolean }
+        note: { type: string, nullable: true, maxLength: 500 }
+    DailyRecord:
+      allOf:
+        - $ref: '#/components/schemas/RecordInput'
+        - type: object
+          properties:
+            id: { type: string }
+            menu_name: { type: string }
+            source: { type: string, enum: [manual, csv, vision_confirmed] }
+            unsold: { type: integer, nullable: true }
+            remaining_non_wasted: { type: integer, nullable: true }
+    Recommendation:
+      type: object
+      properties:
+        id: { type: string }
+        menu_id: { type: string }
+        menu_name: { type: string }
+        target_date: { type: string, format: date }
+        method: { type: string, enum: [cold_start, statistical_weekday_median, statistical_median] }
+        model_version: { type: string, example: stat-v1 }
+        predicted: { type: number, nullable: true }
+        recommended: { type: integer, nullable: true, description: null pada cold_start }
+        final_quantity: { type: integer, nullable: true }
+        overridden: { type: boolean }
+        override_reason: { type: string, nullable: true }
+        rationale: { type: object, description: 'Metode, data yang dipakai, rumus, peringatan, stockout, buffer, kapasitas' }
+        actual: { type: object, nullable: true }
+    Preview:
+      type: object
+      properties:
+        import_id: { type: string }
+        headers: { type: array, items: { type: string } }
+        mapping: { type: object, additionalProperties: { type: string } }
+        missing_fields: { type: array, items: { type: string } }
+        unknown_menus: { type: array, items: { type: string } }
+        rows: { type: array, items: { type: object } }
+        summary: { type: object, properties: { total: { type: integer }, valid: { type: integer }, invalid: { type: integer }, duplicates: { type: integer } } }
+    LedgerScan:
+      type: object
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [processing, needs_review, failed, confirmed, discarded] }
+        provider: { type: string, example: agy }
+        error_message: { type: string, nullable: true }
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              index: { type: integer }
+              raw_text: { type: string }
+              business_date: { type: string, nullable: true }
+              menu_text: { type: string, nullable: true }
+              menu_id: { type: string, nullable: true }
+              menu_name: { type: string, nullable: true }
+              sold: { type: integer, nullable: true }
+              produced: { type: integer, nullable: true }
+              wasted: { type: integer, nullable: true }
+              stockout: { type: boolean, nullable: true }
+              needs_review: { type: boolean }
+              issues: { type: array, items: { type: string } }
+              duplicate: { type: boolean }

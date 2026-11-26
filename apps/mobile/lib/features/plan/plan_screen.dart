@@ -1,0 +1,601 @@
+import 'package:flutter/material.dart';
+
+import '../../core/api.dart';
+import '../../core/format.dart';
+import '../../core/models.dart';
+import '../../core/theme.dart';
+import '../../widgets/common.dart';
+
+/// Rencana produksi: pilih tanggal → pilih menu → setujui atau ubah rekomendasi.
+class PlanScreen extends StatefulWidget {
+  const PlanScreen({super.key});
+  @override
+  State<PlanScreen> createState() => _PlanScreenState();
+}
+
+class _PlanScreenState extends State<PlanScreen> {
+  String _date = todayStore();
+  List<Recommendation>? _items;
+  String? _selected;
+  String? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final r = await Api.I.get('/api/v1/recommendations', query: {'date': _date});
+      final items = (r['items'] as List).map((e) => Recommendation.fromJson(e)).toList();
+      setState(() {
+        _items = items;
+        if (_selected == null || !items.any((i) => i.id == _selected)) {
+          _selected = items.isEmpty ? null : (items.firstWhere((i) => !i.decided, orElse: () => items.first)).id;
+        }
+      });
+    } catch (e) {
+      setState(() => _error = errMsg(e));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _setDate(String d) {
+    setState(() {
+      _date = d;
+      _selected = null;
+    });
+    _load();
+  }
+
+  void _onChanged(Recommendation r) {
+    setState(() {
+      _items = [for (final x in _items!) x.id == r.id ? r : x];
+      // Lanjut otomatis ke menu berikutnya yang belum diputuskan.
+      final next = _items!.where((i) => !i.decided).toList();
+      if (next.isNotEmpty) _selected = next.first.id;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = todayStore();
+    final items = _items ?? [];
+    final total = items.fold<int>(0, (a, i) => a + (i.finalQuantity ?? i.recommended ?? 0));
+    final decided = items.where((i) => i.decided).length;
+    final sel = items.where((i) => i.id == _selected).firstOrNull;
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Rencana Produksi', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                  const SizedBox(height: 2),
+                  Text('${items.length} menu · total ${num0(total)} porsi', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                ]),
+              ),
+              _CalendarButton(date: _date, max: addDays(today, 14), onPicked: _setDate),
+            ]),
+            const SizedBox(height: 16),
+            _DateStrip(date: _date, today: today, onPick: _setDate),
+            const SizedBox(height: 14),
+            if (items.isNotEmpty) ...[
+              _Progress(decided: decided, total: items.length),
+              const SizedBox(height: 14),
+              _MenuChips(items: items, selected: _selected, onPick: (id) => setState(() => _selected = id)),
+              const SizedBox(height: 16),
+            ],
+            if (_loading && _items == null)
+              const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))
+            else if (_error != null && _items == null)
+              ErrorView(message: _error!, onRetry: _load)
+            else if (items.isEmpty)
+              const Panel(child: EmptyView(icon: Icons.restaurant_menu, title: 'Belum ada menu aktif', text: 'Tambahkan menu di Lainnya → Menu.'))
+            else if (sel != null)
+              _RecDetail(key: ValueKey(sel.id + sel.targetDate + (sel.finalQuantity?.toString() ?? '')), item: sel, onChanged: _onChanged, onReload: _load),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+// =====================================================================
+
+class _CalendarButton extends StatelessWidget {
+  final String date, max;
+  final ValueChanged<String> onPicked;
+  const _CalendarButton({required this.date, required this.max, required this.onPicked});
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.surface,
+        shape: const CircleBorder(side: BorderSide(color: AppColors.line)),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () async {
+            final picked = await showDatePicker(context: context, initialDate: parseDay(date), firstDate: DateTime(2023), lastDate: parseDay(max));
+            if (picked != null) onPicked(isoDay(picked));
+          },
+          child: const SizedBox(width: 44, height: 44, child: Icon(Icons.calendar_month_outlined, size: 21, color: AppColors.brand)),
+        ),
+      );
+}
+
+class _DateStrip extends StatelessWidget {
+  final String date, today;
+  final ValueChanged<String> onPick;
+  const _DateStrip({required this.date, required this.today, required this.onPick});
+  @override
+  Widget build(BuildContext context) {
+    final days = [for (var i = -2; i <= 2; i++) addDays(date, i)];
+    final max = addDays(today, 14);
+    return Row(children: [
+      for (final d in days) ...[
+        Expanded(
+          child: Builder(builder: (context) {
+            final on = d == date;
+            final disabled = d.compareTo(max) > 0;
+            final past = d.compareTo(today) < 0;
+            return Opacity(
+              opacity: disabled ? 0.4 : 1,
+              child: Material(
+                color: on ? AppColors.brand : AppColors.surface,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: on ? BorderSide.none : const BorderSide(color: AppColors.line)),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: disabled ? null : () => onPick(d),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Column(children: [
+                      Text(weekday(d).substring(0, 3), style: TextStyle(fontSize: 12, color: on ? Colors.white.withValues(alpha: 0.85) : AppColors.muted)),
+                      const SizedBox(height: 2),
+                      Text('${parseDay(d).day}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: on ? Colors.white : AppColors.ink)),
+                      const SizedBox(height: 4),
+                      Dot(d == today ? AppColors.accent : (past ? AppColors.brand100 : Colors.transparent), size: 6),
+                    ]),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+        if (d != days.last) const SizedBox(width: 8),
+      ],
+    ]);
+  }
+}
+
+class _Progress extends StatelessWidget {
+  final int decided, total;
+  const _Progress({required this.decided, required this.total});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: AppColors.brand50, borderRadius: BorderRadius.circular(16)),
+        child: Column(children: [
+          Row(children: [
+            Expanded(child: Text('$decided dari $total menu dikonfirmasi', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.brand700, fontSize: 13.5))),
+            Text(decided == total ? 'Selesai' : 'Sisa ${total - decided}', style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.brand, fontSize: 12.5)),
+          ]),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(value: total == 0 ? 0 : decided / total, minHeight: 8, backgroundColor: AppColors.brand100, color: AppColors.brand),
+          ),
+        ]),
+      );
+}
+
+class _MenuChips extends StatelessWidget {
+  final List<Recommendation> items;
+  final String? selected;
+  final ValueChanged<String> onPick;
+  const _MenuChips({required this.items, required this.selected, required this.onPick});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 40,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (context, i) {
+            final it = items[i];
+            final on = it.id == selected;
+            return Material(
+              color: on ? AppColors.ink : AppColors.surface,
+              shape: StadiumBorder(side: on ? BorderSide.none : const BorderSide(color: AppColors.lineStrong)),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: () => onPick(it.id),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (it.decided) ...[Icon(Icons.check_circle_rounded, size: 15, color: on ? Colors.white : AppColors.brand), const SizedBox(width: 6)],
+                    Text(it.menuName, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: on ? Colors.white : AppColors.ink2)),
+                  ]),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+}
+
+// =====================================================================
+
+class _RecDetail extends StatefulWidget {
+  final Recommendation item;
+  final ValueChanged<Recommendation> onChanged;
+  final VoidCallback onReload;
+  const _RecDetail({super.key, required this.item, required this.onChanged, required this.onReload});
+  @override
+  State<_RecDetail> createState() => _RecDetailState();
+}
+
+class _RecDetailState extends State<_RecDetail> {
+  static const _reasons = ['Pesanan katering', 'Cuaca hujan', 'Ada acara', 'Hari libur', 'Bahan terbatas'];
+  late int? _qty = widget.item.finalQuantity ?? widget.item.recommended;
+  late final TextEditingController _reason = TextEditingController(text: widget.item.overrideReason ?? '');
+  bool _busy = false, _why = false;
+  String? _err;
+
+  Recommendation get it => widget.item;
+  bool get _changed => _qty != it.recommended;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _decide(int? qty, String reason) async {
+    if (qty == null) return;
+    if (!it.isCold && qty != it.recommended && reason.trim().isEmpty) {
+      setState(() => _err = 'Pilih atau tulis alasan mengubah rekomendasi.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _err = null;
+    });
+    try {
+      final r = await Api.I.post('/api/v1/recommendations/${it.id}/override', {'quantity': qty, 'reason': reason.trim()});
+      final rec = Recommendation.fromJson(r);
+      if (mounted) showSnack(context, rec.overridden ? 'Rencana ${rec.menuName} disimpan' : 'Rekomendasi ${rec.menuName} disetujui');
+      widget.onChanged(rec);
+    } catch (e) {
+      if (mounted) setState(() => _err = e is ApiException && e.fields.isNotEmpty ? e.fields.values.first : errMsg(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reset() async {
+    setState(() => _busy = true);
+    try {
+      await Api.I.post('/api/v1/recommendations/${it.id}/reset');
+      widget.onReload();
+    } catch (e) {
+      if (mounted) showSnack(context, errMsg(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = it.rationale;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _recCard(r),
+      const SizedBox(height: 16),
+      if (!it.isCold) ...[_whyCard(r), const SizedBox(height: 16)],
+      if (it.decided) _decidedCard() else _decideCard(),
+      if (it.actual != null) ...[
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.line)),
+          child: Text(
+            'Realisasi: diproduksi ${num0(it.actual!.produced)} · terjual ${num0(it.actual!.sold)} · terbuang ${num0(it.actual!.wasted)}${it.actual!.stockout == true ? ' · stok habis' : ''}',
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    ]);
+  }
+
+  Widget _recCard(Rationale r) {
+    final values = r.valuesUsed.reversed.toList();
+    var maxV = it.recommended ?? 1;
+    for (final v in values) {
+      if (v.sold > maxV) maxV = v.sold;
+    }
+    return Panel(
+      padding: const EdgeInsets.all(20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.accent),
+          const SizedBox(width: 6),
+          const Expanded(
+            child: Text('REKOMENDASI SISTEM', style: TextStyle(color: AppColors.accent700, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+          ),
+          if (it.isCold) const Pill('Data belum cukup', bg: AppColors.accent50, fg: AppColors.accent700) else Pill.green('${r.validDays} hari data', icon: Icons.check_rounded),
+        ]),
+        const SizedBox(height: 10),
+        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Text(it.isCold ? '—' : '${it.recommended}',
+              style: TextStyle(fontSize: 40, fontWeight: FontWeight.w800, letterSpacing: -1.5, height: 1, color: it.isCold ? AppColors.muted : AppColors.ink)),
+          const SizedBox(width: 8),
+          const Text('porsi', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.ink2)),
+        ]),
+        if (it.isCold) ...[
+          const SizedBox(height: 8),
+          Text(r.summary, style: const TextStyle(color: AppColors.ink2, fontSize: 13, height: 1.4)),
+        ],
+        if (!it.isCold && r.min != null && r.max != null) ...[
+          const SizedBox(height: 14),
+          Row(children: [
+            const Expanded(child: Text('Rentang data dipakai', style: TextStyle(color: AppColors.muted, fontSize: 12))),
+            Text('${r.min} – ${r.max} porsi', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+          ]),
+          const SizedBox(height: 8),
+          _RangeBar(min: r.min!, max: r.max!, rec: it.recommended ?? r.max!),
+        ],
+        if (!it.isCold && values.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(14)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Terjual ${values.length} ${r.weekday.isEmpty ? 'hari' : r.weekday} terakhir',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppColors.ink2)),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 104,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  for (final v in values) _histBar('${v.sold}', v.sold / maxV, dayShort(v.date), v.stockout ? AppColors.stockout : AppColors.brand),
+                  _histBar('${it.recommended}', (it.recommended ?? 0) / maxV, dayShort(it.targetDate), AppColors.accent, rec: true),
+                ]),
+              ),
+              const SizedBox(height: 10),
+              const Wrap(spacing: 12, runSpacing: 4, children: [
+                _Leg('Terjual', AppColors.brand),
+                _Leg('Habis terjual', AppColors.stockout),
+                _Leg('Rekomendasi', AppColors.accent),
+              ]),
+            ]),
+          ),
+        ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+            onPressed: () => setState(() => _why = !_why),
+            icon: Icon(_why ? Icons.expand_less : Icons.expand_more, size: 18),
+            label: const Text('Detail perhitungan', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          ),
+        ),
+        if (_why)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.line2)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _row('Rumus', r.formula),
+              _row('Hari valid', '${r.validDays} hari (${dayShort(r.windowFrom)} – ${dayShort(r.windowTo)})'),
+              if (!it.isCold) _row('Data dipakai', '${r.observationsUsed} hari · min ${r.min} · maks ${r.max} · rata-rata ${num1(r.mean)}'),
+              _row('Buffer', '${r.bufferPercent}%${r.capacity != null ? ' · kapasitas ${r.capacity}' : ''}'),
+              _row('Stok habis', '${r.stockoutDays} hari (${r.excludedStockoutDays} dikeluarkan) · ${r.unknownStockoutDays} tidak diketahui'),
+              _row('Hari tutup', '${r.closedDays} (tidak dihitung)'),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  Widget _histBar(String label, double frac, String date, Color c, {bool rec = false}) => Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: rec ? AppColors.accent700 : AppColors.ink)),
+            const SizedBox(height: 3),
+            Container(
+              height: 58 * frac.clamp(0.08, 1.0),
+              decoration: BoxDecoration(
+                color: rec ? AppColors.accent100 : c,
+                borderRadius: BorderRadius.circular(7),
+                border: rec ? Border.all(color: AppColors.accent, width: 1.5) : null,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(date, maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontSize: 9.5, color: rec ? AppColors.accent700 : AppColors.muted, fontWeight: rec ? FontWeight.w700 : FontWeight.w500)),
+          ]),
+        ),
+      );
+
+  Widget _whyCard(Rationale r) => Panel(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Kenapa ${it.recommended} porsi?', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+          const SizedBox(height: 14),
+          _reasonRow(Icons.trending_up_rounded, AppColors.brand50, AppColors.brand, r.summary, 'Dihitung dari hari yang sama agar pola mingguan terbaca.'),
+          if (r.stockoutDays > 0)
+            _reasonRow(Icons.inventory_2_outlined, AppColors.stockout50, AppColors.stockout, '${r.stockoutDays} hari stok habis',
+                'Penjualan di hari itu hanya batas bawah permintaan${r.excludedStockoutDays > 0 ? ', ${r.excludedStockoutDays} hari tidak dipakai' : ''}.'),
+          _reasonRow(Icons.info_outline_rounded, AppColors.info50, AppColors.infoInk,
+              'Buffer ${r.bufferPercent}%${r.bufferPortions > 0 ? ' (+${r.bufferPortions} porsi)' : ''}', 'Angka bisa kamu ubah. Data riwayat tidak ikut berubah.'),
+          for (final w in r.warnings) Padding(padding: const EdgeInsets.only(top: 4), child: AlertBox.warn(w)),
+        ]),
+      );
+
+  Widget _reasonRow(IconData icon, Color bg, Color fg, String t1, String t2) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          IconBox(icon, bg: bg, fg: fg, size: 32, iconSize: 16, radius: 10),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t1, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+              const SizedBox(height: 2),
+              Text(t2, style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.35)),
+            ]),
+          ),
+        ]),
+      );
+
+  Widget _decidedCard() => Panel(
+        borderColor: AppColors.brand100,
+        child: Row(children: [
+          const IconBox(Icons.check_rounded, bg: AppColors.brand50, fg: AppColors.brand, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${it.finalQuantity} porsi ${it.overridden ? 'direncanakan' : 'disetujui'}',
+                  style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.brand700, fontSize: 15)),
+              Text(it.overridden ? 'Diubah dari rekomendasi ${it.recommended}${it.overrideReason != null ? ' · ${it.overrideReason}' : ''}' : 'Sesuai rekomendasi',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+            ]),
+          ),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
+            onPressed: _busy ? null : _reset,
+            child: const Text('Ubah'),
+          ),
+        ]),
+      );
+
+  Widget _decideCard() {
+    final delta = (_qty != null && it.recommended != null) ? _qty! - it.recommended! : 0;
+    return Panel(
+      padding: const EdgeInsets.all(18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Jumlah yang akan dimasak', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+        const SizedBox(height: 12),
+        PortionStepper(value: _qty, big: true, onChanged: (v) => setState(() => _qty = v)),
+        if (!it.isCold && delta != 0) ...[
+          const SizedBox(height: 6),
+          Text('${delta > 0 ? '+' : ''}$delta dari rekomendasi',
+              textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: delta > 0 ? AppColors.accent700 : AppColors.infoInk)),
+        ],
+        if (_changed || it.isCold) ...[
+          const SizedBox(height: 16),
+          Text(it.isCold ? 'Catatan (opsional)' : 'Alasan perubahan', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.ink2)),
+          const SizedBox(height: 8),
+          if (!it.isCold) ...[
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final t in _reasons)
+                ChoiceChip(
+                  label: Text(t),
+                  selected: _reason.text == t,
+                  showCheckmark: true,
+                  checkmarkColor: AppColors.brand,
+                  selectedColor: AppColors.brand50,
+                  side: BorderSide(color: _reason.text == t ? AppColors.brand : AppColors.lineStrong),
+                  shape: const StadiumBorder(),
+                  labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: _reason.text == t ? AppColors.brand : AppColors.ink2),
+                  onSelected: (_) => setState(() => _reason.text = _reason.text == t ? '' : t),
+                ),
+            ]),
+            const SizedBox(height: 10),
+          ],
+          TextField(
+            controller: _reason,
+            maxLength: 300,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: it.isCold ? 'Mis. perkiraan sendiri' : 'Atau tulis alasanmu, mis. pesanan 20 nasi kotak',
+              prefixIcon: const Icon(Icons.edit_outlined, size: 18),
+              counterText: '',
+            ),
+          ),
+        ],
+        if (_err != null) ...[const SizedBox(height: 10), AlertBox.danger(_err!)],
+        const SizedBox(height: 16),
+        Row(children: [
+          if (_changed && !it.isCold) ...[
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(100, 50)),
+              onPressed: _busy ? null : () => _decide(it.recommended, ''),
+              child: Text('Pakai ${it.recommended}'),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: FilledButton(
+              style: (_changed || it.isCold) ? FilledButton.styleFrom(backgroundColor: AppColors.accent) : null,
+              onPressed: _busy || _qty == null ? null : () => _decide(_qty, _reason.text),
+              child: _busy
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : Text(it.isCold ? 'Simpan rencana' : (_changed ? 'Simpan ${_qty ?? ''} porsi' : 'Setujui ${_qty ?? ''} porsi')),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _row(String k, String v) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(k, style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
+          Text(v, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        ]),
+      );
+}
+
+class _RangeBar extends StatelessWidget {
+  final int min, max, rec;
+  const _RangeBar({required this.min, required this.max, required this.rec});
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final lo = min < rec ? min : rec;
+        final hi = max > rec ? max : rec;
+        final span = (hi - lo) == 0 ? 1 : hi - lo;
+        final w = box.maxWidth;
+        double x(int v) => (v - lo) / span * w;
+        return SizedBox(
+          height: 16,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned(left: 0, right: 0, top: 3, child: Container(height: 10, decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(99)))),
+            Positioned(
+              left: x(min),
+              width: (x(max) - x(min)).clamp(4, w),
+              top: 3,
+              child: Container(height: 10, decoration: BoxDecoration(color: AppColors.brand100, borderRadius: BorderRadius.circular(99))),
+            ),
+            Positioned(
+              left: (x(rec) - 8).clamp(-2, w - 14),
+              top: 0,
+              child: Container(
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(color: AppColors.brand, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)),
+              ),
+            ),
+          ]),
+        );
+      });
+}
+
+class _Leg extends StatelessWidget {
+  final String label;
+  final Color color;
+  const _Leg(this.label, this.color);
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Dot(color),
+        const SizedBox(width: 5),
+        Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.ink2)),
+      ]);
+}

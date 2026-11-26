@@ -1,0 +1,269 @@
+// Package auth: registrasi, login, logout, sesi JWT, dan middleware tenant.
+package auth
+
+import (
+	"errors"
+	"net/http"
+	"net/mail"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/sajitepat/api/internal/audit"
+	"github.com/sajitepat/api/internal/httpx"
+	"github.com/sajitepat/api/internal/tenant"
+)
+
+type Service struct {
+	Pool     *pgxpool.Pool
+	Secret   []byte
+	TokenTTL time.Duration
+}
+
+type User struct {
+	ID        string    `json:"id"`
+	Email     string    `json:"email"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type Store struct {
+	ID             string    `json:"id"`
+	Name           string    `json:"name"`
+	Timezone       string    `json:"timezone"`
+	BufferPercent  int       `json:"buffer_percent"`
+	OnboardingDone bool      `json:"onboarding_done"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+type AuthResponse struct {
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expires_at"`
+	User      User      `json:"user"`
+	Store     Store     `json:"store"`
+}
+
+type registerReq struct {
+	Name      string `json:"name"`
+	Email     string `json:"email"`
+	Password  string `json:"password"`
+	StoreName string `json:"store_name"`
+	Timezone  string `json:"timezone"`
+}
+
+type loginReq struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func (s *Service) Register(c *gin.Context) {
+	var req registerReq
+	if err := httpx.BindJSON(c, &req); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	req.StoreName = strings.TrimSpace(req.StoreName)
+	if req.Timezone == "" {
+		req.Timezone = "Asia/Jakarta"
+	}
+	fields := map[string]string{}
+	if req.Name == "" {
+		fields["name"] = "Nama wajib diisi."
+	}
+	if _, err := mail.ParseAddress(req.Email); err != nil || !strings.Contains(req.Email, "@") {
+		fields["email"] = "Email tidak valid."
+	}
+	if utf8.RuneCountInString(req.Password) < 8 {
+		fields["password"] = "Kata sandi minimal 8 karakter."
+	} else if len(req.Password) > 72 {
+		fields["password"] = "Kata sandi maksimal 72 karakter."
+	}
+	if req.StoreName == "" {
+		fields["store_name"] = "Nama usaha wajib diisi."
+	}
+	if _, err := time.LoadLocation(req.Timezone); err != nil {
+		fields["timezone"] = "Zona waktu tidak dikenal."
+	}
+	if len(fields) > 0 {
+		httpx.Fail(c, httpx.Validation("Periksa kembali data pendaftaran.", fields))
+		return
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), 12)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+
+	var u User
+	var st Store
+	err = pgx.BeginFunc(c, s.Pool, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(c, `INSERT INTO users (email, name, password_hash) VALUES ($1,$2,$3)
+			RETURNING id, email, name, created_at`, req.Email, req.Name, string(hash)).
+			Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(c, `INSERT INTO stores (owner_user_id, name, timezone) VALUES ($1,$2,$3)
+			RETURNING id, name, timezone, buffer_percent, onboarding_done, created_at`, u.ID, req.StoreName, req.Timezone).
+			Scan(&st.ID, &st.Name, &st.Timezone, &st.BufferPercent, &st.OnboardingDone, &st.CreatedAt); err != nil {
+			return err
+		}
+		return audit.Log(c, tx, st.ID, u.ID, "auth.register", nil)
+	})
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			httpx.Fail(c, httpx.Validation("Email sudah terdaftar.", map[string]string{"email": "Email sudah terdaftar. Silakan masuk."}))
+			return
+		}
+		httpx.Fail(c, err)
+		return
+	}
+	resp, err := s.issue(c, u, st)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, resp)
+}
+
+func (s *Service) Login(c *gin.Context) {
+	var req loginReq
+	if err := httpx.BindJSON(c, &req); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	var u User
+	var hash string
+	err := s.Pool.QueryRow(c, `SELECT id, email, name, created_at, password_hash FROM users WHERE lower(email)=$1`, email).
+		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt, &hash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// Tetap jalankan bcrypt agar waktu respons tidak membocorkan keberadaan email.
+		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(req.Password))
+		httpx.Fail(c, httpx.Unauthorized("Email atau kata sandi salah."))
+		return
+	}
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)) != nil {
+		httpx.Fail(c, httpx.Unauthorized("Email atau kata sandi salah."))
+		return
+	}
+	st, err := s.storeOf(c, u.ID)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	resp, err := s.issue(c, u, st)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	_ = audit.Log(c, s.Pool, st.ID, u.ID, "auth.login", nil)
+	c.JSON(http.StatusOK, resp)
+}
+
+func (s *Service) Logout(c *gin.Context) {
+	t := tenant.From(c)
+	if _, err := s.Pool.Exec(c, `UPDATE sessions SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL`, t.SessionID); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (s *Service) Me(c *gin.Context) {
+	t := tenant.From(c)
+	var u User
+	if err := s.Pool.QueryRow(c, `SELECT id, email, name, created_at FROM users WHERE id=$1`, t.UserID).
+		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	st, err := s.storeOf(c, u.ID)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"user": u, "store": st})
+}
+
+func (s *Service) storeOf(c *gin.Context, userID string) (Store, error) {
+	var st Store
+	err := s.Pool.QueryRow(c, `SELECT id, name, timezone, buffer_percent, onboarding_done, created_at
+		FROM stores WHERE owner_user_id=$1`, userID).
+		Scan(&st.ID, &st.Name, &st.Timezone, &st.BufferPercent, &st.OnboardingDone, &st.CreatedAt)
+	return st, err
+}
+
+// dummyHash dipakai untuk menyamakan waktu respons login saat email tidak ditemukan.
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("sajitepat-dummy-password"), 12)
+
+type claims struct {
+	jwt.RegisteredClaims
+}
+
+func (s *Service) issue(c *gin.Context, u User, st Store) (AuthResponse, error) {
+	exp := time.Now().Add(s.TokenTTL)
+	var sid string
+	if err := s.Pool.QueryRow(c, `INSERT INTO sessions (user_id, expires_at) VALUES ($1,$2) RETURNING id`, u.ID, exp).Scan(&sid); err != nil {
+		return AuthResponse{}, err
+	}
+	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, claims{jwt.RegisteredClaims{
+		Subject:   u.ID,
+		ID:        sid,
+		IssuedAt:  jwt.NewNumericDate(time.Now()),
+		ExpiresAt: jwt.NewNumericDate(exp),
+		Issuer:    "sajitepat",
+	}})
+	signed, err := tok.SignedString(s.Secret)
+	if err != nil {
+		return AuthResponse{}, err
+	}
+	return AuthResponse{Token: signed, ExpiresAt: exp, User: u, Store: st}, nil
+}
+
+// Middleware memverifikasi token, sesi aktif, dan memuat toko milik user (isolasi tenant di server).
+func (s *Service) Middleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		h := c.GetHeader("Authorization")
+		raw, ok := strings.CutPrefix(h, "Bearer ")
+		if !ok || raw == "" {
+			httpx.Fail(c, httpx.Unauthorized("Silakan masuk terlebih dahulu."))
+			return
+		}
+		var cl claims
+		_, err := jwt.ParseWithClaims(raw, &cl, func(t *jwt.Token) (any, error) { return s.Secret, nil },
+			jwt.WithValidMethods([]string{"HS256"}), jwt.WithIssuer("sajitepat"), jwt.WithExpirationRequired())
+		if err != nil {
+			httpx.Fail(c, httpx.Unauthorized("Sesi tidak valid atau kedaluwarsa. Silakan masuk kembali."))
+			return
+		}
+		var t tenant.Tenant
+		err = s.Pool.QueryRow(c, `SELECT s.user_id, s.id, st.id, st.timezone
+			FROM sessions s JOIN stores st ON st.owner_user_id = s.user_id
+			WHERE s.id=$1 AND s.user_id=$2 AND s.revoked_at IS NULL AND s.expires_at > now()`, cl.ID, cl.Subject).
+			Scan(&t.UserID, &t.SessionID, &t.StoreID, &t.StoreTZ)
+		if errors.Is(err, pgx.ErrNoRows) {
+			httpx.Fail(c, httpx.Unauthorized("Sesi sudah berakhir. Silakan masuk kembali."))
+			return
+		}
+		if err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+		tenant.Set(c, t)
+		c.Next()
+	}
+}

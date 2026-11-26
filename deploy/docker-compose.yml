@@ -1,0 +1,64 @@
+# SajiTepat produksi (server Ubuntu). Postgres & API hanya listen di localhost;
+# akses publik HTTPS lewat Tailscale Funnel (port 10000) atau Cloudflare Tunnel.
+#
+#   cp .env.example .env   # isi POSTGRES_PASSWORD, JWT_SECRET, CORS_ALLOWED_ORIGINS
+#   docker compose up -d --build
+#   docker exec -it sajitepat_api agy                         # login Google sekali (untuk scan)
+#   sudo tailscale funnel --bg --https=10000 http://127.0.0.1:8090
+#   docker exec sajitepat_api sajitepat-seed                  # (opsional) akun demo DATA SIMULASI
+name: sajitepat
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: sajitepat_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sajitepat
+      POSTGRES_USER: sajitepat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sajitepat -d sajitepat"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Sengaja TANPA ports: tidak bentrok dengan Postgres lain di 5432 & tidak terbuka ke jaringan.
+
+  api:
+    build:
+      context: ../services/api
+    container_name: sajitepat_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgres://sajitepat:${POSTGRES_PASSWORD}@db:5432/sajitepat?sslmode=disable
+    ports:
+      - "127.0.0.1:8090:8080"
+    volumes:
+      - uploads:/data/uploads
+      - agy_home:/root
+
+  backup:
+    image: postgres:17-alpine
+    container_name: sajitepat_backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    # Dump harian, simpan 14 hari terakhir.
+    entrypoint: ["/bin/sh", "-c", "while true; do pg_dump -h db -U sajitepat -Fc sajitepat > /backups/sajitepat-$$(date +%F).dump && find /backups -name '*.dump' -mtime +14 -delete; sleep 86400; done"]
+
+volumes:
+  pgdata:
+  uploads:
+  agy_home:

@@ -1,0 +1,170 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { ChevronLeft, ChevronRight, CalendarDays, Info, UtensilsCrossed, Trophy } from 'lucide-vue-next'
+import RecommendationCard from '../components/RecommendationCard.vue'
+import EmptyState from '../components/EmptyState.vue'
+import Modal from '../components/Modal.vue'
+import { api, errMsg } from '../api/client'
+import type { Backtest, Recommendation, RecommendationList } from '../api/types'
+import { useAuth } from '../stores/auth'
+import { addDays, dayLong, dayShort, num, pct, parseDay } from '../lib/format'
+
+const auth = useAuth()
+const date = ref(auth.today)
+const data = ref<RecommendationList | null>(null)
+const loading = ref(true)
+const error = ref('')
+const bt = ref<Backtest | null>(null)
+const btLoading = ref(false)
+const btDays = ref(28)
+const btMenu = ref('')
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    data.value = await api.get<RecommendationList>(`/api/v1/recommendations?date=${date.value}`)
+  } catch (e) {
+    error.value = errMsg(e)
+  } finally {
+    loading.value = false
+  }
+}
+onMounted(load)
+watch(date, load)
+
+function onUpdated(r: Recommendation) {
+  if (!data.value) return
+  const i = data.value.items.findIndex((x) => x.id === r.id)
+  if (i >= 0) data.value.items[i] = r
+}
+
+const total = computed(() => data.value?.items.reduce((s, i) => s + (i.final_quantity ?? i.recommended ?? 0), 0) ?? 0)
+const decidedCount = computed(() => data.value?.items.filter((i) => i.final_quantity !== null).length ?? 0)
+const relative = computed(() => {
+  const diff = (new Date(date.value).getTime() - new Date(auth.today).getTime()) / 86400000
+  return diff === 0 ? 'Hari ini' : diff === 1 ? 'Besok' : diff === -1 ? 'Kemarin' : ''
+})
+
+const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
+const strip = computed(() =>
+  Array.from({ length: 7 }, (_, i) => addDays(date.value, i - 3)).map((d) => ({
+    d, wd: HARI[parseDay(d).getDay()], n: parseDay(d).getDate(), today: d === auth.today, future: d > addDays(auth.today, 14),
+  })),
+)
+const progress = computed(() => (data.value?.items.length ? Math.round((decidedCount.value / data.value.items.length) * 100) : 0))
+
+async function openBacktest(menuId: string) {
+  btMenu.value = menuId
+  btLoading.value = true
+  bt.value = null
+  try {
+    bt.value = await api.get<Backtest>(`/api/v1/recommendations/backtest?menu_id=${menuId}&days=${btDays.value}`)
+  } catch (e) {
+    error.value = errMsg(e)
+  } finally {
+    btLoading.value = false
+  }
+}
+watch(btDays, () => btMenu.value && openBacktest(btMenu.value))
+</script>
+
+<template>
+  <div class="page">
+    <div class="page-head">
+      <div>
+        <h1>Rencana Produksi</h1>
+        <p>Rekomendasi dari riwayat penjualan Anda. Setujui, atau ubah dengan alasan. Data riwayat tidak ikut berubah.</p>
+      </div>
+    </div>
+
+    <div class="plan-top">
+      <div class="strip card">
+        <button class="btn btn-ghost btn-icon" aria-label="Minggu sebelumnya" @click="date = addDays(date, -7)"><ChevronLeft :size="18" /></button>
+        <div class="days">
+          <button v-for="x in strip" :key="x.d" type="button" class="day" :class="{ on: x.d === date, today: x.today }" :disabled="x.future" @click="date = x.d">
+            <small>{{ x.wd }}</small><b class="num">{{ x.n }}</b><i />
+          </button>
+        </div>
+        <button class="btn btn-ghost btn-icon" aria-label="Minggu berikutnya" :disabled="addDays(date, 7) > addDays(auth.today, 14)" @click="date = addDays(date, 7)"><ChevronRight :size="18" /></button>
+        <input v-model="date" type="date" class="input sm date-in" :max="addDays(auth.today, 14)" aria-label="Pilih tanggal" />
+      </div>
+      <div class="sum card">
+        <div class="sum-h"><CalendarDays :size="16" /> {{ dayLong(date) }} <span v-if="relative" class="badge green">{{ relative }}</span></div>
+        <div class="sum-row">
+          <div><small>Total rencana</small><b class="num">{{ num(total) }} <em>porsi</em></b></div>
+          <div><small>Dikonfirmasi</small><b class="num">{{ decidedCount }}/{{ data?.items.length ?? 0 }}</b></div>
+          <div><small>Buffer</small><b class="num">{{ data?.buffer_percent ?? auth.store?.buffer_percent }}%</b></div>
+        </div>
+        <div class="pg"><div :style="{ width: progress + '%' }" /></div>
+      </div>
+    </div>
+
+    <div class="alert info note"><Info :size="16" /> Rekomendasi adalah estimasi statistik (median), bukan jaminan. Hari stok habis dianggap batas bawah permintaan, dan hari tutup tidak dihitung.</div>
+
+    <div v-if="error" class="alert danger">{{ error }}</div>
+
+    <div v-if="loading && !data" class="grid grid-2"><div v-for="i in 4" :key="i" class="skeleton" style="height: 260px" /></div>
+    <EmptyState v-else-if="data && !data.items.length" class="card" :icon="UtensilsCrossed" title="Belum ada menu aktif" text="Tambahkan menu terlebih dahulu untuk membuat rencana produksi.">
+      <RouterLink to="/menu" class="btn btn-primary">Kelola menu</RouterLink>
+    </EmptyState>
+    <div v-else-if="data" class="grid grid-2">
+      <RecommendationCard v-for="it in data.items" :key="it.id + it.target_date" :item="it" @updated="onUpdated" @backtest="openBacktest" />
+    </div>
+
+    <Modal v-if="btMenu" :title="`Uji akurasi mundur${bt ? ' · ' + bt.menu_name : ''}`" subtitle="Setiap hari diprediksi hanya dari data sebelum hari itu, lalu dibandingkan dengan penjualan aktual." wide @close="btMenu = ''">
+      <div class="row" style="margin-bottom: 14px">
+        <span class="label">Periode uji</span>
+        <select v-model.number="btDays" class="input sm" style="width: auto">
+          <option :value="14">14 hari</option><option :value="28">28 hari</option><option :value="56">56 hari</option>
+        </select>
+      </div>
+      <div v-if="btLoading" class="skeleton" style="height: 180px" />
+      <template v-else-if="bt">
+        <table class="table">
+          <thead><tr><th>Metode</th><th class="r">Hari diuji</th><th class="r">MAE (porsi)</th><th class="r">WAPE</th><th class="r">Bias</th></tr></thead>
+          <tbody>
+            <tr v-for="s in bt.result.scores" :key="s.name" :class="{ hl: s.name === 'engine' }">
+              <td><Trophy v-if="s.better_than_baselines" :size="14" style="color: var(--accent); vertical-align: -2px" /> {{ s.label }}</td>
+              <td class="r num">{{ s.n }}</td>
+              <td class="r num"><b>{{ num(s.mae, 2) }}</b></td>
+              <td class="r num">{{ pct(s.wape) }}</td>
+              <td class="r num">{{ s.bias === null ? '—' : (s.bias > 0 ? '+' : '') + num(s.bias, 2) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="muted small bt-note">{{ bt.result.note }} MAE = rata-rata selisih absolut; bias positif = cenderung kelebihan. Periode {{ dayShort(bt.result.from) }} – {{ dayShort(bt.result.to) }}; hari stok habis tidak dinilai.</p>
+      </template>
+    </Modal>
+  </div>
+</template>
+
+<style scoped>
+.plan-top { display: grid; grid-template-columns: 1fr 380px; gap: 14px; margin-bottom: 14px; }
+.strip { display: flex; align-items: center; gap: 10px; padding: 12px 14px; flex-wrap: wrap; }
+.days { display: flex; gap: 8px; flex: 1; justify-content: space-between; min-width: 0; overflow-x: auto; }
+.day { flex: 1; min-width: 52px; max-width: 72px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); font: inherit; cursor: pointer; transition: border-color 0.15s; }
+.day:hover:not(:disabled) { border-color: var(--line-strong); }
+.day:disabled { opacity: 0.4; cursor: not-allowed; }
+.day small { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+.day b { font-size: 1.1rem; font-weight: 800; }
+.day i { width: 6px; height: 6px; border-radius: 50%; background: transparent; }
+.day.today i { background: var(--accent); }
+.day.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.day.on small { color: rgba(255, 255, 255, 0.85); }
+.date-in { width: 150px; }
+.sum { padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+.sum-h { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.9rem; color: var(--ink); }
+.sum-h svg { color: var(--brand); }
+.sum-row { display: flex; justify-content: space-between; gap: 12px; }
+.sum-row div { display: flex; flex-direction: column; }
+.sum-row small { color: var(--muted); font-size: 0.75rem; }
+.sum-row b { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
+.sum-row em { font-style: normal; font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.pg { height: 6px; border-radius: 99px; background: var(--brand-100); overflow: hidden; }
+.pg div { height: 100%; background: var(--brand); border-radius: 99px; transition: width 0.3s; }
+.note { margin-bottom: 16px; }
+.hl { background: var(--brand-50); }
+.bt-note { margin-top: 12px; }
+@media (max-width: 1100px) { .plan-top { grid-template-columns: 1fr; } }
+</style>

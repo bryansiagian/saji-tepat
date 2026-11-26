@@ -1,0 +1,279 @@
+package app
+
+// Integration test end-to-end terhadap PostgreSQL sungguhan (TEST_DATABASE_URL).
+// PERINGATAN: skema public pada database tes dihapus & dibuat ulang.
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sajitepat/api/internal/config"
+	"github.com/sajitepat/api/internal/db"
+	"github.com/sajitepat/api/internal/ledger/vision"
+	"github.com/sajitepat/api/internal/tenant"
+	"github.com/sajitepat/api/migrations"
+)
+
+type client struct {
+	t     *testing.T
+	h     http.Handler
+	token string
+}
+
+func (c *client) do(method, path string, body any) (int, map[string]any) {
+	c.t.Helper()
+	var rdr *bytes.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rdr = bytes.NewReader(b)
+	} else {
+		rdr = bytes.NewReader(nil)
+	}
+	req := httptest.NewRequest(method, path, rdr)
+	req.Header.Set("Content-Type", "application/json")
+	return c.send(req)
+}
+
+func (c *client) send(req *http.Request) (int, map[string]any) {
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	w := httptest.NewRecorder()
+	c.h.ServeHTTP(w, req)
+	out := map[string]any{}
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	return w.Code, out
+}
+
+func (c *client) upload(path, field, filename string, content []byte, extra map[string]string) (int, map[string]any) {
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	fw, _ := mw.CreateFormFile(field, filename)
+	_, _ = fw.Write(content)
+	for k, v := range extra {
+		_ = mw.WriteField(k, v)
+	}
+	mw.Close()
+	req := httptest.NewRequest(http.MethodPost, path, &buf)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	return c.send(req)
+}
+
+func expect(t *testing.T, got, want int, body map[string]any, step string) {
+	t.Helper()
+	if got != want {
+		t.Fatalf("%s: status %d, harap %d. body=%v", step, got, want, body)
+	}
+}
+
+func setup(t *testing.T) http.Handler {
+	config.LoadDotEnv("../../.env")
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL belum diset")
+	}
+	ctx := context.Background()
+	pool, err := db.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if _, err := pool.Exec(ctx, `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Migrate(ctx, pool, migrations.FS); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{AppEnv: "test", JWTSecret: strings.Repeat("x", 40), TokenTTL: time.Hour,
+		CORSAllowedOrigins: []string{"*"}, UploadDir: t.TempDir(), MaxUploadBytes: 5 << 20,
+		VisionDailyLimit: 5, VisionImageRetention: time.Hour, VisionTimeout: 10 * time.Second}
+	return New(cfg, pool, &vision.Mock{}).Router
+}
+
+func register(t *testing.T, h http.Handler, email string) *client {
+	c := &client{t: t, h: h}
+	code, body := c.do("POST", "/api/v1/auth/register", map[string]any{
+		"name": "Penjual " + email, "email": email, "password": "rahasia123", "store_name": "Toko " + email})
+	expect(t, code, 201, body, "register "+email)
+	c.token = body["token"].(string)
+	return c
+}
+
+func TestEndToEnd(t *testing.T) {
+	h := setup(t)
+	tz := tenant.Tenant{StoreTZ: "Asia/Jakarta"}
+	today := tz.Today()
+	ds := func(back int) string { return today.AddDate(0, 0, -back).Format("2006-01-02") }
+
+	a := register(t, h, "a@contoh.id")
+	b := register(t, h, "b@contoh.id")
+
+	// Auth
+	anon := &client{t: t, h: h}
+	code, body := anon.do("POST", "/api/v1/auth/register", map[string]any{"name": "x", "email": "A@contoh.id", "password": "rahasia123", "store_name": "x"})
+	expect(t, code, 422, body, "email duplikat (case-insensitive)")
+	code, body = anon.do("POST", "/api/v1/auth/login", map[string]any{"email": "a@contoh.id", "password": "salah-sekali"})
+	expect(t, code, 401, body, "login salah")
+	code, body = anon.do("GET", "/api/v1/menus", nil)
+	expect(t, code, 401, body, "tanpa token")
+
+	// Menu + isolasi tenant
+	code, body = a.do("POST", "/api/v1/menus", map[string]any{"name": "Nasi Goreng", "price_idr": 15000, "cost_per_portion_idr": 7000})
+	expect(t, code, 201, body, "buat menu")
+	menuID := body["id"].(string)
+	code, body = a.do("POST", "/api/v1/menus", map[string]any{"name": "  nasi   goreng "})
+	expect(t, code, 422, body, "nama menu duplikat")
+	code, body = a.do("POST", "/api/v1/menus/"+menuID+"/aliases", map[string]any{"alias": "NG"})
+	expect(t, code, 201, body, "alias")
+
+	code, body = b.do("GET", "/api/v1/menus", nil)
+	expect(t, code, 200, body, "B list menu")
+	if n := len(body["menus"].([]any)); n != 0 {
+		t.Fatalf("B melihat %d menu milik A", n)
+	}
+	code, body = b.do("PATCH", "/api/v1/menus/"+menuID, map[string]any{"name": "Dibajak"})
+	expect(t, code, 404, body, "B ubah menu A")
+	code, body = b.do("DELETE", "/api/v1/menus/"+menuID, nil)
+	expect(t, code, 404, body, "B hapus menu A")
+	code, body = b.do("PUT", "/api/v1/daily-records", map[string]any{"records": []any{
+		map[string]any{"menu_id": menuID, "business_date": ds(1), "sold": 1}}})
+	expect(t, code, 422, body, "B tulis rekap ke menu A")
+
+	// Rekap manual: semua-atau-tidak-sama-sekali
+	code, body = a.do("PUT", "/api/v1/daily-records", map[string]any{"records": []any{
+		map[string]any{"menu_id": menuID, "business_date": ds(1), "sold": 10, "produced": 20},
+		map[string]any{"menu_id": menuID, "business_date": ds(2), "sold": 30, "produced": 20},
+	}})
+	expect(t, code, 422, body, "sold > produced")
+	var recs []any
+	for i := 1; i <= 9; i++ {
+		recs = append(recs, map[string]any{"menu_id": menuID, "business_date": ds(i), "sold": 40, "produced": 45, "wasted": 2, "stockout": false})
+	}
+	code, body = a.do("PUT", "/api/v1/daily-records", map[string]any{"records": recs})
+	expect(t, code, 200, body, "rekap 9 hari")
+	if body["created"].(float64) != 9 {
+		t.Fatalf("created = %v", body["created"])
+	}
+	code, body = b.do("GET", "/api/v1/daily-records?from="+ds(30)+"&to="+ds(0), nil)
+	expect(t, code, 200, body, "B list rekap")
+	if n := len(body["records"].([]any)); n != 0 {
+		t.Fatalf("B melihat %d rekap milik A", n)
+	}
+
+	// CSV: preview tidak menulis; duplikat; menu tak dikenal; commit idempoten
+	csv := fmt.Sprintf("tanggal;menu;terjual;diproduksi\n%s;NG;41;\n%s;Nasi Goreng;33;35\n%s;Bakso;10;\n%s;Nasi Goreng;50;40\n",
+		ds(1), ds(12), ds(12), ds(13))
+	code, body = a.upload("/api/v1/imports/csv/preview", "file", "riwayat.csv", []byte(csv), nil)
+	expect(t, code, 200, body, "csv preview")
+	sum := body["summary"].(map[string]any)
+	if sum["valid"].(float64) != 2 || sum["invalid"].(float64) != 2 || sum["duplicates"].(float64) != 1 {
+		t.Fatalf("summary preview salah: %v", sum)
+	}
+	if um := body["unknown_menus"].([]any); len(um) != 1 || um[0] != "Bakso" {
+		t.Fatalf("unknown menus: %v", um)
+	}
+	importID := body["import_id"].(string)
+	code, body = b.do("POST", "/api/v1/imports/"+importID+"/commit", map[string]any{"duplicate_action": "replace"})
+	expect(t, code, 404, body, "B commit impor A")
+	code, body = a.do("POST", "/api/v1/imports/"+importID+"/commit", map[string]any{"duplicate_action": "skip"})
+	expect(t, code, 200, body, "commit")
+	s2 := body["summary"].(map[string]any)
+	if s2["created"].(float64) != 1 || s2["skipped"].(float64) != 1 {
+		t.Fatalf("commit summary: %v", s2)
+	}
+	code, body = a.do("POST", "/api/v1/imports/"+importID+"/commit", map[string]any{"duplicate_action": "replace"})
+	expect(t, code, 200, body, "commit ulang (idempoten)")
+	if body["already_committed"] != true {
+		t.Fatal("commit kedua harus idempoten")
+	}
+
+	// Rekomendasi: 10 hari valid → statistik
+	code, body = a.do("GET", "/api/v1/recommendations?date="+ds(0), nil)
+	expect(t, code, 200, body, "rekomendasi")
+	items := body["items"].([]any)
+	it := items[0].(map[string]any)
+	if it["method"] == "cold_start" || it["recommended"] == nil {
+		t.Fatalf("harap statistik: %v", it)
+	}
+	recID := it["id"].(string)
+	code, body = a.do("POST", "/api/v1/recommendations/"+recID+"/override", map[string]any{"quantity": 99})
+	expect(t, code, 422, body, "override tanpa alasan")
+	code, body = b.do("POST", "/api/v1/recommendations/"+recID+"/override", map[string]any{"quantity": 1, "reason": "x"})
+	expect(t, code, 404, body, "B override rekomendasi A")
+	code, body = a.do("POST", "/api/v1/recommendations/"+recID+"/override", map[string]any{"quantity": 60, "reason": "Ada acara sekolah"})
+	expect(t, code, 200, body, "override")
+	if body["overridden"] != true || body["final_quantity"].(float64) != 60 {
+		t.Fatalf("override tidak tersimpan: %v", body)
+	}
+	// Override tidak mengubah histori
+	code, body = a.do("GET", "/api/v1/daily-records?from="+ds(1)+"&to="+ds(1), nil)
+	expect(t, code, 200, body, "histori tetap")
+	if r := body["records"].([]any)[0].(map[string]any); r["sold"].(float64) != 40 {
+		t.Fatalf("histori berubah: %v", r)
+	}
+
+	// Laporan
+	code, body = a.do("GET", "/api/v1/reports/summary?from="+ds(30)+"&to="+ds(0), nil)
+	expect(t, code, 200, body, "laporan")
+	tot := body["totals"].(map[string]any)
+	if tot["records"].(float64) != 10 || tot["wasted"].(float64) != 18 || tot["unsold"].(float64) != 47 {
+		t.Fatalf("totals: %v", tot)
+	}
+
+	// Smart Ledger Scan (mock provider): wajib consent, draft, konfirmasi eksplisit
+	png := []byte("\x89PNG\r\n\x1a\n" + strings.Repeat("\x00", 64))
+	code, body = a.upload("/api/v1/ledger-scans", "image", "buku.png", png, nil)
+	expect(t, code, 422, body, "scan tanpa consent")
+	code, body = a.upload("/api/v1/ledger-scans", "image", "buku.txt", []byte("halo"), map[string]string{"consent": "true"})
+	expect(t, code, 400, body, "bukan gambar")
+	code, body = a.upload("/api/v1/ledger-scans", "image", "buku.png", png, map[string]string{"consent": "true"})
+	expect(t, code, 202, body, "scan")
+	scanID := body["id"].(string)
+	var scan map[string]any
+	for i := 0; i < 50; i++ {
+		_, scan = a.do("GET", "/api/v1/ledger-scans/"+scanID, nil)
+		if scan["status"] != "processing" {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if scan["status"] != "needs_review" {
+		t.Fatalf("status scan: %v", scan)
+	}
+	rows := scan["rows"].([]any)
+	if len(rows) != 2 {
+		t.Fatalf("rows scan: %v", rows)
+	}
+	alias := rows[1].(map[string]any)
+	if alias["menu_id"] != menuID || alias["needs_review"] != true {
+		t.Fatalf("alias NG harus cocok ke Nasi Goreng & perlu ditinjau: %v", alias)
+	}
+	code, body = b.do("GET", "/api/v1/ledger-scans/"+scanID, nil)
+	expect(t, code, 404, body, "B lihat scan A")
+	code, body = a.do("POST", "/api/v1/ledger-scans/"+scanID+"/confirm", map[string]any{
+		"duplicate_action": "skip",
+		"rows":             []any{map[string]any{"index": 0, "menu_id": menuID, "business_date": ds(20), "sold": 45}},
+	})
+	expect(t, code, 200, body, "confirm scan")
+	if body["created"].(float64) != 1 {
+		t.Fatalf("confirm: %v", body)
+	}
+	code, body = a.do("POST", "/api/v1/ledger-scans/"+scanID+"/confirm", map[string]any{
+		"rows": []any{map[string]any{"menu_id": menuID, "business_date": ds(21), "sold": 1}}})
+	expect(t, code, 409, body, "confirm dua kali")
+
+	// Logout mencabut sesi
+	code, body = a.do("POST", "/api/v1/auth/logout", nil)
+	expect(t, code, 204, body, "logout")
+	code, body = a.do("GET", "/api/v1/me", nil)
+	expect(t, code, 401, body, "token setelah logout")
+}

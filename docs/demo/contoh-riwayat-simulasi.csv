@@ -1,0 +1,7 @@
+tanggal;menu;terjual;diproduksi;terbuang;stok_habis;catatan
+01/11/2026;Nasi Goreng;45;50;3;tidak;
+02/11/2026;Nasi Goreng;52;60;4;tidak;
+03/11/2026;Nasi Goreng;50;50;0;ya;habis jam 12
+04/11/2026;NG;47;;;;ditulis singkatan di buku
+01/11/2026;Ayam Geprek;30;;;;
+02/11/2026;Ayam Geprek;33;36;1;tidak;
