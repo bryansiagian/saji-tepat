@@ -1,6 +1,11 @@
 // Klien HTTP tipis untuk SajiTepat API. Token disimpan di localStorage; tidak ada secret di frontend.
 
-export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8080'
+// VITE_API_BASE_URL:
+//   - tidak diset  → http://localhost:8080 (development)
+//   - kosong ("")  → domain yang sama dengan web (dipakai container nginx: /api diteruskan ke API)
+//   - URL lengkap  → API di alamat itu
+const rawBase = import.meta.env.VITE_API_BASE_URL as string | undefined
+export const API_BASE = rawBase === undefined ? 'http://localhost:8080' : rawBase.replace(/\/$/, '')
 
 export class ApiError extends Error {
   status: number

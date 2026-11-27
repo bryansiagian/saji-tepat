@@ -14,7 +14,7 @@ import Logo from './Logo.vue'
     </section>
     <section class="form-side">
       <div class="form-box">
-        <div class="mobile-logo"><RouterLink to="/" aria-label="Tentang SajiTepat"><Logo :size="40" /></RouterLink></div>
+        <div class="mobile-logo"><RouterLink to="/" aria-label="Tentang SajiTepat"><Logo stacked :size="64" /></RouterLink></div>
         <slot />
       </div>
     </section>
@@ -35,7 +35,8 @@ import Logo from './Logo.vue'
 .b2 { width: 170px; height: 170px; background: var(--accent); opacity: 0.9; right: 60px; top: 220px; }
 .form-side { display: grid; place-items: center; padding: 40px 24px; }
 .form-box { width: min(420px, 100%); }
-.mobile-logo { display: none; margin-bottom: 24px; }
+.mobile-logo { display: none; margin-bottom: 28px; text-align: center; }
+.mobile-logo a:hover { text-decoration: none; }
 @media (max-width: 960px) {
   .auth { grid-template-columns: 1fr; }
   .brand { display: none; }

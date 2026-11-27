@@ -289,6 +289,8 @@ class DraftRow {
   final String? menuText;
   final List<String> issues;
   final bool needsReview, duplicate;
+  /// Halaman/foto asal baris (mulai 1).
+  final int page;
   // dapat diedit penjual
   String? businessDate, menuId;
   int? sold, produced, wasted;
@@ -304,6 +306,7 @@ class DraftRow {
         issues = (j['issues'] as List? ?? const []).cast<String>(),
         needsReview = j['needs_review'] == true,
         duplicate = j['duplicate'] == true,
+        page = _i(j['page']) ?? 1,
         businessDate = j['business_date'],
         menuId = j['menu_id'],
         sold = _i(j['sold']),
@@ -322,6 +325,9 @@ class LedgerScan {
   final int? durationMs;
   final bool hasImage;
   final String createdAt;
+  /// Scan multi-halaman: jumlah foto, yang sudah dibaca AI, dan halaman yang gagal.
+  final int pageCount, pagesDone;
+  final List<String> pageErrors;
   LedgerScan.fromJson(Map<String, dynamic> j)
       : id = j['id'],
         status = j['status'],
@@ -330,7 +336,10 @@ class LedgerScan {
         rows = _list(j['rows'], DraftRow.fromJson),
         durationMs = _i(j['duration_ms']),
         hasImage = j['has_image'] == true,
-        createdAt = j['created_at'];
+        createdAt = j['created_at'],
+        pageCount = _i(j['page_count']) ?? 1,
+        pagesDone = _i(j['pages_done']) ?? 0,
+        pageErrors = (j['page_errors'] as List? ?? const []).cast<String>();
 }
 
 /// Menu belum terdaftar yang akan dibuat otomatis, dengan kategori saran AI (boleh diubah).

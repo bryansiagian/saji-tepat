@@ -1,9 +1,9 @@
 <script setup lang="ts">
-defineProps<{ size?: number; light?: boolean; mark?: boolean }>()
+defineProps<{ size?: number; light?: boolean; mark?: boolean; stacked?: boolean }>()
 </script>
 
 <template>
-  <span class="logo" :class="{ light }">
+  <span class="logo" :class="{ light, stacked }">
     <span class="mark" :style="{ width: (size || 34) + 'px', height: (size || 34) + 'px' }">
       <img src="/logo.png" alt="" />
     </span>
@@ -20,4 +20,7 @@ defineProps<{ size?: number; light?: boolean; mark?: boolean }>()
 .word b { font-weight: 800; color: var(--brand); }
 .light .word { color: #fff; }
 .light .word b { color: #fadcc8; }
+/* Versi bertumpuk: logo di atas, tulisan SajiTepat tepat di bawahnya (rata tengah). */
+.stacked { flex-direction: column; gap: 8px; }
+.stacked .word { font-size: 1.45rem; line-height: 1; }
 </style>

@@ -35,3 +35,6 @@ Thumbs.db
 # Foto buku catatan & data penjualan nyata tidak boleh di-commit
 *.dump
 uploads/
+
+# APK hasil build (besar, jangan di-commit)
+*.apk

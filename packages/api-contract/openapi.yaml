@@ -282,7 +282,7 @@ paths:
   /api/v1/ledger-scans:
     get: { summary: 20 scan terakhir, responses: { '200': { description: OK } } }
     post:
-      summary: Unggah 1 foto halaman buku (diproses di latar belakang, P1)
+      summary: Unggah 1–10 foto halaman buku sebagai SATU scan (diproses berurutan di latar belakang; kuota dihitung per halaman)
       requestBody:
         content:
           multipart/form-data:
@@ -290,7 +290,7 @@ paths:
               type: object
               required: [image, consent]
               properties:
-                image: { type: string, format: binary, description: JPG/PNG/WEBP, maks. MAX_UPLOAD_MB }
+                image: { type: array, items: { type: string, format: binary }, description: 'Field boleh diulang (satu per halaman, urut). JPG/PNG/WEBP, maks. MAX_UPLOAD_MB per foto' }
                 consent: { type: string, enum: ['true'] }
       responses:
         '202': { description: Diterima (status processing), content: { application/json: { schema: { $ref: '#/components/schemas/LedgerScan' } } } }

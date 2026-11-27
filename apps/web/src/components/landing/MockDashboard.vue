@@ -98,10 +98,5 @@ main { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min
 .w.hi { color: var(--danger); }
 .hint { background: var(--brand-700); color: #fff; border-radius: 12px; padding: 10px 14px; display: flex; gap: 6px; align-items: center; }
 .hint span { margin-left: auto; color: var(--accent-100); font-weight: 700; }
-@media (max-width: 720px) {
-  .dash { grid-template-columns: 1fr; }
-  aside { display: none; }
-  .stats { grid-template-columns: repeat(2, 1fr); }
-  .dgrid { grid-template-columns: 1fr; }
-}
+/* Sengaja tanpa media query: mockup ini selalu tata letak desktop (diperkecil oleh LaptopFrame). */
 </style>

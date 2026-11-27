@@ -521,3 +521,61 @@ func TestImportAutoMenusAndColumns(t *testing.T) {
 		t.Fatalf("menu dibuat: %v", got)
 	}
 }
+
+// Scan multi-halaman: 3 foto dalam satu permintaan → satu scan, baris membawa nomor halaman,
+// foto tiap halaman bisa diambil, dan kuota dihitung per halaman.
+func TestScanMultiPage(t *testing.T) {
+	h := setup(t)
+	a := register(t, h, "scan3@contoh.id")
+	png := []byte("\x89PNG\r\n\x1a\n" + strings.Repeat("\x00", 64))
+
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	for i := 0; i < 3; i++ {
+		fw, _ := mw.CreateFormFile("image", fmt.Sprintf("hal%d.png", i+1))
+		_, _ = fw.Write(png)
+	}
+	_ = mw.WriteField("consent", "true")
+	mw.Close()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/ledger-scans", &buf)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	code, body := a.send(req)
+	expect(t, code, 202, body, "upload 3 halaman")
+	if body["page_count"].(float64) != 3 {
+		t.Fatalf("page_count: %v", body["page_count"])
+	}
+	id := body["id"].(string)
+
+	var scan map[string]any
+	for i := 0; i < 50; i++ {
+		_, scan = a.do("GET", "/api/v1/ledger-scans/"+id, nil)
+		if scan["status"] != "processing" {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if scan["status"] != "needs_review" || scan["pages_done"].(float64) != 3 {
+		t.Fatalf("status scan: %v pages_done=%v", scan["status"], scan["pages_done"])
+	}
+	pages := map[float64]int{}
+	for _, r := range scan["rows"].([]any) {
+		pages[r.(map[string]any)["page"].(float64)]++
+	}
+	if pages[1] != 2 || pages[2] != 2 || pages[3] != 2 {
+		t.Fatalf("baris per halaman (mock = 2/halaman): %v", pages)
+	}
+	for _, p := range []string{"1", "3"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/ledger-scans/"+id+"/image?page="+p, nil)
+		if code, _ := a.send(req); code != 200 {
+			t.Fatalf("foto halaman %s: status %d", p, code)
+		}
+	}
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/ledger-scans/"+id+"/image?page=4", nil)
+	if code, _ := a.send(req); code != 404 {
+		t.Fatalf("halaman 4 harus 404, dapat %d", code)
+	}
+	_, cfg := a.do("GET", "/api/v1/ledger-scans/config", nil)
+	if cfg["used_last_24h"].(float64) != 3 {
+		t.Fatalf("kuota harus dihitung per halaman: %v", cfg["used_last_24h"])
+	}
+}

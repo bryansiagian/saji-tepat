@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -57,6 +58,8 @@ type DraftRow struct {
 	NeedsReview  bool     `json:"needs_review"`
 	Issues       []string `json:"issues"`
 	Duplicate    bool     `json:"duplicate"`
+	// Page: nomor halaman/foto asal baris ini (mulai 1).
+	Page int `json:"page"`
 	// NewMenu: menu belum terdaftar yang disarankan untuk dibuat, lengkap dengan kategori tebakan AI.
 	NewMenu *menu.NewMenu `json:"new_menu,omitempty"`
 }
@@ -69,6 +72,9 @@ type Scan struct {
 	Rows         []DraftRow `json:"rows"`
 	DurationMs   *int       `json:"duration_ms"`
 	HasImage     bool       `json:"has_image"`
+	PageCount    int        `json:"page_count"` // jumlah foto halaman dalam scan ini
+	PagesDone    int        `json:"pages_done"` // halaman yang sudah selesai dibaca AI (untuk progres)
+	PageErrors   []string   `json:"page_errors"`
 	CreatedAt    time.Time  `json:"created_at"`
 	FinishedAt   *time.Time `json:"finished_at"`
 	ConfirmedAt  *time.Time `json:"confirmed_at"`
@@ -76,14 +82,24 @@ type Scan struct {
 }
 
 type stored struct {
-	Rows []DraftRow `json:"rows"`
+	Rows       []DraftRow `json:"rows"`
+	PageErrors []string   `json:"page_errors,omitempty"`
 }
+
+// page adalah satu foto halaman yang tersimpan sementara di server.
+type page struct {
+	Path string `json:"path"`
+	Mime string `json:"mime"`
+}
+
+// MaxPages: batas foto halaman per scan.
+const MaxPages = 10
 
 func (h *Handler) enabled() bool { return h.Extractor != nil }
 
 func (h *Handler) usedToday(ctx context.Context, t tenant.Tenant) (int, error) {
 	var n int
-	err := h.Pool.QueryRow(ctx, `SELECT count(*) FROM ledger_scans WHERE store_id=$1 AND created_at > now() - interval '24 hours'`, t.StoreID).Scan(&n)
+	err := h.Pool.QueryRow(ctx, `SELECT COALESCE(sum(page_count), 0) FROM ledger_scans WHERE store_id=$1 AND created_at > now() - interval '24 hours'`, t.StoreID).Scan(&n)
 	return n, err
 }
 
@@ -100,12 +116,13 @@ func (h *Handler) Config(c *gin.Context) {
 		provider = h.Extractor.Name()
 	}
 	c.JSON(http.StatusOK, gin.H{"enabled": h.enabled(), "provider": provider, "daily_limit": h.DailyLimit, "used_last_24h": used,
-		"max_upload_mb": h.MaxBytes >> 20, "retention_days": int(h.Retention.Hours() / 24)})
+		"max_upload_mb": h.MaxBytes >> 20, "retention_days": int(h.Retention.Hours() / 24), "max_pages": MaxPages})
 }
 
 var allowedMime = map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 
-// Create menerima satu foto halaman, menyimpan sementara, lalu memproses di latar belakang (202).
+// Create menerima 1–10 foto halaman (field 'image' boleh diulang), menyimpan sementara,
+// lalu membaca semua halaman di latar belakang sebagai SATU scan (202).
 func (h *Handler) Create(c *gin.Context) {
 	t := tenant.From(c)
 	if !h.enabled() {
@@ -117,67 +134,93 @@ func (h *Handler) Create(c *gin.Context) {
 			"consent": "Setujui bahwa foto akan diproses oleh layanan AI pihak ketiga."}))
 		return
 	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, h.MaxBytes*MaxPages+1<<20)
+	form, err := c.MultipartForm()
+	if err != nil || len(form.File["image"]) == 0 {
+		httpx.Fail(c, httpx.BadRequest("Unggah foto pada field 'image' (boleh lebih dari satu)."))
+		return
+	}
+	files := form.File["image"]
+	if len(files) > MaxPages {
+		httpx.Fail(c, httpx.BadRequest(fmt.Sprintf("Maksimal %d halaman per scan.", MaxPages)))
+		return
+	}
 	used, err := h.usedToday(c, t)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	if used >= h.DailyLimit {
-		httpx.Fail(c, httpx.TooMany(fmt.Sprintf("Batas %d scan per 24 jam tercapai. Gunakan input manual atau coba besok.", h.DailyLimit)))
+	if used+len(files) > h.DailyLimit {
+		left := max(0, h.DailyLimit-used)
+		httpx.Fail(c, httpx.TooMany(fmt.Sprintf("Sisa kuota hari ini %d halaman (batas %d per 24 jam). Kurangi jumlah foto atau coba besok.", left, h.DailyLimit)))
 		return
 	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, h.MaxBytes+1<<20)
-	fh, err := c.FormFile("image")
-	if err != nil {
-		httpx.Fail(c, httpx.BadRequest("Unggah foto pada field 'image'."))
-		return
+	type upload struct {
+		data []byte
+		mime string
+		ext  string
 	}
-	if fh.Size > h.MaxBytes {
-		httpx.Fail(c, httpx.BadRequest(fmt.Sprintf("Ukuran foto maksimal %d MB.", h.MaxBytes>>20)))
-		return
-	}
-	f, err := fh.Open()
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, h.MaxBytes))
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	mime := http.DetectContentType(data) // cek isi file, bukan ekstensi
-	ext, ok := allowedMime[mime]
-	if !ok {
-		httpx.Fail(c, httpx.BadRequest("File harus berupa foto JPG, PNG, atau WEBP."))
-		return
+	ups := make([]upload, 0, len(files))
+	for i, fh := range files {
+		if fh.Size > h.MaxBytes {
+			httpx.Fail(c, httpx.BadRequest(fmt.Sprintf("Foto halaman %d melebihi %d MB.", i+1, h.MaxBytes>>20)))
+			return
+		}
+		f, err := fh.Open()
+		if err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+		data, err := io.ReadAll(io.LimitReader(f, h.MaxBytes))
+		f.Close()
+		if err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+		mime := http.DetectContentType(data) // cek isi file, bukan ekstensi
+		ext, ok := allowedMime[mime]
+		if !ok {
+			httpx.Fail(c, httpx.BadRequest(fmt.Sprintf("Halaman %d harus berupa foto JPG, PNG, atau WEBP.", i+1)))
+			return
+		}
+		ups = append(ups, upload{data, mime, ext})
 	}
 
 	var id string
 	expires := time.Now().Add(h.Retention)
-	if err := h.Pool.QueryRow(c, `INSERT INTO ledger_scans (store_id, provider, status, image_mime, created_by, expires_at)
-		VALUES ($1,$2,'processing',$3,$4,$5) RETURNING id`, t.StoreID, h.Extractor.Name(), mime, t.UserID, expires).Scan(&id); err != nil {
+	if err := h.Pool.QueryRow(c, `INSERT INTO ledger_scans (store_id, provider, status, image_mime, created_by, expires_at, page_count)
+		VALUES ($1,$2,'processing',$3,$4,$5,$6) RETURNING id`, t.StoreID, h.Extractor.Name(), ups[0].mime, t.UserID, expires, len(ups)).Scan(&id); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
 	dir := filepath.Join(h.UploadDir, t.StoreID)
-	path := filepath.Join(dir, id+ext)
-	if err := os.MkdirAll(dir, 0o700); err == nil {
-		err = os.WriteFile(path, data, 0o600)
+	pages := make([]page, 0, len(ups))
+	err = os.MkdirAll(dir, 0o700)
+	for i, u := range ups {
+		if err != nil {
+			break
+		}
+		path := filepath.Join(dir, fmt.Sprintf("%s-p%d%s", id, i+1, u.ext))
+		if err = os.WriteFile(path, u.data, 0o600); err == nil {
+			pages = append(pages, page{Path: path, Mime: u.mime})
+		}
 	}
 	if err != nil {
+		for _, pg := range pages {
+			_ = os.Remove(pg.Path)
+		}
 		_, _ = h.Pool.Exec(c, `UPDATE ledger_scans SET status='failed', error_message='Gagal menyimpan foto.', finished_at=now() WHERE id=$1`, id)
 		httpx.Fail(c, err)
 		return
 	}
-	if _, err := h.Pool.Exec(c, `UPDATE ledger_scans SET image_path=$2 WHERE id=$1`, id, path); err != nil {
+	pagesJSON, _ := json.Marshal(pages)
+	if _, err := h.Pool.Exec(c, `UPDATE ledger_scans SET image_path=$2, pages=$3 WHERE id=$1`, id, pages[0].Path, pagesJSON); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	_ = audit.Log(c, h.Pool, t.StoreID, t.UserID, "ledger_scan.create", map[string]any{"scan_id": id, "provider": h.Extractor.Name()})
+	_ = audit.Log(c, h.Pool, t.StoreID, t.UserID, "ledger_scan.create", map[string]any{"scan_id": id, "provider": h.Extractor.Name(), "pages": len(pages)})
 
-	go h.process(t, id, path, mime)
+	go h.process(t, id, pages)
 
 	scan, err := h.load(c, t.StoreID, id)
 	if err != nil {
@@ -187,8 +230,8 @@ func (h *Handler) Create(c *gin.Context) {
 	c.JSON(http.StatusAccepted, scan)
 }
 
-func (h *Handler) process(t tenant.Tenant, id, path, mime string) {
-	ctx, cancel := context.WithTimeout(context.Background(), h.Timeout+60*time.Second)
+func (h *Handler) process(t tenant.Tenant, id string, pages []page) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(len(pages))*h.Timeout+60*time.Second)
 	defer cancel()
 	start := time.Now()
 	fail := func(msg string) {
@@ -215,14 +258,34 @@ func (h *Handler) process(t tenant.Tenant, id, path, mime string) {
 		return
 	}
 	today := t.Today()
-	rows, err := h.Extractor.Extract(ctx, path, mime, vision.Hint{Today: today.Format("2006-01-02"), MenuNames: names})
-	if err != nil {
-		var ue *vision.UserError
-		if errors.As(err, &ue) {
-			fail(ue.Msg)
+	var rows []vision.Row
+	var pageOf []int
+	var pageErrors []string
+	lastMsg := ""
+	for i, pg := range pages {
+		got, err := h.Extractor.Extract(ctx, pg.Path, pg.Mime, vision.Hint{Today: today.Format("2006-01-02"), MenuNames: names})
+		if err != nil {
+			var ue *vision.UserError
+			if errors.As(err, &ue) {
+				lastMsg = ue.Msg
+			} else {
+				slog.Error("ekstraksi gagal", "scan_id", id, "page", i+1, "err", err)
+				lastMsg = "Foto tidak dapat dibaca. Coba foto ulang dengan cahaya cukup, atau gunakan input manual."
+			}
+			pageErrors = append(pageErrors, fmt.Sprintf("Halaman %d: %s", i+1, lastMsg))
 		} else {
-			slog.Error("ekstraksi gagal", "scan_id", id, "err", err)
-			fail("Foto tidak dapat dibaca. Coba foto ulang dengan cahaya cukup, atau gunakan input manual.")
+			for range got {
+				pageOf = append(pageOf, i+1)
+			}
+			rows = append(rows, got...)
+		}
+		_, _ = h.Pool.Exec(ctx, `UPDATE ledger_scans SET pages_done=$2 WHERE id=$1`, id, i+1)
+	}
+	if len(pageErrors) == len(pages) {
+		if len(pages) == 1 {
+			fail(lastMsg)
+		} else {
+			fail("Semua halaman gagal dibaca. " + lastMsg)
 		}
 		return
 	}
@@ -232,8 +295,13 @@ func (h *Handler) process(t tenant.Tenant, id, path, mime string) {
 		return
 	}
 	draft := Normalize(rows, res, today, existing)
+	for i := range draft {
+		if i < len(pageOf) {
+			draft[i].Page = pageOf[i]
+		}
+	}
 	h.suggestNewMenus(ctx, t, draft, today)
-	b, _ := json.Marshal(stored{Rows: draft})
+	b, _ := json.Marshal(stored{Rows: draft, PageErrors: pageErrors})
 	if _, err := h.Pool.Exec(ctx, `UPDATE ledger_scans SET status='needs_review', result=$2, finished_at=now(), duration_ms=$3
 		WHERE id=$1 AND status='processing'`, id, b, time.Since(start).Milliseconds()); err != nil {
 		slog.Error("gagal menyimpan hasil scan", "scan_id", id, "err", err)
@@ -383,9 +451,11 @@ func (h *Handler) load(ctx context.Context, storeID, id string) (Scan, error) {
 	var s Scan
 	var result []byte
 	var path *string
-	err := h.Pool.QueryRow(ctx, `SELECT id, status, provider, error_message, result, duration_ms, image_path, created_at, finished_at, confirmed_at, expires_at
+	err := h.Pool.QueryRow(ctx, `SELECT id, status, provider, error_message, result, duration_ms, image_path, created_at, finished_at, confirmed_at, expires_at,
+			page_count, pages_done
 		FROM ledger_scans WHERE id=$1 AND store_id=$2`, id, storeID).
-		Scan(&s.ID, &s.Status, &s.Provider, &s.ErrorMessage, &result, &s.DurationMs, &path, &s.CreatedAt, &s.FinishedAt, &s.ConfirmedAt, &s.ExpiresAt)
+		Scan(&s.ID, &s.Status, &s.Provider, &s.ErrorMessage, &result, &s.DurationMs, &path, &s.CreatedAt, &s.FinishedAt, &s.ConfirmedAt, &s.ExpiresAt,
+			&s.PageCount, &s.PagesDone)
 	if errors.Is(err, pgx.ErrNoRows) || menu.IsInvalidUUID(err) {
 		return s, httpx.NotFound("Hasil scan tidak ditemukan.")
 	}
@@ -394,10 +464,21 @@ func (h *Handler) load(ctx context.Context, storeID, id string) (Scan, error) {
 	}
 	s.HasImage = path != nil && *path != ""
 	s.Rows = []DraftRow{}
+	s.PageErrors = []string{}
 	if len(result) > 0 {
 		var st stored
-		if err := json.Unmarshal(result, &st); err == nil && st.Rows != nil {
-			s.Rows = st.Rows
+		if err := json.Unmarshal(result, &st); err == nil {
+			if st.Rows != nil {
+				s.Rows = st.Rows
+			}
+			if st.PageErrors != nil {
+				s.PageErrors = st.PageErrors
+			}
+		}
+	}
+	for i := range s.Rows {
+		if s.Rows[i].Page == 0 {
+			s.Rows[i].Page = 1 // scan lama (satu halaman)
 		}
 	}
 	return s, nil
@@ -447,7 +528,20 @@ func (h *Handler) List(c *gin.Context) {
 func (h *Handler) Image(c *gin.Context) {
 	t := tenant.From(c)
 	var path, mime *string
-	err := h.Pool.QueryRow(c, `SELECT image_path, image_mime FROM ledger_scans WHERE id=$1 AND store_id=$2`, c.Param("id"), t.StoreID).Scan(&path, &mime)
+	var pagesRaw []byte
+	err := h.Pool.QueryRow(c, `SELECT image_path, image_mime, pages FROM ledger_scans WHERE id=$1 AND store_id=$2`, c.Param("id"), t.StoreID).
+		Scan(&path, &mime, &pagesRaw)
+	// Halaman ke-N (mulai 1); halaman 1 = image_path. Foto ada selama belum dihapus retensi.
+	if pn, convErr := strconv.Atoi(c.DefaultQuery("page", "1")); err == nil && path != nil && *path != "" {
+		var pages []page
+		_ = json.Unmarshal(pagesRaw, &pages)
+		switch {
+		case convErr != nil || pn < 1 || pn > max(1, len(pages)):
+			path = nil
+		case pn > 1:
+			path, mime = &pages[pn-1].Path, &pages[pn-1].Mime
+		}
+	}
 	if errors.Is(err, pgx.ErrNoRows) || menu.IsInvalidUUID(err) || err == nil && (path == nil || *path == "") {
 		httpx.Fail(c, httpx.NotFound("Foto tidak tersedia (mungkin sudah dihapus sesuai kebijakan retensi)."))
 		return
@@ -658,9 +752,10 @@ func (h *Handler) Confirm(c *gin.Context) {
 func (h *Handler) Discard(c *gin.Context) {
 	t := tenant.From(c)
 	var path *string
-	err := h.Pool.QueryRow(c, `WITH old AS (SELECT id, image_path FROM ledger_scans WHERE id=$1 AND store_id=$2 FOR UPDATE)
-		UPDATE ledger_scans s SET status=CASE WHEN s.status='confirmed' THEN s.status ELSE 'discarded' END, image_path=NULL
-		FROM old WHERE s.id=old.id RETURNING old.image_path`, c.Param("id"), t.StoreID).Scan(&path)
+	var pagesRaw []byte
+	err := h.Pool.QueryRow(c, `WITH old AS (SELECT id, image_path, pages FROM ledger_scans WHERE id=$1 AND store_id=$2 FOR UPDATE)
+		UPDATE ledger_scans s SET status=CASE WHEN s.status='confirmed' THEN s.status ELSE 'discarded' END, image_path=NULL, pages='[]'::jsonb
+		FROM old WHERE s.id=old.id RETURNING old.image_path, old.pages`, c.Param("id"), t.StoreID).Scan(&path, &pagesRaw)
 	if errors.Is(err, pgx.ErrNoRows) || menu.IsInvalidUUID(err) {
 		httpx.Fail(c, httpx.NotFound("Hasil scan tidak ditemukan."))
 		return
@@ -669,9 +764,7 @@ func (h *Handler) Discard(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	if path != nil && *path != "" {
-		_ = os.Remove(*path)
-	}
+	removeFiles(path, pagesRaw)
 	c.Status(http.StatusNoContent)
 }
 
@@ -679,9 +772,9 @@ func (h *Handler) Discard(c *gin.Context) {
 func (h *Handler) Maintenance(ctx context.Context) {
 	_, _ = h.Pool.Exec(ctx, `UPDATE ledger_scans SET status='failed', error_message='Proses terhenti. Silakan scan ulang.', finished_at=now()
 		WHERE status='processing' AND created_at < now() - $1::interval`, fmt.Sprintf("%d seconds", int(h.Timeout.Seconds())+300))
-	rows, err := h.Pool.Query(ctx, `WITH old AS (SELECT id, image_path FROM ledger_scans
+	rows, err := h.Pool.Query(ctx, `WITH old AS (SELECT id, image_path, pages FROM ledger_scans
 			WHERE expires_at < now() AND image_path IS NOT NULL FOR UPDATE)
-		UPDATE ledger_scans s SET image_path=NULL FROM old WHERE s.id=old.id RETURNING old.image_path`)
+		UPDATE ledger_scans s SET image_path=NULL, pages='[]'::jsonb FROM old WHERE s.id=old.id RETURNING old.image_path, old.pages`)
 	if err != nil {
 		slog.Error("maintenance scan gagal", "err", err)
 		return
@@ -689,8 +782,23 @@ func (h *Handler) Maintenance(ctx context.Context) {
 	defer rows.Close()
 	for rows.Next() {
 		var p *string
-		if rows.Scan(&p) == nil && p != nil {
-			_ = os.Remove(*p)
+		var pagesRaw []byte
+		if rows.Scan(&p, &pagesRaw) == nil {
+			removeFiles(p, pagesRaw)
+		}
+	}
+}
+
+// removeFiles menghapus foto halaman 1 (image_path) dan semua halaman lain.
+func removeFiles(first *string, pagesRaw []byte) {
+	if first != nil && *first != "" {
+		_ = os.Remove(*first)
+	}
+	var pages []page
+	_ = json.Unmarshal(pagesRaw, &pages)
+	for _, pg := range pages {
+		if pg.Path != "" {
+			_ = os.Remove(pg.Path)
 		}
 	}
 }

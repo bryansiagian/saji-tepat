@@ -23,6 +23,7 @@ import {
 import Logo from "../components/Logo.vue";
 import PhoneFrame from "../components/landing/PhoneFrame.vue";
 import BrowserFrame from "../components/landing/BrowserFrame.vue";
+import LaptopFrame from "../components/landing/LaptopFrame.vue";
 import MockPlan from "../components/landing/MockPlan.vue";
 import MockRecap from "../components/landing/MockRecap.vue";
 import MockScan from "../components/landing/MockScan.vue";
@@ -186,6 +187,24 @@ onMounted(() => {
 });
 onBeforeUnmount(() => io?.disconnect());
 
+// Label di bawah HP 3D (ponsel): berganti menunjukkan alur scan → impor → kategori → rekomendasi.
+const flow = [
+  { i: ScanLine, t: "AI membaca buku catatan" },
+  { i: FileSpreadsheet, t: "Mengimpor data penjualan" },
+  { i: Layers, t: "Mengelompokkan menu otomatis" },
+  { i: Sparkles, t: "Merekomendasikan porsi besok" },
+];
+const flowIdx = ref(0);
+const flowNow = computed(() => flow[flowIdx.value]);
+let flowTimer: ReturnType<typeof setInterval> | undefined;
+onMounted(() => {
+  flowTimer = setInterval(
+    () => (flowIdx.value = (flowIdx.value + 1) % flow.length),
+    2400,
+  );
+});
+onBeforeUnmount(() => clearInterval(flowTimer));
+
 function go(id: string) {
   menuOpen.value = false;
   document
@@ -292,6 +311,19 @@ function go(id: string) {
             <b>39</b> porsi disarankan<small>dari 45 hari data</small>
           </div>
           <div class="float f2"><i />Terbuang turun dipantau harian</div>
+          <div class="float f3" aria-live="polite">
+            <Transition name="msg" mode="out-in">
+              <span :key="flowIdx" class="msg"
+                ><component :is="flowNow.i" :size="16" /> {{ flowNow.t }}</span
+              >
+            </Transition>
+            <span class="steps-dots" aria-hidden="true"
+              ><i
+                v-for="(_, k) in flow"
+                :key="k"
+                :class="{ on: k === flowIdx }"
+            /></span>
+          </div>
         </div>
       </div>
     </section>
@@ -423,14 +455,15 @@ function go(id: string) {
           </p>
         </div>
         <div class="dash-art" data-reveal>
-          <BrowserFrame url="sajitepat.web.id/dashboard"
-            ><MockDashboard
-          /></BrowserFrame>
+          <LaptopFrame>
+            <BrowserFrame url="sajitepat.web.id/dashboard"
+              ><MockDashboard
+            /></BrowserFrame>
+          </LaptopFrame>
           <div class="side-phone">
             <PhoneFrame :width="190"><MockRecap /></PhoneFrame>
           </div>
         </div>
-        <p class="note">Angka pada tampilan di atas adalah contoh ilustrasi.</p>
       </div>
     </section>
 
@@ -518,6 +551,14 @@ function go(id: string) {
   background: #fffdf9;
   color: var(--ink);
   overflow-x: clip;
+}
+/* Browser lama tanpa dukungan overflow: clip → potong dekorasi di tiap section agar halaman tidak melebar. */
+@supports not (overflow: clip) {
+  .hero,
+  .sec,
+  .cta {
+    overflow-x: hidden;
+  }
 }
 .wrap {
   max-width: 1180px;
@@ -764,6 +805,69 @@ function go(id: string) {
     rgba(255, 255, 255, 0) 70%,
     rgba(255, 255, 255, 0.08) 100%
   );
+}
+/* Penanda khusus ponsel (disembunyikan di layar lebar). */
+.float.f3 {
+  display: none;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 260px;
+  white-space: nowrap;
+  color: var(--brand-700);
+}
+.msg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.msg svg {
+  color: var(--accent);
+  flex: none;
+}
+.steps-dots {
+  display: flex;
+  gap: 5px;
+}
+.steps-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--line-strong);
+  transition:
+    width 0.3s,
+    background 0.3s;
+}
+.steps-dots i.on {
+  width: 16px;
+  background: var(--brand);
+}
+.msg-enter-active,
+.msg-leave-active {
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+.msg-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.msg-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+/* Putaran 3D di ponsel: berayun kiri-kanan agar ketebalan & kilau kaca terlihat. */
+@keyframes turn-m {
+  0%,
+  100% {
+    transform: rotateY(30deg) rotateX(8deg) rotateZ(-4deg) translateY(0);
+  }
+  50% {
+    transform: rotateY(12deg) rotateX(4deg) rotateZ(-1deg) translateY(-10px);
+  }
 }
 @keyframes turn {
   0%,
@@ -1118,14 +1222,13 @@ function go(id: string) {
 /* ---------- dashboard ---------- */
 .dash-art {
   position: relative;
-  max-width: 1000px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding-right: 70px;
 }
 .side-phone {
   position: absolute;
   right: 0;
-  bottom: -40px;
+  bottom: 0;
 }
 .note {
   text-align: center;
@@ -1322,14 +1425,22 @@ function go(id: string) {
     padding: 36px 0 60px;
   }
   .hero-art {
-    height: 560px;
+    height: 600px;
+    perspective: 1100px;
   }
-  .ph-back {
+  /* Di ponsel: tampilkan HP 3D berlayar Scan (bukan HP 2D) yang berputar pelan. */
+  .ph-front,
+  .f1 {
     display: none;
   }
-  .f1 {
-    right: 2%;
-    top: 40px;
+  .ph-back {
+    position: relative;
+    left: auto;
+    top: auto;
+    animation: turn-m 6s ease-in-out infinite;
+  }
+  .float.f3 {
+    display: flex;
   }
   .f2 {
     display: none;
@@ -1363,6 +1474,10 @@ function go(id: string) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .msg-enter-active,
+  .msg-leave-active {
+    transition: none;
+  }
   .ph-front,
   .f1,
   .ph-back {

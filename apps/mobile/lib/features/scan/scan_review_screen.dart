@@ -62,8 +62,10 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
         builder: (c) => AlertDialog(
           icon: const Icon(Icons.check_circle, color: AppColors.brand, size: 40),
           title: const Text('Tersimpan'),
-          content: Text('${r['created']} rekap baru, ${r['replaced']} diganti, ${r['skipped']} dilewati.'
-              '${made > 0 ? '\n$made menu baru ditambahkan ke daftar menu.' : ''}'),
+          content: Text(
+            '${r['created']} rekap baru, ${r['replaced']} diganti, ${r['skipped']} dilewati.'
+            '${made > 0 ? '\n$made menu baru ditambahkan ke daftar menu.' : ''}',
+          ),
           actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Selesai'))],
         ),
       );
@@ -85,24 +87,48 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
     }
   }
 
-  void _showImage() {
+  String _imageUrl(int page) => '${Api.I.baseUrl}/api/v1/ledger-scans/${widget.scan.id}/image?page=$page';
+
+  void _showImage([int page = 1]) {
     showDialog(
       context: context,
       builder: (c) => Dialog.fullscreen(
         backgroundColor: Colors.black,
-        child: Stack(children: [
-          InteractiveViewer(
-            maxScale: 5,
-            child: Center(child: Image.network('${Api.I.baseUrl}/api/v1/ledger-scans/${widget.scan.id}/image', headers: Api.I.authHeaders)),
-          ),
-          Positioned(top: 40, right: 16, child: IconButton.filled(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close))),
-        ]),
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              maxScale: 5,
+              child: Center(child: Image.network(_imageUrl(page), headers: Api.I.authHeaders)),
+            ),
+            Positioned(
+              top: 40,
+              right: 16,
+              child: IconButton.filled(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close)),
+            ),
+            if (widget.scan.pageCount > 1)
+              Positioned(
+                top: 48,
+                left: 16,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(99)),
+                  child: Text(
+                    'Halaman $page dari ${widget.scan.pageCount}',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 
   /// Baris yang sedang dibuka untuk diedit (baris "perlu dicek" terbuka otomatis).
-  late final Set<int> _open = {for (final r in widget.scan.rows) if (r.needsReview) r.index};
+  late final Set<int> _open = {
+    for (final r in widget.scan.rows)
+      if (r.needsReview) r.index,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -113,10 +139,16 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
       appBar: AppBar(
         toolbarHeight: 64,
         titleSpacing: 0,
-        title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Tinjau hasil scan', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-          Text('Periksa sebelum disimpan ke riwayat', style: TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w500)),
-        ]),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Tinjau hasil scan', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            Text(
+              'Periksa sebelum disimpan ke riwayat',
+              style: TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
         actions: [
           const Padding(padding: EdgeInsets.only(right: 4), child: Pill.amber('Draf')),
           IconButton(tooltip: 'Buang hasil scan', onPressed: _discard, icon: const Icon(Icons.delete_outline_rounded)),
@@ -130,109 +162,207 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
             border: Border(top: BorderSide(color: AppColors.line)),
             boxShadow: [BoxShadow(color: Color(0x140F3323), blurRadius: 16, offset: Offset(0, -2))],
           ),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (dups > 0) ...[
-              Row(children: [
-                Expanded(child: Text('$dups tanggal sudah punya rekap:', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
-                SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                  segments: const [ButtonSegment(value: 'skip', label: Text('Lewati')), ButtonSegment(value: 'replace', label: Text('Ganti'))],
-                  selected: {_dup},
-                  onSelectionChanged: (v) => setState(() => _dup = v.first),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (dups > 0) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('$dups tanggal sudah punya rekap:', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    ),
+                    SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                      segments: const [
+                        ButtonSegment(value: 'skip', label: Text('Lewati')),
+                        ButtonSegment(value: 'replace', label: Text('Ganti')),
+                      ],
+                      selected: {_dup},
+                      onSelectionChanged: (v) => setState(() => _dup = v.first),
+                    ),
+                  ],
                 ),
-              ]),
-              const SizedBox(height: 10),
+                const SizedBox(height: 10),
+              ],
+              Row(
+                children: [
+                  Tooltip(
+                    message: 'Buang & foto ulang',
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(50, 50), padding: EdgeInsets.zero),
+                      onPressed: _busy ? null : _discard,
+                      child: const Icon(Icons.refresh_rounded),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _busy || _selected == 0 ? null : _confirm,
+                      child: Text(_busy ? 'Menyimpan…' : 'Simpan $_selected baris ke riwayat'),
+                    ),
+                  ),
+                ],
+              ),
             ],
-            Row(children: [
-              Tooltip(
-                message: 'Buang & foto ulang',
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(50, 50), padding: EdgeInsets.zero),
-                  onPressed: _busy ? null : _discard,
-                  child: const Icon(Icons.refresh_rounded),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton(
-                  onPressed: _busy || _selected == 0 ? null : _confirm,
-                  child: Text(_busy ? 'Menyimpan…' : 'Simpan $_selected baris ke riwayat'),
-                ),
-              ),
-            ]),
-          ]),
+          ),
         ),
       ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
-        // ---------- Foto ----------
-        ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            height: 190,
-            color: const Color(0xFF2B2A26),
-            child: Stack(fit: StackFit.expand, children: [
-              if (widget.scan.hasImage)
-                GestureDetector(
-                  onTap: _showImage,
-                  child: Image.network(
-                    '${Api.I.baseUrl}/api/v1/ledger-scans/${widget.scan.id}/image',
-                    headers: Api.I.authHeaders,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const Center(child: Text('Foto tidak tersedia', style: TextStyle(color: Colors.white70))),
-                  ),
-                )
-              else
-                const Center(child: Icon(Icons.menu_book_rounded, size: 56, color: Colors.white24)),
-              Positioned(
-                left: 12,
-                bottom: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(99)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.auto_awesome_rounded, size: 14, color: AppColors.accent),
-                    const SizedBox(width: 6),
-                    Text('${_rows.length} baris terbaca${needs > 0 ? ' · $needs perlu dicek' : ''}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                  ]),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        children: [
+          // ---------- Foto ----------
+          if (widget.scan.pageCount > 1 && widget.scan.hasImage) ...[
+            SizedBox(
+              height: 170,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: widget.scan.pageCount,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (_, i) {
+                  final n = i + 1;
+                  final count = _rows.where((r) => r.page == n).length;
+                  return GestureDetector(
+                    onTap: () => _showImage(n),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: 128,
+                        color: const Color(0xFF2B2A26),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Image.network(
+                              _imageUrl(n),
+                              headers: Api.I.authHeaders,
+                              fit: BoxFit.cover,
+                              cacheWidth: 300,
+                              errorBuilder: (_, _, _) => const Icon(Icons.menu_book_rounded, color: Colors.white24),
+                            ),
+                            Positioned(
+                              left: 6,
+                              top: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(color: AppColors.brand, borderRadius: BorderRadius.circular(99)),
+                                child: Text(
+                                  'Hal. $n',
+                                  style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: 6,
+                              bottom: 6,
+                              right: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(99)),
+                                child: Text(
+                                  count > 0 ? '$count baris' : 'Tidak terbaca',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: count > 0 ? AppColors.ink : AppColors.danger),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ] else
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                height: 190,
+                color: const Color(0xFF2B2A26),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (widget.scan.hasImage)
+                      GestureDetector(
+                        onTap: _showImage,
+                        child: Image.network(
+                          '${Api.I.baseUrl}/api/v1/ledger-scans/${widget.scan.id}/image',
+                          headers: Api.I.authHeaders,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Center(
+                            child: Text('Foto tidak tersedia', style: TextStyle(color: Colors.white70)),
+                          ),
+                        ),
+                      )
+                    else
+                      const Center(child: Icon(Icons.menu_book_rounded, size: 56, color: Colors.white24)),
+                    Positioned(
+                      left: 12,
+                      bottom: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(99)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.auto_awesome_rounded, size: 14, color: AppColors.accent),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${_rows.length} baris terbaca${needs > 0 ? ' · $needs perlu dicek' : ''}',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (widget.scan.hasImage)
+                      Positioned(
+                        right: 12,
+                        bottom: 12,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(99)),
+                          child: const Icon(Icons.zoom_in_rounded, color: Colors.white, size: 18),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              if (widget.scan.hasImage)
-                Positioned(
-                  right: 12,
-                  bottom: 12,
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(99)),
-                    child: const Icon(Icons.zoom_in_rounded, color: Colors.white, size: 18),
-                  ),
-                ),
-            ]),
+            ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Pill.green('${_rows.length - needs} yakin', icon: Icons.check_rounded),
+              if (needs > 0) Pill('$needs perlu dicek', bg: AppColors.accent50, fg: AppColors.accent700, icon: Icons.warning_amber_rounded),
+              Pill('$_selected dipilih', bg: AppColors.surface, fg: AppColors.ink2),
+            ],
           ),
-        ),
-        const SizedBox(height: 14),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          Pill.green('${_rows.length - needs} yakin', icon: Icons.check_rounded),
-          if (needs > 0) Pill('$needs perlu dicek', bg: AppColors.accent50, fg: AppColors.accent700, icon: Icons.warning_amber_rounded),
-          Pill('$_selected dipilih', bg: AppColors.surface, fg: AppColors.ink2),
-        ]),
-        const SizedBox(height: 12),
-        const AlertBox.info('Belum ada yang tersimpan. Periksa tiap baris, ketuk untuk mengubah, lalu tekan Simpan. Kosong = tidak diketahui.'),
-        const SizedBox(height: 14),
-        if (_rows.isEmpty)
-          const Panel(child: EmptyView(icon: Icons.search_off, title: 'Tidak ada baris yang terbaca', text: 'Coba foto ulang dengan cahaya lebih terang.'))
-        else
-          Container(
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.line)),
-            child: Column(children: [
-              for (final (i, r) in _rows.indexed) ...[
-                if (i > 0) const Divider(height: 1, color: AppColors.line),
-                _rowCard(i, r, menus),
-              ],
-            ]),
-          ),
-      ]),
+          const SizedBox(height: 12),
+          for (final e in widget.scan.pageErrors) ...[AlertBox.warn(e), const SizedBox(height: 8)],
+          const AlertBox.info('Belum ada yang tersimpan. Periksa tiap baris, ketuk untuk mengubah, lalu tekan Simpan. Kosong = tidak diketahui.'),
+          const SizedBox(height: 14),
+          if (_rows.isEmpty)
+            const Panel(
+              child: EmptyView(icon: Icons.search_off, title: 'Tidak ada baris yang terbaca', text: 'Coba foto ulang dengan cahaya lebih terang.'),
+            )
+          else
+            Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.line),
+              ),
+              child: Column(
+                children: [
+                  for (final (i, r) in _rows.indexed) ...[if (i > 0) const Divider(height: 1, color: AppColors.line), _rowCard(i, r, menus)],
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -240,7 +370,10 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
 
   Future<void> _pickCategory(NewMenuSuggestion m) async {
     final existing = ref.read(sessionProvider).categories.map((c) => c.name).toList();
-    final options = [...existing, ...['Makanan', 'Minuman', 'Camilan', m.category].where((c) => c.isNotEmpty && !existing.any((e) => e.toLowerCase() == c.toLowerCase()))];
+    final options = [
+      ...existing,
+      ...['Makanan', 'Minuman', 'Camilan', m.category].where((c) => c.isNotEmpty && !existing.any((e) => e.toLowerCase() == c.toLowerCase())),
+    ];
     final unique = <String>[];
     for (final o in options) {
       if (!unique.any((u) => u.toLowerCase() == o.toLowerCase())) unique.add(o);
@@ -250,14 +383,23 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
       showDragHandle: true,
       builder: (c) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Kategori untuk ${m.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final o in unique) ChoiceChip(label: Text(o), selected: o.toLowerCase() == m.category.toLowerCase(), onSelected: (_) => Navigator.pop(c, o)),
-            ChoiceChip(label: const Text('Tanpa kategori'), selected: m.category.isEmpty, onSelected: (_) => Navigator.pop(c, '')),
-          ]),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Kategori untuk ${m.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final o in unique)
+                  ChoiceChip(label: Text(o), selected: o.toLowerCase() == m.category.toLowerCase(), onSelected: (_) => Navigator.pop(c, o)),
+                ChoiceChip(label: const Text('Tanpa kategori'), selected: m.category.isEmpty, onSelected: (_) => Navigator.pop(c, '')),
+              ],
+            ),
+          ],
+        ),
       ),
     );
     if (picked != null) setState(() => m.category = picked);
@@ -272,172 +414,251 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
     final hasErr = ['menu_id', 'business_date', 'sold', 'produced', 'wasted'].any((f) => fe(f) != null);
 
     Widget numBox(String label, int? v, {bool warn = false}) => Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: warn ? AppColors.surface : AppColors.surface2,
-              borderRadius: BorderRadius.circular(10),
-              border: warn ? Border.all(color: AppColors.accent, width: 1.5) : null,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: warn ? AppColors.surface : AppColors.surface2,
+          borderRadius: BorderRadius.circular(10),
+          border: warn ? Border.all(color: AppColors.accent, width: 1.5) : null,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+            Text(
+              v?.toString() ?? (warn ? '?' : '—'),
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: warn ? AppColors.accent700 : (v == null ? AppColors.muted : AppColors.ink)),
             ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-              Text(v?.toString() ?? (warn ? '?' : '—'),
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: warn ? AppColors.accent700 : (v == null ? AppColors.muted : AppColors.ink))),
-            ]),
-          ),
-        );
+          ],
+        ),
+      ),
+    );
 
     return Container(
       color: review && r.include ? AppColors.accent50 : null,
       child: Opacity(
         opacity: r.include ? 1 : 0.55,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          InkWell(
-            onTap: () => setState(() => open ? _open.remove(r.index) : _open.add(r.index)),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Checkbox(value: r.include, onChanged: (v) => setState(() => r.include = v ?? false)),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(menuName ?? (r.menuText != null ? '“${r.menuText}”' : 'Menu belum dipilih'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: menuName == null ? AppColors.accent700 : AppColors.ink)),
-                      const SizedBox(height: 2),
-                      Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                        Text(r.businessDate != null ? dayShort(r.businessDate!) : 'Tanggal belum terbaca',
-                            style: TextStyle(fontSize: 12, color: r.businessDate == null ? AppColors.accent700 : AppColors.muted)),
-                        if (r.createNew)
-                          Pill.blue(r.newMenu!.category.isEmpty ? 'Menu baru' : 'Menu baru · ${r.newMenu!.category}', icon: Icons.auto_awesome_rounded),
-                        if (r.stockout == true) const Pill.purple('Habis'),
-                        if (r.duplicate) const Pill('Sudah ada'),
-                      ]),
-                    ]),
-                  ),
-                  if (hasErr)
-                    const Pill.red('Periksa', icon: Icons.warning_amber_rounded)
-                  else if (review)
-                    const Pill('Cek', bg: AppColors.accent100, fg: AppColors.accent700, icon: Icons.warning_amber_rounded)
-                  else
-                    const Icon(Icons.check_rounded, color: AppColors.brand, size: 20),
-                  const SizedBox(width: 4),
-                  Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: AppColors.muted, size: 20),
-                ]),
-                if (!open) ...[
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 40),
-                    child: Row(children: [
-                      numBox('Produksi', r.produced),
-                      const SizedBox(width: 8),
-                      numBox('Terjual', r.sold, warn: r.sold == null),
-                      const SizedBox(width: 8),
-                      numBox('Terbuang', r.wasted),
-                    ]),
-                  ),
-                ],
-                Padding(
-                  padding: const EdgeInsets.only(left: 40, top: 8),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Icon(review ? Icons.edit_outlined : Icons.notes_rounded, size: 13, color: review ? AppColors.accent700 : AppColors.muted),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        [
-                          'Teks asli: “${r.rawText}”',
-                          for (final is_ in r.issues) issueLabel[is_] ?? is_,
-                        ].join(' · '),
-                        style: TextStyle(fontSize: 12, color: review ? AppColors.accent700 : AppColors.muted, height: 1.35),
-                      ),
-                    ),
-                  ]),
-                ),
-              ]),
-            ),
-          ),
-          if (open && r.include)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Column(children: [
-                if (r.createNew) ...[
-                  Row(children: [
-                    const Expanded(child: Text('Kategori menu baru', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ink2))),
-                    ActionChip(
-                      avatar: const Icon(Icons.sell_outlined, size: 15, color: AppColors.accent700),
-                      label: Text(r.newMenu!.category.isEmpty ? 'Pilih kategori' : r.newMenu!.category,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppColors.accent700)),
-                      backgroundColor: AppColors.accent50,
-                      side: BorderSide.none,
-                      shape: const StadiumBorder(),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _pickCategory(r.newMenu!),
-                    ),
-                  ]),
-                  const SizedBox(height: 8),
-                ],
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(
-                    flex: 3,
-                    child: DropdownButtonFormField<String>(
-                      initialValue: r.createNew ? _newKey : (menus.any((m) => m.id == r.menuId) ? r.menuId : null),
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: 'Menu',
-                        helperText: r.menuId == null && r.menuText != null ? 'AI membaca: "${r.menuText}"' : null,
-                        errorText: fe('menu_id'),
-                      ),
-                      items: [
-                        if (r.newMenu != null)
-                          DropdownMenuItem(value: _newKey, child: Text('+ Menu baru: ${r.newMenu!.name}', overflow: TextOverflow.ellipsis)),
-                        for (final m in menus.where((m) => m.active)) DropdownMenuItem(value: m.id, child: Text(m.name, overflow: TextOverflow.ellipsis)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: () => setState(() => open ? _open.remove(r.index) : _open.add(r.index)),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Checkbox(value: r.include, onChanged: (v) => setState(() => r.include = v ?? false)),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                menuName ?? (r.menuText != null ? '“${r.menuText}”' : 'Menu belum dipilih'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: menuName == null ? AppColors.accent700 : AppColors.ink),
+                              ),
+                              const SizedBox(height: 2),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    r.businessDate != null ? dayShort(r.businessDate!) : 'Tanggal belum terbaca',
+                                    style: TextStyle(fontSize: 12, color: r.businessDate == null ? AppColors.accent700 : AppColors.muted),
+                                  ),
+                                  if (widget.scan.pageCount > 1) Pill('Hal. ${r.page}', bg: AppColors.brand50, fg: AppColors.brand700),
+                                  if (r.createNew)
+                                    Pill.blue(
+                                      r.newMenu!.category.isEmpty ? 'Menu baru' : 'Menu baru · ${r.newMenu!.category}',
+                                      icon: Icons.auto_awesome_rounded,
+                                    ),
+                                  if (r.stockout == true) const Pill.purple('Habis'),
+                                  if (r.duplicate) const Pill('Sudah ada'),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (hasErr)
+                          const Pill.red('Periksa', icon: Icons.warning_amber_rounded)
+                        else if (review)
+                          const Pill('Cek', bg: AppColors.accent100, fg: AppColors.accent700, icon: Icons.warning_amber_rounded)
+                        else
+                          const Icon(Icons.check_rounded, color: AppColors.brand, size: 20),
+                        const SizedBox(width: 4),
+                        Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: AppColors.muted, size: 20),
                       ],
-                      onChanged: (v) => setState(() {
-                        r.createNew = v == _newKey;
-                        r.menuId = r.createNew ? null : v;
-                      }),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 2,
-                    child: InkWell(
-                      onTap: () async {
-                        final init = r.businessDate != null ? parseDay(r.businessDate!) : DateTime.now();
-                        final d = await showDatePicker(context: context, initialDate: init, firstDate: DateTime(2023), lastDate: DateTime.now());
-                        if (d != null) setState(() => r.businessDate = isoDay(d));
-                      },
-                      child: InputDecorator(
-                        decoration: InputDecoration(labelText: 'Tanggal', errorText: fe('business_date')),
-                        child: Text(r.businessDate != null ? dayShort(r.businessDate!) : 'Pilih',
-                            style: TextStyle(fontWeight: FontWeight.w700, color: r.businessDate == null ? AppColors.danger : null)),
+                    if (!open) ...[
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 40),
+                        child: Row(
+                          children: [
+                            numBox('Produksi', r.produced),
+                            const SizedBox(width: 8),
+                            numBox('Terjual', r.sold, warn: r.sold == null),
+                            const SizedBox(width: 8),
+                            numBox('Terbuang', r.wasted),
+                          ],
+                        ),
+                      ),
+                    ],
+                    Padding(
+                      padding: const EdgeInsets.only(left: 40, top: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(review ? Icons.edit_outlined : Icons.notes_rounded, size: 13, color: review ? AppColors.accent700 : AppColors.muted),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              ['Teks asli: “${r.rawText}”', for (final is_ in r.issues) issueLabel[is_] ?? is_].join(' · '),
+                              style: TextStyle(fontSize: 12, color: review ? AppColors.accent700 : AppColors.muted, height: 1.35),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ]),
-                const SizedBox(height: 12),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(
-                      child: PortionStepper(
-                          label: 'Produksi', color: AppColors.produced, value: r.produced, error: fe('produced') != null, onChanged: (v) => setState(() => r.produced = v))),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      child: PortionStepper(
-                          label: 'Terjual', color: AppColors.sold, value: r.sold, error: fe('sold') != null || r.sold == null, onChanged: (v) => setState(() => r.sold = v))),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      child: PortionStepper(
-                          label: 'Terbuang', color: AppColors.wasted, value: r.wasted, error: fe('wasted') != null, onChanged: (v) => setState(() => r.wasted = v))),
-                ]),
-                const SizedBox(height: 10),
-                Row(children: [
-                  const Expanded(child: Text('Stok habis?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-                  TriStateChips(value: r.stockout, onChanged: (v) => setState(() => r.stockout = v)),
-                ]),
-              ]),
+                  ],
+                ),
+              ),
             ),
-        ]),
+            if (open && r.include)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Column(
+                  children: [
+                    if (r.createNew) ...[
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Kategori menu baru',
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ink2),
+                            ),
+                          ),
+                          ActionChip(
+                            avatar: const Icon(Icons.sell_outlined, size: 15, color: AppColors.accent700),
+                            label: Text(
+                              r.newMenu!.category.isEmpty ? 'Pilih kategori' : r.newMenu!.category,
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppColors.accent700),
+                            ),
+                            backgroundColor: AppColors.accent50,
+                            side: BorderSide.none,
+                            shape: const StadiumBorder(),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => _pickCategory(r.newMenu!),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: DropdownButtonFormField<String>(
+                            initialValue: r.createNew ? _newKey : (menus.any((m) => m.id == r.menuId) ? r.menuId : null),
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: 'Menu',
+                              helperText: r.menuId == null && r.menuText != null ? 'AI membaca: "${r.menuText}"' : null,
+                              errorText: fe('menu_id'),
+                            ),
+                            items: [
+                              if (r.newMenu != null)
+                                DropdownMenuItem(
+                                  value: _newKey,
+                                  child: Text('+ Menu baru: ${r.newMenu!.name}', overflow: TextOverflow.ellipsis),
+                                ),
+                              for (final m in menus.where((m) => m.active))
+                                DropdownMenuItem(
+                                  value: m.id,
+                                  child: Text(m.name, overflow: TextOverflow.ellipsis),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() {
+                              r.createNew = v == _newKey;
+                              r.menuId = r.createNew ? null : v;
+                            }),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 2,
+                          child: InkWell(
+                            onTap: () async {
+                              final init = r.businessDate != null ? parseDay(r.businessDate!) : DateTime.now();
+                              final d = await showDatePicker(context: context, initialDate: init, firstDate: DateTime(2023), lastDate: DateTime.now());
+                              if (d != null) setState(() => r.businessDate = isoDay(d));
+                            },
+                            child: InputDecorator(
+                              decoration: InputDecoration(labelText: 'Tanggal', errorText: fe('business_date')),
+                              child: Text(
+                                r.businessDate != null ? dayShort(r.businessDate!) : 'Pilih',
+                                style: TextStyle(fontWeight: FontWeight.w700, color: r.businessDate == null ? AppColors.danger : null),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: PortionStepper(
+                            label: 'Produksi',
+                            color: AppColors.produced,
+                            value: r.produced,
+                            error: fe('produced') != null,
+                            onChanged: (v) => setState(() => r.produced = v),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: PortionStepper(
+                            label: 'Terjual',
+                            color: AppColors.sold,
+                            value: r.sold,
+                            error: fe('sold') != null || r.sold == null,
+                            onChanged: (v) => setState(() => r.sold = v),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: PortionStepper(
+                            label: 'Terbuang',
+                            color: AppColors.wasted,
+                            value: r.wasted,
+                            error: fe('wasted') != null,
+                            onChanged: (v) => setState(() => r.wasted = v),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text('Stok habis?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                        ),
+                        TriStateChips(value: r.stockout, onChanged: (v) => setState(() => r.stockout = v)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

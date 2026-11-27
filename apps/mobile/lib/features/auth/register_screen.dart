@@ -57,7 +57,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final f = <String, String>{};
     if (_name.text.trim().isEmpty) f['name'] = 'Nama wajib diisi.';
     if (_store.text.trim().isEmpty) f['store_name'] = 'Nama usaha wajib diisi.';
-    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(_email.text.trim())) f['email'] = 'Email tidak valid.';
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(_email.text.trim())) {
+      f['email'] = 'Email tidak valid.';
+    }
     if (_pw.text.length < 8) f['password'] = 'Kata sandi minimal 8 karakter.';
     setState(() => _f = f);
     return f.isEmpty;
@@ -68,7 +70,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (!_otpStep && !_localCheck()) return;
     setState(() => _busy = true);
     try {
-      final wait = await ref.read(sessionProvider.notifier).requestRegisterOtp(_email.text.trim());
+      final wait = await ref
+          .read(sessionProvider.notifier)
+          .requestRegisterOtp(_email.text.trim());
       _otp.clear();
       setState(() {
         _sentTo = _email.text.trim().toLowerCase();
@@ -98,7 +102,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     try {
       await ref
           .read(sessionProvider.notifier)
-          .register(_name.text.trim(), _email.text.trim(), _pw.text, _store.text.trim(), _otp.text.trim());
+          .register(
+            _name.text.trim(),
+            _email.text.trim(),
+            _pw.text,
+            _store.text.trim(),
+            _otp.text.trim(),
+          );
     } catch (e) {
       setState(() {
         if (e is ApiException && e.fields.isNotEmpty) {
@@ -113,101 +123,207 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
-  Widget _formStep() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Buat akun baru', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
-        const SizedBox(height: 6),
-        const Text('Gunakan email aktif. Kami akan mengirim kode verifikasi.', style: TextStyle(color: AppColors.muted)),
-        const SizedBox(height: 20),
-        const FieldLabel('Nama kamu'),
-        TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(hintText: 'Mis. Saji Tepat', errorText: _f['name'])),
-        const SizedBox(height: 14),
-        const FieldLabel('Nama usaha'),
-        TextField(controller: _store, textCapitalization: TextCapitalization.words, decoration: InputDecoration(hintText: 'Mis. Kantin Saji Tepat', errorText: _f['store_name'])),
-        const SizedBox(height: 14),
-        const FieldLabel('Email'),
-        TextField(controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: InputDecoration(hintText: 'nama@gmail.com', errorText: _f['email'])),
-        const SizedBox(height: 14),
-        const FieldLabel('Kata sandi'),
-        TextField(
-          controller: _pw,
-          obscureText: _hidePw,
-          decoration: InputDecoration(
-            hintText: 'Minimal 8 karakter',
-            errorText: _f['password'],
-            suffixIcon: IconButton(
-              tooltip: _hidePw ? 'Tampilkan' : 'Sembunyikan',
-              icon: Icon(_hidePw ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
-              onPressed: () => setState(() => _hidePw = !_hidePw),
+  Widget _formStep() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text(
+        'Buat akun baru',
+        style: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.5,
+        ),
+      ),
+      const SizedBox(height: 6),
+      const Text(
+        'Gunakan email aktif. Kami akan mengirim kode verifikasi.',
+        style: TextStyle(color: AppColors.muted),
+      ),
+      const SizedBox(height: 20),
+      const FieldLabel('Nama kamu'),
+      TextField(
+        controller: _name,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          hintText: 'Mis. Saji Tepat',
+          errorText: _f['name'],
+        ),
+      ),
+      const SizedBox(height: 14),
+      const FieldLabel('Nama usaha'),
+      TextField(
+        controller: _store,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          hintText: 'Mis. Kantin Saji Tepat',
+          errorText: _f['store_name'],
+        ),
+      ),
+      const SizedBox(height: 14),
+      const FieldLabel('Email'),
+      TextField(
+        controller: _email,
+        keyboardType: TextInputType.emailAddress,
+        autocorrect: false,
+        decoration: InputDecoration(
+          hintText: 'nama@mail.com',
+          errorText: _f['email'],
+        ),
+      ),
+      const SizedBox(height: 14),
+      const FieldLabel('Kata sandi'),
+      TextField(
+        controller: _pw,
+        obscureText: _hidePw,
+        decoration: InputDecoration(
+          hintText: 'Minimal 8 karakter',
+          errorText: _f['password'],
+          suffixIcon: IconButton(
+            tooltip: _hidePw ? 'Tampilkan' : 'Sembunyikan',
+            icon: Icon(
+              _hidePw
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+              size: 20,
             ),
+            onPressed: () => setState(() => _hidePw = !_hidePw),
           ),
         ),
-        if (_error != null) ...[const SizedBox(height: 12), AlertBox.danger(_error!)],
-        const SizedBox(height: 20),
-        FilledButton(onPressed: _busy ? null : _sendOtp, child: Text(_busy ? 'Mengirim kode…' : 'Kirim kode verifikasi')),
-      ]);
+      ),
+      if (_error != null) ...[
+        const SizedBox(height: 12),
+        AlertBox.danger(_error!),
+      ],
+      const SizedBox(height: 20),
+      FilledButton(
+        onPressed: _busy ? null : _sendOtp,
+        child: Text(_busy ? 'Mengirim kode…' : 'Kirim kode verifikasi'),
+      ),
+    ],
+  );
 
-  Widget _otpStepView() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: _busy ? null : () => setState(() {
-              _otpStep = false;
-              _error = null;
-              _f = {};
-            }),
-            icon: const Icon(Icons.arrow_back_rounded, size: 18),
-            label: const Text('Ubah data'),
+  Widget _otpStepView() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: _busy
+              ? null
+              : () => setState(() {
+                  _otpStep = false;
+                  _error = null;
+                  _f = {};
+                }),
+          icon: const Icon(Icons.arrow_back_rounded, size: 18),
+          label: const Text('Ubah data'),
+        ),
+      ),
+      const Text(
+        'Cek email kamu',
+        style: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.5,
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text.rich(
+        TextSpan(
+          style: const TextStyle(color: AppColors.muted, height: 1.4),
+          children: [
+            const TextSpan(text: 'Kode 6 digit sudah dikirim ke '),
+            TextSpan(
+              text: _sentTo,
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
+            ),
+            const TextSpan(text: '. Cek juga folder Spam/Promosi.'),
+          ],
+        ),
+      ),
+      const SizedBox(height: 20),
+      TextField(
+        controller: _otp,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        maxLength: 6,
+        textAlign: TextAlign.center,
+        autofillHints: const [AutofillHints.oneTimeCode],
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        onChanged: (_) => setState(() {}),
+        style: const TextStyle(
+          fontSize: 26,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 12,
+        ),
+        decoration: InputDecoration(
+          hintText: '••••••',
+          counterText: '',
+          errorText: _f['otp'],
+          helperText: _f['otp'] == null ? 'Kode berlaku 10 menit.' : null,
+        ),
+      ),
+      if (_error != null) ...[
+        const SizedBox(height: 12),
+        AlertBox.danger(_error!),
+      ],
+      const SizedBox(height: 20),
+      FilledButton(
+        onPressed: _busy || _otp.text.length != 6 ? null : _submit,
+        child: Text(_busy ? 'Memverifikasi…' : 'Verifikasi & buat akun'),
+      ),
+      const SizedBox(height: 6),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Text(
+            'Tidak menerima kode?',
+            style: TextStyle(color: AppColors.muted),
           ),
-        ),
-        const Text('Cek email kamu', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
-        const SizedBox(height: 6),
-        Text.rich(TextSpan(style: const TextStyle(color: AppColors.muted, height: 1.4), children: [
-          const TextSpan(text: 'Kode 6 digit sudah dikirim ke '),
-          TextSpan(text: _sentTo, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
-          const TextSpan(text: '. Cek juga folder Spam/Promosi.'),
-        ])),
-        const SizedBox(height: 20),
-        TextField(
-          controller: _otp,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          maxLength: 6,
-          textAlign: TextAlign.center,
-          autofillHints: const [AutofillHints.oneTimeCode],
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          onChanged: (_) => setState(() {}),
-          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 12),
-          decoration: InputDecoration(hintText: '••••••', counterText: '', errorText: _f['otp'], helperText: _f['otp'] == null ? 'Kode berlaku 10 menit.' : null),
-        ),
-        if (_error != null) ...[const SizedBox(height: 12), AlertBox.danger(_error!)],
-        const SizedBox(height: 20),
-        FilledButton(
-          onPressed: _busy || _otp.text.length != 6 ? null : _submit,
-          child: Text(_busy ? 'Memverifikasi…' : 'Verifikasi & buat akun'),
-        ),
-        const SizedBox(height: 6),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const Text('Tidak menerima kode?', style: TextStyle(color: AppColors.muted)),
           TextButton(
             onPressed: _cooldown > 0 || _busy ? null : _sendOtp,
-            child: Text(_cooldown > 0 ? 'Kirim ulang ($_cooldown dtk)' : 'Kirim ulang', style: const TextStyle(fontWeight: FontWeight.w800)),
+            child: Text(
+              _cooldown > 0 ? 'Kirim ulang ($_cooldown dtk)' : 'Kirim ulang',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
           ),
-        ]),
-      ]);
+        ],
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
       title: 'Daftarkan usahamu',
-      subtitle: 'Satu akun untuk satu kantin atau katering. Datamu terpisah dari toko lain.',
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _otpStep ? _otpStepView() : _formStep(),
-        const SizedBox(height: 10),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const Text('Sudah punya akun?', style: TextStyle(color: AppColors.muted)),
-          TextButton(onPressed: () => context.go('/masuk'), child: const Text('Masuk', style: TextStyle(fontWeight: FontWeight.w800))),
-        ]),
-      ]),
+      subtitle:
+          'Satu akun untuk satu kantin atau katering. Datamu terpisah dari toko lain.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _otpStep ? _otpStepView() : _formStep(),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text(
+                'Sudah punya akun?',
+                style: TextStyle(color: AppColors.muted),
+              ),
+              TextButton(
+                onPressed: () => context.go('/masuk'),
+                child: const Text(
+                  'Masuk',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
