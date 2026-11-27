@@ -41,7 +41,7 @@ Aplikasi **tidak** menyamakan makanan tidak terjual dengan food waste. Jumlah ya
 | Database | **PostgreSQL 17** | Integritas transaksi, constraint porsi, index data historis |
 | Mobile penjual | **Flutter (Dart)** + Riverpod, go_router, fl_chart | Android APK, foto buku, input rekap di ponsel |
 | Web penjual | **Vue 3 + TypeScript + Vite** + Pinia, Chart.js | CRUD lengkap seperti mobile (tanpa kamera), responsif |
-| Recommendation MVP | **Go statistical engine** (`stat-v1`) | Dapat dijelaskan, tidak perlu training/inference eksternal |
+| Recommendation MVP | **Go statistical engine** (`stat-v2`) | Dapat dijelaskan, tidak perlu training/inference eksternal |
 | Vision AI (P1) | **Antigravity CLI (`agy`)** headless via adapter Go; cadangan Gemini API | Digitalisasi buku; selalu melalui review manusia |
 | ML lanjutan (P2) | **Python + CatBoost / scikit-learn** | Evaluasi prediksi berbasis data historis yang memadai |
 | API contract | REST JSON `/api/v1` + [OpenAPI](packages/api-contract/openapi.yaml) | Satu kontrak bagi Flutter dan Vue |
@@ -129,10 +129,12 @@ Penjual daftar & membuat toko
 - **`cold_start`**: kurang dari 7 hari valid dalam 56 hari → **tidak ada angka**; penjual mengisi rencana manual.
 - **`statistical_weekday_median`**: bila ada ≥ 3 data pada hari yang sama (mis. Kamis), pakai median ≤ 6 data terbaru.
 - **`statistical_median`**: fallback median ≤ 14 hari valid terbaru.
+- **Koreksi tren (`stat-v2`)**: penjualan 5 hari kerja terakhir dibandingkan dengan pola normalnya. Bila berbeda ≥ 15% (mis. mendadak sepi), estimasi ikut dikalikan faktor tren (dibatasi 0,4–1,6) sehingga menyesuaikan dalam hitungan hari, bukan menunggu 3–4 minggu sampai median berubah. Di bawah 15% dianggap naik-turun biasa. Lihat [ADR 0006](docs/decisions/0006-trend-correction-and-no-input-days.md).
+- **Hari tanpa input = libur**: tanggal tanpa rekap tidak dipakai (bukan dianggap 0). Status ini dihitung ulang setiap kali — bila rekap kemarin baru diisi besok, kemarin otomatis jadi hari kerja.
 - Hari tutup dan hari tanpa angka terjual tidak dipakai. Hari stok habis = **batas bawah** permintaan: dikeluarkan bila data lain cukup, jika tidak dipakai dengan peringatan.
-- `rekomendasi = clamp(round(median × (1 + buffer%)), 0, kapasitas)`; rumus dan data yang dipakai ditampilkan ke penjual.
+- `rekomendasi = clamp(round(median × faktor_tren × (1 + buffer%)), 0, kapasitas)` (faktor_tren = 1 bila tren < 15%); rumus dan data yang dipakai ditampilkan ke penjual.
 - Alasan rekomendasi (snapshot) dan override penjual disimpan untuk evaluasi; histori tidak berubah.
-- **Uji mundur** (walk-forward) membandingkan mesin dengan baseline "hari terakhir" dan "rata-rata 7 hari" (MAE, WAPE, bias).
+- **Uji mundur** (walk-forward) membandingkan `stat-v2` dengan `stat-v1` dan baseline "hari terakhir" serta "rata-rata 7 hari" (MAE, WAPE, bias).
 
 ### Fase 2 — eksperimen ML setelah data memadai
 
@@ -269,7 +271,7 @@ flutter test
 flutter build apk --release --dart-define=API_BASE_URL=https://<api-publik>
 ```
 
-Build APK release mengikuti dokumentasi Flutter: https://docs.flutter.dev/deployment/android . Build rilis hanya mengizinkan HTTPS; alamat server juga bisa diganti dari aplikasi (ikon server di layar Masuk, atau Lainnya → Pengaturan).
+Build APK release mengikuti dokumentasi Flutter: https://docs.flutter.dev/deployment/android . Build rilis hanya mengizinkan HTTPS; alamat server ditetapkan saat build lewat `--dart-define=API_BASE_URL=...` dan tidak bisa diubah dari aplikasi.
 
 ### Konfigurasi environment
 

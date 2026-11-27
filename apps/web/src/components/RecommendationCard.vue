@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Check, PencilLine, AlertTriangle, RotateCcw, LineChart, ChevronDown, Sparkles, TrendingUp, PackageX, Info } from 'lucide-vue-next'
+import { Check, PencilLine, AlertTriangle, RotateCcw, LineChart, ChevronDown, Sparkles, TrendingUp, TrendingDown, PackageX, Info, CalendarX } from 'lucide-vue-next'
 import StepperField from './StepperField.vue'
 import type { Recommendation } from '../api/types'
 import { api, ApiError, errMsg } from '../api/client'
@@ -133,7 +133,20 @@ async function reset() {
     <!-- Alasan -->
     <section v-if="!cold" class="why-list">
       <h4>Kenapa {{ item.recommended }} porsi?</h4>
-      <div class="why-row"><span class="icon-box t-green"><TrendingUp :size="16" /></span><div><b>{{ r.summary }}</b><small>Dihitung dari hari yang sama agar pola mingguan terbaca.</small></div></div>
+      <div class="why-row"><span class="icon-box t-green"><TrendingUp :size="16" /></span><div><b>{{ r.trend_applied && r.base_estimate != null ? `Biasanya ${r.method === 'statistical_weekday_median' ? r.weekday + ' laku' : 'laku'} ${Math.round(r.base_estimate)} porsi` : r.summary }}</b><small>Dihitung dari hari yang sama agar pola mingguan terbaca.</small></div></div>
+      <div v-if="r.trend_percent != null" class="why-row">
+        <span class="icon-box" :class="!r.trend_applied ? 't-blue' : r.trend_percent < 0 ? 't-red' : 't-green'"><component :is="r.trend_percent < 0 ? TrendingDown : TrendingUp" :size="16" /></span>
+        <div>
+          <b v-if="r.trend_applied">Tren {{ r.trend_days?.length }} hari kerja terakhir: {{ r.trend_percent < 0 ? 'turun' : 'naik' }} {{ Math.abs(r.trend_percent) }}%</b>
+          <b v-else>Tren {{ r.trend_days?.length }} hari kerja terakhir stabil ({{ r.trend_percent > 0 ? '+' : '' }}{{ r.trend_percent }}%)</b>
+          <small v-if="r.trend_applied">Rekomendasi ikut {{ r.trend_percent < 0 ? 'diturunkan' : 'dinaikkan' }} (×{{ num(r.trend_factor, 2) }}) supaya tidak menunggu berminggu-minggu.</small>
+          <small v-else>Perubahan di bawah 15% dianggap naik-turun biasa, jadi tidak dikoreksi.</small>
+          <div v-if="r.trend_days?.length" class="tdays">
+            <span v-for="d in r.trend_days" :key="d.date" :class="{ lo: d.ratio < 0.85, hi: d.ratio > 1.15 }" :title="`Terjual ${d.sold}, biasanya ${Math.round(d.expected)}`">{{ dayShort(d.date) }}: {{ d.sold }}/{{ Math.round(d.expected) }}</span>
+          </div>
+        </div>
+      </div>
+      <div v-if="r.closed_days" class="why-row"><span class="icon-box t-blue"><CalendarX :size="16" /></span><div><b>{{ r.closed_days }} hari libur tidak dihitung</b><small v-if="r.no_input_days">{{ r.no_input_days }} di antaranya tanpa rekap. Isi rekapnya kapan saja agar hari itu dihitung sebagai hari kerja.</small><small v-else>Hari yang ditandai tutup.</small></div></div>
       <div v-if="r.stockout_days" class="why-row"><span class="icon-box t-purple"><PackageX :size="16" /></span><div><b>{{ r.stockout_days }} hari stok habis</b><small>Penjualan di hari itu hanya batas bawah permintaan{{ r.excluded_stockout_days ? `, ${r.excluded_stockout_days} hari tidak dipakai` : '' }}.</small></div></div>
       <div class="why-row"><span class="icon-box t-blue"><Info :size="16" /></span><div><b>Buffer {{ r.buffer_percent }}%<template v-if="r.buffer_portions"> (+{{ r.buffer_portions }} porsi)</template></b><small>Angka bisa kamu ubah. Data riwayat tidak ikut berubah.</small></div></div>
       <ul v-if="r.warnings.length" class="warns">
@@ -152,7 +165,8 @@ async function reset() {
         <div v-if="!cold"><dt>Data dipakai</dt><dd>{{ r.observations_used }} hari · min {{ r.min }} · maks {{ r.max }} · rata-rata {{ num(r.mean, 1) }}</dd></div>
         <div><dt>Buffer</dt><dd>{{ r.buffer_percent }}%<template v-if="r.capacity !== null"> · kapasitas {{ r.capacity }}</template></dd></div>
         <div><dt>Stok habis</dt><dd>{{ r.stockout_days }} hari ({{ r.excluded_stockout_days }} dikeluarkan) · {{ r.unknown_stockout_days }} tidak diketahui</dd></div>
-        <div><dt>Hari tutup</dt><dd>{{ r.closed_days }} (tidak dihitung)</dd></div>
+        <div><dt>Hari libur</dt><dd>{{ r.closed_days }} (tidak dihitung){{ r.no_input_days ? ` · ${r.no_input_days} tanpa rekap` : '' }}</dd></div>
+        <div v-if="r.trend_factor != null"><dt>Faktor tren</dt><dd class="num">×{{ num(r.trend_factor, 2) }}{{ r.trend_applied ? ' (dipakai)' : ' (tidak dipakai, < 15%)' }}</dd></div>
       </dl>
       <button v-if="!cold" class="btn btn-ghost btn-sm" @click="emit('backtest', item.menu_id)"><LineChart :size="15" /> Uji akurasi mundur</button>
     </div>
@@ -249,6 +263,11 @@ async function reset() {
 .t-green { background: var(--brand-50); color: var(--brand); }
 .t-purple { background: var(--stockout-50); color: var(--c-stockout); }
 .t-blue { background: var(--info-50); color: var(--info); }
+.t-red { background: var(--danger-50); color: var(--danger); }
+.why-row .tdays { flex-direction: row; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tdays span { font-size: 0.74rem; font-weight: 700; padding: 3px 7px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); }
+.tdays span.lo { color: var(--danger); }
+.tdays span.hi { color: var(--brand); }
 .warns { list-style: none; margin: 0; padding: 10px 12px; background: var(--warn-50); border-radius: 10px; display: grid; gap: 4px; }
 .warns li, .warns-p { display: flex; gap: 6px; font-size: 0.8rem; color: #7a520f; align-items: flex-start; }
 .warns svg, .warns-p svg { flex: none; margin-top: 2px; }

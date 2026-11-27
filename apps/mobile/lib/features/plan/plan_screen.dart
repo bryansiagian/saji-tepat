@@ -405,7 +405,13 @@ class _RecDetailState extends State<_RecDetail> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Kenapa ${it.recommended} porsi?', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
           const SizedBox(height: 14),
-          _reasonRow(Icons.trending_up_rounded, AppColors.brand50, AppColors.brand, r.summary, 'Dihitung dari hari yang sama agar pola mingguan terbaca.'),
+          _reasonRow(Icons.calendar_view_week_rounded, AppColors.brand50, AppColors.brand,
+              r.trendApplied && r.baseEstimate != null ? 'Biasanya ${r.method == 'statistical_weekday_median' ? '${r.weekday} laku' : 'laku'} ${num0(r.baseEstimate!.round())} porsi' : r.summary,
+              'Dihitung dari hari yang sama agar pola mingguan terbaca.'),
+          if (r.trendPercent != null) _trendRow(r),
+          if (r.closedDays > 0)
+            _reasonRow(Icons.event_busy_outlined, AppColors.surface2, AppColors.muted, '${r.closedDays} hari libur tidak dihitung',
+                r.noInputDays > 0 ? '${r.noInputDays} di antaranya tanpa rekap. Isi rekapnya kapan saja agar hari itu dihitung sebagai hari kerja.' : 'Hari yang ditandai tutup.'),
           if (r.stockoutDays > 0)
             _reasonRow(Icons.inventory_2_outlined, AppColors.stockout50, AppColors.stockout, '${r.stockoutDays} hari stok habis',
                 'Penjualan di hari itu hanya batas bawah permintaan${r.excludedStockoutDays > 0 ? ', ${r.excludedStockoutDays} hari tidak dipakai' : ''}.'),
@@ -417,6 +423,39 @@ class _RecDetailState extends State<_RecDetail> {
           _row('Data dipakai', '${r.observationsUsed} hari · ${dayShort(r.windowFrom)} – ${dayShort(r.windowTo)}'),
         ]),
       );
+
+  Widget _trendRow(Rationale r) {
+    final p = r.trendPercent!;
+    final down = p < 0;
+    final title = r.trendApplied
+        ? 'Tren ${r.trendDays.length} hari kerja terakhir: ${down ? 'turun' : 'naik'} ${p.abs()}%'
+        : 'Tren ${r.trendDays.length} hari kerja terakhir stabil (${p > 0 ? '+' : ''}$p%)';
+    final sub = r.trendApplied
+        ? 'Rekomendasi ikut ${down ? 'diturunkan' : 'dinaikkan'} (×${r.trendFactor!.toStringAsFixed(2)}) supaya tidak menunggu berminggu-minggu.'
+        : 'Perubahan di bawah 15% dianggap naik-turun biasa, jadi tidak dikoreksi.';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _reasonRow(
+        down ? Icons.trending_down_rounded : Icons.trending_up_rounded,
+        r.trendApplied ? (down ? AppColors.danger50 : AppColors.brand50) : AppColors.surface2,
+        r.trendApplied ? (down ? AppColors.danger : AppColors.brand) : AppColors.muted,
+        title,
+        sub,
+      ),
+      if (r.trendDays.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(left: 44, bottom: 14),
+          child: Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final d in r.trendDays)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.line)),
+                child: Text('${dayShort(d.date)}: ${d.sold}/${d.expected.round()}',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: d.ratio < 0.85 ? AppColors.danger : (d.ratio > 1.15 ? AppColors.brand : AppColors.ink2))),
+              ),
+          ]),
+        ),
+    ]);
+  }
 
   Widget _reasonRow(IconData icon, Color bg, Color fg, String t1, String t2) => Padding(
         padding: const EdgeInsets.only(bottom: 14),

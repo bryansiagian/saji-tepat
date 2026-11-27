@@ -95,7 +95,7 @@ flutter build apk --release --dart-define=API_BASE_URL=https://<url-api-publik>
 ```
 
 Tanpa `key.properties`, build rilis memakai debug key (cukup untuk uji, tidak untuk Play Store).
-Alamat server juga dapat diganti dari aplikasi: layar Masuk → ikon server, atau Lainnya → Pengaturan.
+Alamat server ditetapkan saat build lewat `--dart-define=API_BASE_URL=...`; pengguna aplikasi tidak bisa mengubahnya.
 
 ## 7. Checklist verifikasi submission
 

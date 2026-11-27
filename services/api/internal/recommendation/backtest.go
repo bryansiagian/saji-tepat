@@ -24,6 +24,7 @@ type BacktestPoint struct {
 	Date   string   `json:"date"`
 	Actual int      `json:"actual"`
 	Engine *int     `json:"engine"`
+	V1     *int     `json:"stat_v1"`
 	Naive  *int     `json:"naive_last"`
 	Mean7  *float64 `json:"mean_7"`
 }
@@ -50,7 +51,9 @@ func Backtest(history []Obs, today time.Time, days int, cfg Config) BacktestResu
 		absErr, err, actual float64
 		n                   int
 	}
-	var eng, naive, mean7 acc
+	var eng, v1, naive, mean7 acc
+	v1cfg := cfg
+	v1cfg.TrendAdjust = false
 	add := func(a *acc, pred float64, actual int) {
 		e := pred - float64(actual)
 		a.absErr += math.Abs(e)
@@ -83,11 +86,13 @@ func Backtest(history []Obs, today time.Time, days int, cfg Config) BacktestResu
 		}
 		m7 := round2(float64(s) / float64(len(prev)))
 		engPred := int(math.Round(*r.Estimate))
+		v1Pred := int(math.Round(*Recommend(sorted, o.Date, v1cfg).Estimate))
 		nv := prev[0]
 		add(&eng, float64(engPred), *o.Sold)
+		add(&v1, float64(v1Pred), *o.Sold)
 		add(&naive, float64(nv), *o.Sold)
 		add(&mean7, m7, *o.Sold)
-		res.Points = append(res.Points, BacktestPoint{Date: o.Date.Format("2006-01-02"), Actual: *o.Sold, Engine: &engPred, Naive: &nv, Mean7: &m7})
+		res.Points = append(res.Points, BacktestPoint{Date: o.Date.Format("2006-01-02"), Actual: *o.Sold, Engine: &engPred, V1: &v1Pred, Naive: &nv, Mean7: &m7})
 	}
 
 	score := func(name, label string, a acc) MethodScore {
@@ -102,13 +107,14 @@ func Backtest(history []Obs, today time.Time, days int, cfg Config) BacktestResu
 		}
 		return ms
 	}
-	se := score("engine", "SajiTepat (median statistik)", eng)
+	se := score("engine", "SajiTepat stat-v2 (pola hari + koreksi tren)", eng)
+	s1 := score("stat_v1", "Versi lama stat-v1 (median hari sama saja)", v1)
 	sn := score("naive_last", "Baseline: sama dengan hari terakhir", naive)
 	sm := score("mean_7", "Baseline: rata-rata 7 hari", mean7)
-	if se.MAE != nil && sn.MAE != nil && sm.MAE != nil {
-		se.Better = *se.MAE <= *sn.MAE && *se.MAE <= *sm.MAE
+	if se.MAE != nil && s1.MAE != nil && sn.MAE != nil && sm.MAE != nil {
+		se.Better = *se.MAE <= *s1.MAE && *se.MAE <= *sn.MAE && *se.MAE <= *sm.MAE
 	}
-	res.Scores = []MethodScore{se, sn, sm}
+	res.Scores = []MethodScore{se, s1, sn, sm}
 	switch {
 	case eng.n == 0:
 		res.Note = "Belum ada hari yang bisa dinilai (data belum cukup atau semua hari stok habis)."

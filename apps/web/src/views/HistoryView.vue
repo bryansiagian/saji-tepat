@@ -66,6 +66,22 @@ const groups = computed(() => {
       return { date, items, closed: open.length === 0, produced: sum('produced'), sold: sum('sold'), wasted: sum('wasted'), stockout: open.filter((r) => r.stockout).length }
     })
 })
+/**
+ * Linimasa: setiap tanggal dari rekap paling awal yang dimuat sampai akhir rentang.
+ * Tanggal tanpa rekap dianggap LIBUR; begitu rekapnya diisi (kapan pun), tanggal itu otomatis jadi hari kerja.
+ */
+const timeline = computed(() => {
+  if (!groups.value.length || q.value.trim()) return groups.value.map((g) => ({ ...g, noInput: false }))
+  const byDate = new Map(groups.value.map((g) => [g.date, g]))
+  const earliest = groups.value[groups.value.length - 1].date
+  const end = to.value < auth.today ? to.value : auth.today
+  const out: ((typeof groups.value)[number] & { noInput: boolean })[] = []
+  for (let d = end; d >= earliest; d = addDays(d, -1)) {
+    const g = byDate.get(d)
+    out.push(g ? { ...g, noInput: false } : { date: d, items: [], closed: true, produced: null, sold: null, wasted: null, stockout: 0, noInput: true })
+  }
+  return out
+})
 const totals = computed(() => {
   const open = shown.value.filter((r) => !r.is_closed)
   const withProd = open.filter((r) => r.produced !== null && r.wasted !== null)
@@ -270,7 +286,12 @@ const SCAN_STATUS: Record<string, [string, string]> = {
             <tr><th>Tanggal</th><th>Menu</th><th class="r">Diproduksi</th><th class="r">Terjual</th><th class="r">Terbuang</th>
               <th class="r">Sisa</th><th class="c">Stok habis</th><th class="c">Sumber</th><th>Catatan</th><th class="r">Aksi</th></tr>
           </thead>
-          <tbody v-for="g in groups" :key="g.date" class="grp">
+          <tbody v-for="g in timeline" :key="g.date" class="grp">
+            <tr v-if="g.noInput" class="first closed libur">
+              <td class="date-cell"><b>{{ weekdayName(g.date) }}</b><span>{{ dayShort(g.date) }}</span></td>
+              <td colspan="8" class="closed-cell">{{ g.date === auth.today ? 'Belum ada rekap hari ini' : 'Tidak ada rekap' }} · dianggap libur</td>
+              <td class="r nowrap"><RouterLink class="btn btn-ghost btn-sm" :to="{ name: 'recap', query: { date: g.date } }">Isi rekap</RouterLink></td>
+            </tr>
             <tr v-for="(r, idx) in g.items" :key="r.id" :class="{ first: idx === 0, closed: r.is_closed }">
               <td class="date-cell">
                 <template v-if="idx === 0">

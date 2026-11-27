@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ChevronLeft, ChevronRight, Save, Info, UtensilsCrossed, Check, AlertTriangle, Leaf, Camera, CalendarDays } from 'lucide-vue-next'
 import StepperField from '../components/StepperField.vue'
 import TriState from '../components/TriState.vue'
@@ -12,7 +13,9 @@ import { isBlank, validateRecord } from '../lib/validate'
 import { toast } from '../lib/toast'
 
 const auth = useAuth()
-const date = ref(auth.today)
+const route = useRoute()
+const qDate = typeof route.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.date) && route.query.date <= auth.today ? route.query.date : null
+const date = ref(qDate ?? auth.today)
 const rows = ref<(RecordInput & { menu_name: string; source?: string; plan: number | null })[]>([])
 const errors = ref<Record<string, Record<string, string>>>({})
 const loading = ref(true)

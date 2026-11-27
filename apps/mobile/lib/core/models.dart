@@ -108,10 +108,25 @@ class UsedValue {
         stockout = j['stockout'] == true;
 }
 
+/// Hari kerja terbaru yang dibandingkan dengan pola normalnya (koreksi tren stat-v2).
+class TrendDay {
+  final String date;
+  final int sold;
+  final double expected, ratio;
+  TrendDay.fromJson(Map<String, dynamic> j)
+      : date = j['date'],
+        sold = _i(j['sold'])!,
+        expected = _d(j['expected']) ?? 0,
+        ratio = _d(j['ratio']) ?? 0;
+}
+
 class Rationale {
   final String method, summary, windowFrom, windowTo, weekday, formula;
-  final int validDays, neededDays, observationsUsed, bufferPercent, bufferPortions, stockoutDays, excludedStockoutDays, unknownStockoutDays, closedDays;
-  final double? estimate, mean;
+  final int validDays, neededDays, observationsUsed, bufferPercent, bufferPortions, stockoutDays, excludedStockoutDays, unknownStockoutDays, closedDays, noInputDays;
+  final double? estimate, mean, baseEstimate, trendFactor;
+  final int? trendPercent;
+  final bool trendApplied;
+  final List<TrendDay> trendDays;
   final int? min, max, capacity;
   final List<UsedValue> valuesUsed;
   final List<String> warnings;
@@ -131,6 +146,12 @@ class Rationale {
         excludedStockoutDays = _i(j['excluded_stockout_days']) ?? 0,
         unknownStockoutDays = _i(j['unknown_stockout_days']) ?? 0,
         closedDays = _i(j['closed_days']) ?? 0,
+        noInputDays = _i(j['no_input_days']) ?? 0,
+        baseEstimate = _d(j['base_estimate']),
+        trendFactor = _d(j['trend_factor']),
+        trendPercent = _i(j['trend_percent']),
+        trendApplied = j['trend_applied'] == true,
+        trendDays = _list(j['trend_days'], TrendDay.fromJson),
         estimate = _d(j['estimate']),
         mean = _d(j['mean']),
         min = _i(j['min']),

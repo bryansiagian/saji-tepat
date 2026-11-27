@@ -100,7 +100,7 @@ watch(btDays, () => btMenu.value && openBacktest(btMenu.value))
       </div>
     </div>
 
-    <div class="alert info note"><Info :size="16" /> Rekomendasi adalah estimasi statistik (median), bukan jaminan. Hari stok habis dianggap batas bawah permintaan, dan hari tutup tidak dihitung.</div>
+    <div class="alert info note"><Info :size="16" /> Rekomendasi adalah estimasi statistik (pola hari yang sama + koreksi tren penjualan terbaru), bukan jaminan. Hari stok habis dianggap batas bawah permintaan; hari tutup dan hari tanpa rekap dianggap libur dan tidak dihitung.</div>
 
     <div v-if="error" class="alert danger">{{ error }}</div>
 

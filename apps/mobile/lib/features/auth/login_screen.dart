@@ -56,16 +56,9 @@ class AuthScaffold extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                children: [
-                                  const Logo(size: 34, light: true),
-                                  const Spacer(),
-                                  IconButton(
-                                    tooltip: 'Alamat server',
-                                    onPressed: () => showServerDialog(context),
-                                    icon: const Icon(Icons.dns_outlined, color: Colors.white70),
-                                  ),
-                                ],
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 7),
+                                child: Logo(size: 34, light: true),
                               ),
                               const SizedBox(height: 26),
                               Padding(
@@ -117,45 +110,6 @@ class FieldLabel extends StatelessWidget {
     child: Text(
       text,
       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink2),
-    ),
-  );
-}
-
-Future<void> showServerDialog(BuildContext context) async {
-  final c = TextEditingController(text: Api.I.baseUrl);
-  await showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Alamat server API'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: c,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(labelText: 'URL', hintText: 'https://…'),
-          ),
-          const SizedBox(height: 8),
-          Text('Bawaan: $kDefaultApiBase', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-        TextButton(
-          onPressed: () async {
-            await Api.I.setBaseUrl('');
-            if (ctx.mounted) Navigator.pop(ctx);
-          },
-          child: const Text('Pakai bawaan'),
-        ),
-        FilledButton(
-          onPressed: () async {
-            await Api.I.setBaseUrl(c.text);
-            if (ctx.mounted) Navigator.pop(ctx);
-          },
-          child: const Text('Simpan'),
-        ),
-      ],
     ),
   );
 }

@@ -11,4 +11,6 @@
 - Snapshot (`method`, `model_version`, `rationale`) disimpan; keputusan penjual (setuju/ubah + alasan) tidak mengubah histori.
 - Backtest walk-forward dibandingkan baseline "hari terakhir" dan "rata-rata 7 hari" (MAE, WAPE, bias).
 
+**Lanjutan.** Diperluas oleh [ADR 0006](0006-trend-correction-and-no-input-days.md) (`stat-v2`: koreksi tren + hari tanpa input = libur).
+
 **Konsekuensi.** Dapat dijelaskan, tanpa GPU/Python. ML (CatBoost) baru dipertimbangkan pasca-lomba dan hanya bila mengalahkan baseline pada data unseen.

@@ -7,9 +7,13 @@ import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
-import '../../core/validate.dart';
 import '../../widgets/common.dart';
+import 'day_detail_screen.dart';
+import 'record_sheet.dart';
 
+const _bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+/// Riwayat: satu kartu ringkasan per hari. Ketuk kartu untuk melihat detail per menu.
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
   @override
@@ -18,7 +22,8 @@ class HistoryScreen extends ConsumerStatefulWidget {
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   int _days = 30;
-  String? _menu;
+  String _q = '';
+  final _search = TextEditingController();
   List<DailyRecord>? _records;
   String? _error;
   bool _loading = true;
@@ -29,6 +34,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -36,11 +47,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     });
     final today = todayStore();
     try {
-      final r = await Api.I.get('/api/v1/daily-records', query: {
-        'from': addDays(today, -(_days - 1)),
-        'to': today,
-        if (_menu != null) 'menu_id': _menu,
-      });
+      final r = await Api.I.get('/api/v1/daily-records', query: {'from': addDays(today, -(_days - 1)), 'to': today});
       setState(() => _records = (r['records'] as List).map((e) => DailyRecord.fromJson(e)).toList());
     } catch (e) {
       setState(() => _error = errMsg(e));
@@ -49,29 +56,58 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
   }
 
-  Future<void> _edit({DailyRecord? rec}) async {
-    final menus = ref.read(sessionProvider).activeMenus;
-    if (rec == null && menus.isEmpty) return showSnack(context, 'Tambahkan menu terlebih dahulu.', error: true);
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _RecordSheet(rec: rec, menus: ref.read(sessionProvider).menus),
-    );
-    if (saved == true) _load();
+  Future<void> _add({String? date}) async {
+    final menus = ref.read(sessionProvider).menus;
+    if (menus.where((m) => m.active).isEmpty) return showSnack(context, 'Tambahkan menu terlebih dahulu.', error: true);
+    if (await openRecordSheet(context, date: date, menus: menus)) _load();
+  }
+
+  Future<void> _open(String date) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DayDetailScreen(date: date)));
+    _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    final menus = ref.watch(sessionProvider).menus;
-    final menuIdx = {for (final (i, m) in menus.indexed) m.id: i};
-    final groups = <String, List<DailyRecord>>{};
-    for (final r in _records ?? <DailyRecord>[]) {
-      (groups[r.businessDate] ??= []).add(r);
+    final q = _q.trim().toLowerCase();
+    final shown = (_records ?? <DailyRecord>[]).where((r) => q.isEmpty || r.menuName.toLowerCase().contains(q)).toList();
+    final byDate = <String, List<DailyRecord>>{};
+    for (final r in shown) {
+      (byDate[r.businessDate] ??= []).add(r);
     }
-    final open = (_records ?? []).where((r) => !r.isClosed).toList();
-    final sold = open.fold<int>(0, (a, r) => a + (r.sold ?? 0));
-    final wasted = open.fold<int>(0, (a, r) => a + (r.wasted ?? 0));
+    // Linimasa: dari rekap paling awal sampai hari ini. Tanggal tanpa rekap = libur (tidak ditampilkan saat mencari).
+    final days = <String>[];
+    if (byDate.isNotEmpty) {
+      if (q.isEmpty) {
+        final earliest = byDate.keys.reduce((a, b) => a.compareTo(b) < 0 ? a : b);
+        for (var d = todayStore(); d.compareTo(earliest) >= 0; d = addDays(d, -1)) {
+          days.add(d);
+        }
+      } else {
+        days.addAll(byDate.keys.toList()..sort((a, b) => b.compareTo(a)));
+      }
+    }
+    final period = DaySummary('', shown);
+
+    final children = <Widget>[];
+    String? month;
+    for (final d in days) {
+      final m = d.substring(0, 7);
+      if (m != month) {
+        month = m;
+        children.add(Padding(
+          padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+          child: Text('${_bulan[int.parse(d.substring(5, 7)) - 1]} ${d.substring(0, 4)}'.toUpperCase(),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.muted)),
+        ));
+      }
+      final recs = byDate[d];
+      children.add(Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: recs == null ? _liburCard(d) : _dayCard(DaySummary(d, recs)),
+      ));
+    }
+
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -79,63 +115,58 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           onRefresh: _load,
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
             Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Riwayat', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
-                  const SizedBox(height: 2),
-                  Text('${num0(sold)} terjual · ${num0(wasted)} terbuang · $_days hari', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
-                ]),
-              ),
+              const Expanded(child: Text('Riwayat', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6))),
               FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 42), padding: const EdgeInsets.symmetric(horizontal: 14)),
-                onPressed: () => _edit(),
+                onPressed: () => _add(),
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text('Tambah'),
               ),
             ]),
             const SizedBox(height: 14),
-            SizedBox(
-              height: 38,
-              child: ListView(scrollDirection: Axis.horizontal, children: [
-                _chip('Semua menu', _menu == null, () {
-                  setState(() => _menu = null);
-                  _load();
-                }),
-                for (final m in menus)
-                  _chip(m.name, _menu == m.id, () {
-                    setState(() => _menu = m.id);
-                    _load();
-                  }),
-              ]),
+            TextField(
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Cari menu…',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _q.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Hapus pencarian',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => setState(() {
+                          _search.clear();
+                          _q = '';
+                        }),
+                      ),
+              ),
+              onChanged: (v) => setState(() => _q = v),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
+            _periodCard(period, q),
             if (_loading && _records == null)
               const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))
             else if (_error != null && _records == null)
               ErrorView(message: _error!, onRetry: _load)
-            else if (groups.isEmpty)
-              Panel(
-                child: EmptyView(
-                  icon: Icons.history,
-                  title: 'Belum ada rekap $_days hari terakhir',
-                  text: 'Scan buku catatan, impor CSV, atau tambah rekap manual.',
-                  action: FilledButton.icon(onPressed: () => context.push('/scan').then((_) => _load()), icon: const Icon(Icons.photo_camera_outlined), label: const Text('Scan buku')),
+            else if (days.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Panel(
+                  child: q.isNotEmpty
+                      ? EmptyView(icon: Icons.search_off_rounded, title: 'Tidak ada "${_q.trim()}"', text: 'Belum ada rekap menu itu dalam $_days hari terakhir.')
+                      : EmptyView(
+                          icon: Icons.history,
+                          title: 'Belum ada rekap $_days hari terakhir',
+                          text: 'Scan buku catatan, impor CSV, atau tambah rekap manual.',
+                          action: FilledButton.icon(
+                              onPressed: () => context.push('/scan').then((_) => _load()), icon: const Icon(Icons.photo_camera_outlined), label: const Text('Scan buku')),
+                        ),
                 ),
               )
             else ...[
-              for (final e in groups.entries) ...[
-                _dayHeader(e.key, e.value),
-                Panel(
-                  padding: EdgeInsets.zero,
-                  child: Column(children: [
-                    for (final (idx, r) in e.value.indexed) ...[
-                      if (idx > 0) const Divider(height: 1),
-                      _tile(r, (menuIdx[r.menuId] ?? 0).isOdd),
-                    ],
-                  ]),
-                ),
-              ],
-              const SizedBox(height: 16),
+              ...children,
+              const SizedBox(height: 8),
               if (_days < 365)
                 Center(
                   child: OutlinedButton(
@@ -153,210 +184,117 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
-  Widget _chip(String label, bool on, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: Material(
-          color: on ? AppColors.ink : AppColors.surface,
-          shape: StadiumBorder(side: on ? BorderSide.none : const BorderSide(color: AppColors.lineStrong)),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Center(child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: on ? Colors.white : AppColors.ink2))),
-            ),
-          ),
-        ),
+  /// Ringkasan periode yang sedang ditampilkan.
+  Widget _periodCard(DaySummary s, String q) => Panel(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(q.isEmpty ? '$_days hari terakhir' : 'Menu berisi "${_q.trim()}" · $_days hari',
+              style: const TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 10),
+          Row(children: [
+            _stat('Terjual', s.sold, AppColors.sold),
+            _stat('Sisa', s.unsold, AppColors.unsold),
+            _stat('Terbuang', s.wasted, AppColors.wasted),
+          ]),
+        ]),
       );
 
-  Widget _dayHeader(String date, List<DailyRecord> items) {
-    final open = items.where((r) => !r.isClosed).toList();
-    int? sum(int? Function(DailyRecord) f) {
-      final v = open.map(f).whereType<int>().toList();
-      return v.isEmpty ? null : v.fold<int>(0, (a, b) => a + b);
-    }
+  Widget _stat(String label, int? v, Color c) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [Dot(c, size: 7), const SizedBox(width: 5), Text(label, style: const TextStyle(fontSize: 12, color: AppColors.ink2))]),
+          const SizedBox(height: 2),
+          Text(num0(v ?? 0), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.4)),
+        ]),
+      );
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-      child: Row(children: [
-        Expanded(child: Text(dayLong(date), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink, fontSize: 13.5))),
-        if (open.isEmpty)
-          const Pill('Tutup')
-        else
-          Text('Terjual ${num0(sum((r) => r.sold))} · Buang ${num0(sum((r) => r.wasted))}',
-              style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+  /// Lencana tanggal di kiri kartu.
+  Widget _dateBadge(String d, {bool muted = false}) {
+    final today = d == todayStore();
+    final bg = muted ? AppColors.line2 : (today ? AppColors.accent50 : AppColors.brand50);
+    final fg = muted ? AppColors.muted : (today ? AppColors.accent700 : AppColors.brand700);
+    return Container(
+      width: 52,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
+      child: Column(children: [
+        Text(weekday(d).substring(0, 3), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+        Text('${int.parse(d.substring(8, 10))}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: fg, height: 1.15)),
       ]),
     );
   }
 
-  Widget _tile(DailyRecord r, bool green) {
-    return InkWell(
-      onTap: () => _edit(rec: r),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+  Widget _dayCard(DaySummary s) {
+    final p = s.produced;
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.line)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _open(s.date),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(children: [
+            _dateBadge(s.date, muted: s.closed),
+            const SizedBox(width: 14),
+            Expanded(
+              child: s.closed
+                  ? const Text('Tutup / tidak jual', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700))
+                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Text('${num0(s.sold)} terjual', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -0.2)),
+                        const Spacer(),
+                        if (s.stockouts > 0) Pill.purple('${s.stockouts} habis'),
+                      ]),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${s.menuCount} menu · sisa ${num0(s.unsold)}${s.wasted != null ? ', ${num0(s.wasted)} dibuang' : ''}',
+                        style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+                      ),
+                      if (p != null && p > 0) ...[
+                        const SizedBox(height: 8),
+                        _mixBar(s),
+                      ],
+                    ]),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.lineStrong),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Batang komposisi produksi: terjual · sisa (tidak dibuang) · terbuang.
+  Widget _mixBar(DaySummary s) {
+    final p = s.produced!.toDouble();
+    final sold = (s.sold ?? 0).clamp(0, p).toDouble();
+    final wasted = (s.wasted ?? 0).clamp(0, p - sold).toDouble();
+    final rest = (p - sold - wasted).clamp(0, p).toDouble();
+    Widget seg(double v, Color c) => v <= 0 ? const SizedBox.shrink() : Expanded(flex: (v * 100).round(), child: Container(color: c));
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: SizedBox(height: 6, child: Row(children: [seg(sold, AppColors.sold), seg(rest, AppColors.unsold), seg(wasted, AppColors.wasted)])),
+    );
+  }
+
+  /// Hari tanpa rekap: dianggap libur, tetap bisa diisi kapan saja.
+  Widget _liburCard(String d) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.surface2,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.line),
+        ),
         child: Row(children: [
-          MenuAvatar(r.menuName, green: green, size: 38),
-          const SizedBox(width: 12),
+          _dateBadge(d, muted: true),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(child: Text(r.menuName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14))),
-                if (r.stockout == true) ...[const SizedBox(width: 6), const Pill.purple('Habis')],
-              ]),
-              const SizedBox(height: 3),
-              if (r.isClosed)
-                const Text('Tutup / tidak jual', style: TextStyle(color: AppColors.muted, fontSize: 12))
-              else
-                Wrap(spacing: 10, children: [
-                  _mini(AppColors.produced, 'Prod ${num0(r.produced)}'),
-                  _mini(AppColors.wasted, 'Buang ${num0(r.wasted)}'),
-                  if (r.source != 'manual') Text(sourceLabel[r.source] ?? r.source, style: const TextStyle(color: AppColors.accent700, fontSize: 11.5, fontWeight: FontWeight.w700)),
-                ]),
+              const Text('Libur', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink2)),
+              Text(d == todayStore() ? 'Belum ada rekap hari ini' : 'Tidak ada rekap', style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
             ]),
           ),
-          if (!r.isClosed)
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(num0(r.sold), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -0.3)),
-              const Text('terjual', style: TextStyle(fontSize: 11, color: AppColors.muted)),
-            ]),
-          const SizedBox(width: 4),
-          const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.lineStrong),
+          TextButton.icon(onPressed: () => _add(date: d), icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Isi')),
         ]),
-      ),
-    );
-  }
-
-  Widget _mini(Color c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Dot(c, size: 6),
-        const SizedBox(width: 4),
-        Text(t, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-      ]);
-}
-
-/// Lembar tambah/ubah satu rekap.
-class _RecordSheet extends StatefulWidget {
-  final DailyRecord? rec;
-  final List<Menu> menus;
-  const _RecordSheet({this.rec, required this.menus});
-  @override
-  State<_RecordSheet> createState() => _RecordSheetState();
-}
-
-class _RecordSheetState extends State<_RecordSheet> {
-  late final RecordInput _i = widget.rec != null
-      ? RecordInput.from(widget.rec!)
-      : RecordInput(menuId: widget.menus.firstWhere((m) => m.active, orElse: () => widget.menus.first).id, businessDate: addDays(todayStore(), -1));
-  Map<String, String> _e = {};
-  bool _busy = false;
-
-  Future<void> _save() async {
-    _e = validateRecord(_i, todayStore());
-    if (_e.isNotEmpty) return setState(() {});
-    setState(() => _busy = true);
-    try {
-      await Api.I.put('/api/v1/daily-records', {'records': [_i.toJson()]});
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (e is ApiException) {
-        setState(() => _e = {for (final x in e.fields.entries) x.key.replaceFirst('records[0].', ''): x.value});
-      }
-      if (mounted) showSnack(context, errMsg(e), error: true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _delete() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Hapus rekap ini?'),
-        content: Text('${widget.rec!.menuName}, ${dayShort(widget.rec!.businessDate)}. Data yang dihapus tidak bisa dikembalikan.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.danger), onPressed: () => Navigator.pop(c, true), child: const Text('Hapus')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await Api.I.delete('/api/v1/daily-records/${widget.rec!.id}');
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (mounted) showSnack(context, errMsg(e), error: true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final editing = widget.rec != null;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-      child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(editing ? 'Ubah rekap' : 'Tambah rekap', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
-          const SizedBox(height: 14),
-          if (!editing) ...[
-            DropdownButtonFormField<String>(
-              initialValue: _i.menuId,
-              decoration: const InputDecoration(labelText: 'Menu'),
-              items: [for (final m in widget.menus.where((m) => m.active)) DropdownMenuItem(value: m.id, child: Text(m.name))],
-              onChanged: (v) => setState(() => _i.menuId = v!),
-            ),
-            const SizedBox(height: 12),
-            DateBar(date: _i.businessDate, max: todayStore(), onChanged: (d) => setState(() => _i.businessDate = d)),
-            if (_e['business_date'] != null) Text(_e['business_date']!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
-            const SizedBox(height: 4),
-          ] else
-            Text('${widget.rec!.menuName} · ${dayLong(widget.rec!.businessDate)}', style: const TextStyle(color: AppColors.muted)),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _i.isClosed,
-            title: const Text('Tutup / tidak jual'),
-            onChanged: (v) => setState(() => _i.isClosed = v),
-          ),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-                child: PortionStepper(
-                    label: 'Diproduksi', color: AppColors.produced, value: _i.produced, enabled: !_i.isClosed, error: _e['produced'] != null, onChanged: (v) => setState(() => _i.produced = v))),
-            const SizedBox(width: 8),
-            Expanded(
-                child: PortionStepper(
-                    label: 'Terjual', color: AppColors.sold, value: _i.sold, enabled: !_i.isClosed, error: _e['sold'] != null, onChanged: (v) => setState(() => _i.sold = v))),
-            const SizedBox(width: 8),
-            Expanded(
-                child: PortionStepper(
-                    label: 'Terbuang', color: AppColors.wasted, value: _i.wasted, enabled: !_i.isClosed, error: _e['wasted'] != null, onChanged: (v) => setState(() => _i.wasted = v))),
-          ]),
-          if (['produced', 'sold', 'wasted'].any((k) => _e[k] != null))
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(['produced', 'sold', 'wasted'].map((k) => _e[k]).whereType<String>().join(' '),
-                  style: const TextStyle(color: AppColors.danger, fontSize: 12.5, fontWeight: FontWeight.w700)),
-            ),
-          const SizedBox(height: 10),
-          Row(children: [
-            const Expanded(child: Text('Stok habis sebelum tutup?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
-            TriStateChips(value: _i.stockout, enabled: !_i.isClosed, onChanged: (v) => setState(() => _i.stockout = v)),
-          ]),
-          const SizedBox(height: 10),
-          TextFormField(initialValue: _i.note, decoration: const InputDecoration(labelText: 'Catatan (opsional)'), onChanged: (v) => _i.note = v),
-          if (_e['is_closed'] != null) Text(_e['is_closed']!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
-          const SizedBox(height: 16),
-          Row(children: [
-            if (editing) ...[
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
-                onPressed: _delete,
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Hapus'),
-              ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(child: FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Menyimpan…' : 'Simpan'))),
-          ]),
-        ]),
-      ),
-    );
-  }
+      );
 }

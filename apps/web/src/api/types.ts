@@ -29,12 +29,16 @@ export interface RecordInput {
 }
 
 export interface UsedValue { date: string; sold: number; stockout: boolean }
+export interface TrendDay { date: string; sold: number; expected: number; ratio: number }
 export interface Rationale {
   method: string; summary: string; valid_days: number; needed_days: number; observations_used: number
   window_from: string; window_to: string; weekday: string; values_used: UsedValue[]
   estimate: number | null; mean: number | null; min: number | null; max: number | null
   buffer_percent: number; buffer_portions: number; capacity: number | null; capped_by_capacity: boolean
   stockout_days: number; excluded_stockout_days: number; unknown_stockout_days: number; closed_days: number
+  no_input_days?: number
+  base_estimate?: number | null; trend_factor?: number | null; trend_percent?: number | null
+  trend_applied?: boolean; trend_days?: TrendDay[]
   warnings: string[]; formula: string
 }
 export interface Recommendation {
@@ -50,7 +54,7 @@ export interface MethodScore { name: string; label: string; n: number; mae: numb
 export interface Backtest {
   menu_id: string; menu_name: string
   result: { days: number; from: string; to: string; scores: MethodScore[]; note: string
-    points: { date: string; actual: number; engine: number; naive_last: number; mean_7: number }[] }
+    points: { date: string; actual: number; engine: number; stat_v1: number; naive_last: number; mean_7: number }[] }
 }
 
 export interface Totals {

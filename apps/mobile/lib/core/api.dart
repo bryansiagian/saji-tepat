@@ -1,7 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// URL API bawaan. Ubah saat build: --dart-define=API_BASE_URL=https://server-anda
+/// URL API. Ditetapkan saat build: --dart-define=API_BASE_URL=https://server-anda
+/// (pengguna aplikasi tidak bisa mengubahnya).
 /// Emulator Android memakai 10.0.2.2 untuk mengakses localhost laptop.
 const String kDefaultApiBase = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:8080');
 
@@ -15,14 +16,14 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Penyimpanan token & alamat server di secure storage (bukan SharedPreferences biasa).
+/// Penyimpanan token di secure storage (bukan SharedPreferences biasa).
 class SecureStore {
   static const _s = FlutterSecureStorage();
   static Future<String?> token() => _s.read(key: 'token');
   static Future<void> setToken(String t) => _s.write(key: 'token', value: t);
   static Future<void> clearToken() => _s.delete(key: 'token');
-  static Future<String?> baseUrl() => _s.read(key: 'base_url');
-  static Future<void> setBaseUrl(String? v) => v == null || v.isEmpty ? _s.delete(key: 'base_url') : _s.write(key: 'base_url', value: v);
+  // Bersihkan alamat server lama yang dulu bisa diatur manual dari aplikasi.
+  static Future<void> clearLegacyBaseUrl() => _s.delete(key: 'base_url');
 }
 
 class Api {
@@ -35,12 +36,12 @@ class Api {
     sendTimeout: const Duration(seconds: 60),
   ));
   String? _token;
-  String baseUrl = kDefaultApiBase;
+  final String baseUrl = kDefaultApiBase;
   void Function()? onUnauthorized;
 
   Future<void> init() async {
     _token = await SecureStore.token();
-    baseUrl = (await SecureStore.baseUrl()) ?? kDefaultApiBase;
+    await SecureStore.clearLegacyBaseUrl();
   }
 
   bool get hasToken => _token != null && _token!.isNotEmpty;
@@ -52,12 +53,6 @@ class Api {
     } else {
       await SecureStore.setToken(t);
     }
-  }
-
-  Future<void> setBaseUrl(String url) async {
-    final clean = url.trim().replaceAll(RegExp(r'/+$'), '');
-    baseUrl = clean.isEmpty ? kDefaultApiBase : clean;
-    await SecureStore.setBaseUrl(clean.isEmpty ? null : clean);
   }
 
   Future<dynamic> _req(String method, String path, {Object? data, Map<String, dynamic>? query}) async {
@@ -72,7 +67,7 @@ class Api {
     } on DioException catch (e) {
       final r = e.response;
       if (r == null) {
-        throw ApiException(0, 'NETWORK_ERROR', 'Tidak dapat terhubung ke server. Periksa koneksi internet atau alamat server.');
+        throw ApiException(0, 'NETWORK_ERROR', 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
       }
       if (r.statusCode == 401 && _token != null) onUnauthorized?.call();
       final body = r.data is Map ? r.data as Map : const {};
