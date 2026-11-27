@@ -80,11 +80,18 @@ export interface RowError { field: string; message: string }
 export interface PreviewRow {
   row_number: number; raw: Record<string, string>; parsed: RecordInput | null
   menu_name: string; errors: RowError[]; duplicate: boolean
+  /** Menu belum terdaftar: dibuat otomatis saat disimpan. */
+  new_menu?: boolean
 }
-export interface ImportSummary { total: number; valid: number; invalid: number; duplicates: number; created?: number; replaced?: number; skipped?: number }
+export interface NewMenu { name: string; category: string; category_exists: boolean }
+export interface ImportSummary {
+  total: number; valid: number; invalid: number; duplicates: number; created?: number; replaced?: number; skipped?: number
+  menus_created?: number; categories_created?: number
+}
 export interface Preview {
   import_id: string; filename: string; headers: string[]; mapping: Record<string, string>
   missing_fields: string[]; unknown_menus: string[]; rows: PreviewRow[]; summary: ImportSummary
+  new_menus: NewMenu[]; auto_mapped: string[]; ai_source: string
 }
 export interface ImportItem { id: string; filename: string | null; status: string; summary: ImportSummary; created_at: string; committed_at: string | null }
 

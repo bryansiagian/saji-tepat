@@ -196,7 +196,7 @@ paths:
       responses: { '200': { description: CSV, content: { text/csv: {} } } }
   /api/v1/imports/csv/preview:
     post:
-      summary: Validasi & staging CSV (tidak menulis rekap)
+      summary: Validasi & staging CSV (tidak menulis rekap/menu). Kolom dikenali dari judul, AI, lalu isi kolom; menu belum terdaftar disarankan sebagai menu baru + kategori
       requestBody:
         content:
           multipart/form-data:
@@ -205,15 +205,23 @@ paths:
               required: [file]
               properties:
                 file: { type: string, format: binary }
-                mapping: { type: string, description: 'JSON {field: header}. field ∈ business_date, menu_name, sold, produced, wasted, stockout, note' }
+                mapping: { type: string, description: 'JSON {field: header}. field ∈ business_date, menu_name, sold, produced, wasted, stockout, note. Bila diisi, deteksi otomatis tidak dipakai.' }
+                auto_menus: { type: string, enum: ['true', 'false'], default: 'true', description: 'false = menu belum terdaftar dianggap error (perilaku lama)' }
       responses:
         '200': { description: Pratinjau, content: { application/json: { schema: { $ref: '#/components/schemas/Preview' } } } }
         '400': { $ref: '#/components/responses/Error' }
   /api/v1/imports/{id}/commit:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     post:
-      summary: Simpan baris valid (idempoten)
-      requestBody: { content: { application/json: { schema: { type: object, properties: { duplicate_action: { type: string, enum: [skip, replace], default: skip } } } } } }
+      summary: Simpan baris valid (idempoten). Menu & kategori baru dibuat di sini.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                duplicate_action: { type: string, enum: [skip, replace], default: skip }
+                new_menus: { type: array, description: Kategori final pilihan penjual untuk menu baru (opsional), items: { $ref: '#/components/schemas/NewMenu' } }
       responses: { '200': { description: OK }, '409': { $ref: '#/components/responses/Error' } }
   /api/v1/imports/{id}/cancel:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -318,7 +326,10 @@ paths:
                     allOf:
                       - $ref: '#/components/schemas/RecordInput'
                       - type: object
-                        properties: { index: { type: integer, nullable: true, description: Baris draft asal } }
+                        properties:
+                          index: { type: integer, nullable: true, description: Baris draft asal }
+                          new_menu_name: { type: string, description: 'Isi (dengan menu_id kosong) untuk membuat menu baru saat konfirmasi' }
+                          category: { type: string, description: Kategori menu baru (dibuat bila belum ada) }
       responses:
         '200': { description: OK }
         '409': { $ref: '#/components/responses/Error' }
@@ -380,6 +391,12 @@ components:
         clear_price: { type: boolean }
         clear_cost: { type: boolean }
         clear_capacity: { type: boolean }
+    NewMenu:
+      type: object
+      properties:
+        name: { type: string }
+        category: { type: string, description: 'Saran AI/aturan; kosong = tanpa kategori' }
+        category_exists: { type: boolean }
     Category:
       type: object
       properties:

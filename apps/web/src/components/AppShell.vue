@@ -15,7 +15,7 @@ const groups = [
   {
     title: 'Utama',
     items: [
-      { to: '/', label: 'Dashboard', icon: LayoutDashboard, short: 'Beranda' },
+      { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, short: 'Beranda' },
       { to: '/rencana', label: 'Rencana Produksi', icon: CalendarDays, short: 'Rencana' },
       { to: '/rekap', label: 'Rekap Harian', icon: ClipboardCheck, short: 'Rekap' },
       { to: '/riwayat', label: 'Riwayat', icon: History, short: 'Riwayat' },
@@ -30,7 +30,7 @@ const groups = [
   },
 ]
 const nav = groups.flatMap((g) => g.items)
-const bottomNav = computed(() => nav.filter((n) => ['/', '/rencana', '/rekap', '/riwayat', '/menu'].includes(n.to)))
+const bottomNav = computed(() => nav.filter((n) => ['/dashboard', '/rencana', '/rekap', '/riwayat', '/menu'].includes(n.to)))
 
 async function logout() {
   await auth.logout()
@@ -55,8 +55,7 @@ async function logout() {
       <nav>
         <div v-for="g in groups" :key="g.title" class="group">
           <div class="group-title">{{ g.title }}</div>
-          <RouterLink v-for="n in g.items" :key="n.to" :to="n.to" class="nav-item" :exact-active-class="n.to === '/' ? 'active' : ''"
-            :active-class="n.to === '/' ? '' : 'active'" @click="open = false">
+          <RouterLink v-for="n in g.items" :key="n.to" :to="n.to" class="nav-item" active-class="active" @click="open = false">
             <component :is="n.icon" :size="20" />
             <span>{{ n.label }}</span>
           </RouterLink>
@@ -87,8 +86,7 @@ async function logout() {
     </div>
 
     <nav class="bottom">
-      <RouterLink v-for="n in bottomNav" :key="n.to" :to="n.to" class="b-item" :exact-active-class="n.to === '/' ? 'active' : ''"
-        :active-class="n.to === '/' ? '' : 'active'">
+      <RouterLink v-for="n in bottomNav" :key="n.to" :to="n.to" class="b-item" active-class="active">
         <span class="b-ind"><component :is="n.icon" :size="21" /></span>
         <span>{{ n.short }}</span>
       </RouterLink>

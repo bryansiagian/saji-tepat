@@ -16,7 +16,7 @@ const rows = [
       <div><small>Terjual</small><b class="g">147</b></div>
       <div><small>Terbuang</small><b class="r">4</b></div>
     </div>
-    <div v-for="r in rows" :key="r.n" class="row">
+    <div v-for="r in rows" :key="r.n" class="rrow">
       <div class="rh"><span class="av" :class="r.c">{{ r.n.split(' ').map((w) => w[0]).join('').slice(0, 2) }}</span><b>{{ r.n }}</b><span v-if="r.out" class="tag">Habis</span></div>
       <div class="cols">
         <div><small>Produksi</small><span class="st"><i>−</i>{{ r.p }}<i>+</i></span></div>
@@ -37,7 +37,7 @@ const rows = [
 .sum small { font-size: 0.7em; color: var(--muted); font-weight: 600; }
 .sum b { font-size: 1.35em; letter-spacing: -0.03em; }
 .g { color: var(--c-sold); } .r { color: var(--c-wasted); }
-.row { background: #fff; border: 1px solid var(--line); border-radius: 1.1em; padding: 0.7em; display: flex; flex-direction: column; gap: 0.55em; }
+.rrow { background: #fff; border: 1px solid var(--line); border-radius: 1.1em; padding: 0.7em; display: flex; flex-direction: column; gap: 0.55em; }
 .rh { display: flex; align-items: center; gap: 0.5em; font-size: 0.95em; }
 .av { width: 2em; height: 2em; border-radius: 0.65em; display: grid; place-items: center; font-size: 0.75em; font-weight: 800; }
 .av.o { background: var(--accent-50); color: var(--accent-700); } .av.g { background: var(--brand-50); color: var(--brand); }

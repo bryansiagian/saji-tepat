@@ -20,7 +20,7 @@ async function submit() {
   loading.value = true
   try {
     await auth.login(email.value, password.value)
-    const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : '/'
+    const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : '/dashboard'
     router.push(next)
   } catch (e) {
     error.value = e instanceof ApiError && e.status === 401 ? 'Email atau kata sandi salah.' : errMsg(e)

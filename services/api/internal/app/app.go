@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/sajitepat/api/internal/ai"
 	"github.com/sajitepat/api/internal/audit"
 	"github.com/sajitepat/api/internal/auth"
 	"github.com/sajitepat/api/internal/category"
@@ -28,6 +29,25 @@ type App struct {
 	Router *gin.Engine
 	Ledger *ledger.Handler
 	Auth   *auth.Service
+}
+
+// NewAssistant memakai provider AI yang sama dengan Smart Ledger Scan untuk tugas teks
+// (kategori menu & pengenalan kolom CSV). Tanpa AI aktif, dipakai aturan kata kunci.
+func NewAssistant(cfg config.Config) *ai.Assistant {
+	// Batas 40 dtk agar pratinjau impor tetap cepat (aplikasi menunggu maks. 60 dtk); lewat itu pakai aturan.
+	a := &ai.Assistant{Timeout: min(cfg.VisionTimeout, 40*time.Second)}
+	if !cfg.VisionEnabled {
+		return a
+	}
+	switch cfg.VisionProvider {
+	case "gemini":
+		if cfg.GeminiAPIKey != "" {
+			a.Provider = &ai.Gemini{APIKey: cfg.GeminiAPIKey, Model: cfg.GeminiModel}
+		}
+	case "agy":
+		a.Provider = ai.NewAgy(cfg.AgyPath, cfg.AgyModel, 2)
+	}
+	return a
 }
 
 // NewMailer memakai SMTP bila dikonfigurasi; bila tidak, kode OTP hanya dicetak ke log (development).
@@ -69,12 +89,13 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 	menuH := &menu.Handler{Pool: pool}
 	catH := &category.Handler{Pool: pool}
 	histH := &history.Handler{Pool: pool}
-	impH := &importcsv.Handler{Pool: pool, MaxBytes: 5 << 20}
+	assistant := NewAssistant(cfg)
+	impH := &importcsv.Handler{Pool: pool, MaxBytes: 5 << 20, AI: assistant}
 	recH := &recommendation.Handler{Pool: pool}
 	repH := &report.Handler{Pool: pool}
 	audH := &audit.Handler{Pool: pool}
 	ledH := &ledger.Handler{Pool: pool, Extractor: extractor, UploadDir: cfg.UploadDir, MaxBytes: cfg.MaxUploadBytes,
-		DailyLimit: cfg.VisionDailyLimit, Retention: cfg.VisionImageRetention, Timeout: cfg.VisionTimeout}
+		DailyLimit: cfg.VisionDailyLimit, Retention: cfg.VisionImageRetention, Timeout: cfg.VisionTimeout, AI: assistant}
 
 	loginLimit := httpx.NewRateLimiter(10, 10)
 	importLimit := httpx.NewRateLimiter(30, 10)

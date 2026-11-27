@@ -8,8 +8,8 @@ withDefaults(defineProps<{ width?: number; time?: string }>(), { width: 290, tim
 
 <template>
   <div class="phone" :style="{ '--w': width + 'px' }" role="img" aria-label="Mockup aplikasi SajiTepat di ponsel Android">
-    <span class="btn vol" aria-hidden="true" />
-    <span class="btn pwr" aria-hidden="true" />
+    <span class="side vol" aria-hidden="true" />
+    <span class="side pwr" aria-hidden="true" />
     <div class="screen">
       <div class="status" aria-hidden="true">
         <span>{{ time }}</span>
@@ -38,7 +38,8 @@ withDefaults(defineProps<{ width?: number; time?: string }>(), { width: 290, tim
     0 18px 30px -18px rgba(15, 33, 25, 0.4);
   flex: none;
 }
-.btn { position: absolute; right: -3px; width: 3px; border-radius: 0 3px 3px 0; background: linear-gradient(90deg, #3a3c40, #75777b); }
+/* Tombol fisik di sisi kanan (sengaja bukan .btn agar tidak terkena gaya tombol global). */
+.side { position: absolute; right: -2.5px; width: 2.5px; border-radius: 0 2px 2px 0; background: linear-gradient(90deg, #2b2d31, #6a6c70); }
 .vol { top: 17%; height: 11%; }
 .pwr { top: 31%; height: 6%; }
 .screen {

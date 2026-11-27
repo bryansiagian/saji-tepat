@@ -60,14 +60,69 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   Future<void> _commit() async {
     setState(() => _busy = true);
     try {
-      final r = await Api.I.post('/api/v1/imports/${_p!.importId}/commit', {'duplicate_action': _dup});
+      final r = await Api.I.post('/api/v1/imports/${_p!.importId}/commit', {
+        'duplicate_action': _dup,
+        'new_menus': [for (final m in _p!.newMenus) m.toJson()],
+      });
       setState(() => _result = r['summary']);
+      // Menu & kategori baru langsung muncul di aplikasi.
+      await ref.read(sessionProvider.notifier).loadMenus();
     } catch (e) {
       if (mounted) showSnack(context, errMsg(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// Pilih kategori untuk menu baru: kategori yang ada, saran, ketik baru, atau tanpa kategori.
+  Future<void> _pickCategory(NewMenuSuggestion m) async {
+    final existing = ref.read(sessionProvider).categories.map((c) => c.name).toList();
+    final suggested = {..._p!.newMenus.map((x) => x.category).where((c) => c.isNotEmpty), 'Makanan', 'Minuman', 'Camilan'};
+    final options = [...existing, ...suggested.where((c) => !existing.any((e) => e.toLowerCase() == c.toLowerCase()))];
+    final ctl = TextEditingController();
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(c).viewInsets.bottom + 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Kategori untuk ${m.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final o in options)
+              ChoiceChip(label: Text(o), selected: o.toLowerCase() == m.category.toLowerCase(), onSelected: (_) => Navigator.pop(c, o)),
+            ChoiceChip(label: const Text('Tanpa kategori'), selected: m.category.isEmpty, onSelected: (_) => Navigator.pop(c, '')),
+          ]),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: ctl,
+                maxLength: 40,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(hintText: 'Atau ketik kategori baru', counterText: ''),
+                onSubmitted: (v) => Navigator.pop(c, v.trim()),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(onPressed: () => Navigator.pop(c, ctl.text.trim()), child: const Text('Pakai')),
+          ]),
+        ]),
+      ),
+    );
+    if (picked != null) setState(() => m.category = picked);
+  }
+
+  static const _fieldLabels = {
+    'business_date': 'Tanggal',
+    'menu_name': 'Menu',
+    'sold': 'Terjual',
+    'produced': 'Diproduksi',
+    'wasted': 'Terbuang',
+    'stockout': 'Stok habis',
+    'note': 'Catatan',
+  };
 
   Future<void> _addMenu(String name) async {
     try {
@@ -173,6 +228,14 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
               const SizedBox(height: 6),
               Text('${_result!['created'] ?? 0} rekap baru · ${_result!['replaced'] ?? 0} diganti · ${_result!['skipped'] ?? 0} dilewati',
                   textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+              if ((_result!['menus_created'] ?? 0) > 0) ...[
+                const SizedBox(height: 4),
+                Text(
+                    '${_result!['menus_created']} menu baru ditambahkan'
+                    '${(_result!['categories_created'] ?? 0) > 0 ? ' · ${_result!['categories_created']} kategori baru' : ''}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.brand700, fontWeight: FontWeight.w700)),
+              ],
               const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
@@ -205,9 +268,11 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                     child: const Icon(Icons.cloud_upload_outlined, size: 30, color: AppColors.brand),
                   ),
                   const SizedBox(height: 12),
-                  Text(_busy ? 'Membaca file…' : 'Pilih file CSV', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  Text(_busy ? 'AI sedang membaca file…' : 'Pilih file CSV', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   const SizedBox(height: 4),
-                  const Text('Dari Excel / Google Sheets · maks. 3.000 baris', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                  Text(_busy ? 'Mengenali kolom & mengelompokkan menu baru' : 'Dari Excel / Google Sheets · maks. 3.000 baris',
+                      style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                  if (_busy) ...[const SizedBox(height: 12), const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))],
                 ]),
               ),
             ),
@@ -232,8 +297,11 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              const Text('Wajib: tanggal, menu (nama atau alias), terjual. Diproduksi, terbuang, dan stok habis boleh kosong.',
+              const Text('Wajib: tanggal, menu, terjual. Diproduksi, terbuang, dan stok habis boleh kosong.',
                   style: TextStyle(fontSize: 12.5, height: 1.5, color: AppColors.ink2)),
+              const SizedBox(height: 6),
+              const Text('Urutan & judul kolom bebas: kolom dikenali dari isinya. Menu yang belum ada ditambahkan otomatis dan dikelompokkan ke kategori oleh AI.',
+                  style: TextStyle(fontSize: 12.5, height: 1.5, color: AppColors.brand700, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               const Text('Kosong = tidak diketahui (bukan 0). Nominal rupiah tidak dianggap porsi.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
             ]),
@@ -259,6 +327,65 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
           if (p.missingFields.isNotEmpty) ...[
             const SizedBox(height: 10),
             AlertBox.danger('Kolom wajib tidak ditemukan: ${p.missingFields.join(', ')}. Ubah judul kolom di file (lihat template) atau gunakan versi web untuk memetakan kolom.'),
+          ],
+          if (p.autoMapped.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Panel(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Row(children: [
+                  Icon(Icons.view_column_outlined, size: 18, color: AppColors.brand),
+                  SizedBox(width: 6),
+                  Expanded(child: Text('Kolom dikenali otomatis', style: TextStyle(fontWeight: FontWeight.w800))),
+                ]),
+                const SizedBox(height: 4),
+                const Text('Judul kolom di file tidak standar, jadi isinya yang dibaca. Cek sekilas apakah sudah benar.',
+                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final f in _fieldLabels.keys)
+                    if (p.mapping[f] != null) Pill('${_fieldLabels[f]} ← ${p.mapping[f]}', bg: AppColors.brand50, fg: AppColors.brand700),
+                ]),
+              ]),
+            ),
+          ],
+          if (p.newMenus.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: AppColors.brand50, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.brand100)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Icon(Icons.auto_awesome_rounded, size: 18, color: AppColors.brand),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text('${p.newMenus.length} menu baru ditambahkan otomatis', style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.brand700))),
+                ]),
+                const SizedBox(height: 4),
+                Text(
+                  p.aiSource.isNotEmpty && p.aiSource != 'aturan'
+                      ? 'Kategori ditebak AI. Ketuk kategori untuk mengubah. Menu dibuat saat kamu menekan Simpan.'
+                      : 'Kategori ditebak dari nama menu. Ketuk untuk mengubah. Menu dibuat saat kamu menekan Simpan.',
+                  style: const TextStyle(fontSize: 12, color: AppColors.ink2),
+                ),
+                const SizedBox(height: 8),
+                for (final m in p.newMenus)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(children: [
+                      Expanded(child: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w700))),
+                      ActionChip(
+                        avatar: Icon(m.category.isEmpty ? Icons.add_rounded : Icons.sell_outlined, size: 15, color: AppColors.accent700),
+                        label: Text(m.category.isEmpty ? 'Pilih kategori' : m.category,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppColors.accent700)),
+                        backgroundColor: AppColors.accent50,
+                        side: BorderSide.none,
+                        shape: const StadiumBorder(),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _pickCategory(m),
+                      ),
+                    ]),
+                  ),
+              ]),
+            ),
           ],
           if (p.unknownMenus.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -315,7 +442,13 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                       ]),
                     ),
                     const SizedBox(width: 8),
-                    r.errors.isNotEmpty ? const Pill.red('Error') : r.duplicate ? const Pill.amber('Ada') : const Pill.green('Siap'),
+                    r.errors.isNotEmpty
+                        ? const Pill.red('Error')
+                        : r.duplicate
+                            ? const Pill.amber('Ada')
+                            : r.newMenu
+                                ? const Pill.blue('Menu baru')
+                                : const Pill.green('Siap'),
                   ]),
                 ),
               ],

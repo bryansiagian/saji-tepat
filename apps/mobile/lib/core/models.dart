@@ -294,6 +294,9 @@ class DraftRow {
   int? sold, produced, wasted;
   bool? stockout;
   bool include;
+  /// Saran menu baru dari AI (menu belum terdaftar) + apakah penjual memilih membuatnya.
+  final NewMenuSuggestion? newMenu;
+  bool createNew;
   DraftRow.fromJson(Map<String, dynamic> j)
       : index = _i(j['index'])!,
         rawText = j['raw_text'] ?? '',
@@ -307,7 +310,9 @@ class DraftRow {
         produced = _i(j['produced']),
         wasted = _i(j['wasted']),
         stockout = _b(j['stockout']),
-        include = true;
+        include = true,
+        newMenu = j['new_menu'] == null ? null : NewMenuSuggestion.fromJson(j['new_menu']),
+        createNew = j['new_menu'] != null && j['menu_id'] == null;
 }
 
 class LedgerScan {
@@ -328,9 +333,22 @@ class LedgerScan {
         createdAt = j['created_at'];
 }
 
+/// Menu belum terdaftar yang akan dibuat otomatis, dengan kategori saran AI (boleh diubah).
+class NewMenuSuggestion {
+  final String name;
+  String category;
+  final bool categoryExists;
+  NewMenuSuggestion.fromJson(Map<String, dynamic> j)
+      : name = j['name'] ?? '',
+        category = j['category'] ?? '',
+        categoryExists = j['category_exists'] == true;
+  Map<String, dynamic> toJson() => {'name': name, 'category': category};
+}
+
 class PreviewRow {
   final int rowNumber;
   final String menuName;
+  final bool newMenu;
   final Map<String, dynamic>? parsed;
   final List<String> errors;
   final bool duplicate;
@@ -338,6 +356,7 @@ class PreviewRow {
   PreviewRow.fromJson(Map<String, dynamic> j)
       : rowNumber = _i(j['row_number'])!,
         menuName = j['menu_name'] ?? '',
+        newMenu = j['new_menu'] == true,
         parsed = j['parsed'],
         raw = (j['raw'] as Map?)?.cast<String, dynamic>() ?? {},
         errors = (j['errors'] as List? ?? const []).map((e) => '${e['message']}').toList(),
@@ -346,7 +365,10 @@ class PreviewRow {
 
 class Preview {
   final String importId, filename;
-  final List<String> unknownMenus, missingFields;
+  final List<String> unknownMenus, missingFields, autoMapped;
+  final List<NewMenuSuggestion> newMenus;
+  final Map<String, String> mapping;
+  final String aiSource;
   final List<PreviewRow> rows;
   final int total, valid, invalid, duplicates;
   Preview.fromJson(Map<String, dynamic> j)
@@ -354,6 +376,10 @@ class Preview {
         filename = j['filename'] ?? '',
         unknownMenus = (j['unknown_menus'] as List? ?? const []).cast<String>(),
         missingFields = (j['missing_fields'] as List? ?? const []).cast<String>(),
+        autoMapped = (j['auto_mapped'] as List? ?? const []).cast<String>(),
+        newMenus = _list(j['new_menus'], NewMenuSuggestion.fromJson),
+        mapping = ((j['mapping'] as Map?) ?? const {}).map((k, v) => MapEntry('$k', '$v')),
+        aiSource = j['ai_source'] ?? '',
         rows = _list(j['rows'], PreviewRow.fromJson),
         total = _i(j['summary']['total']) ?? 0,
         valid = _i(j['summary']['valid']) ?? 0,

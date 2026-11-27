@@ -27,7 +27,7 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
   Future<void> _confirm() async {
     final chosen = _rows.where((r) => r.include).toList();
     for (final r in chosen) {
-      if (r.menuId == null || r.businessDate == null || r.sold == null) {
+      if ((r.menuId == null && !r.createNew) || r.businessDate == null || r.sold == null) {
         return showSnack(context, 'Lengkapi menu, tanggal, dan terjual pada baris yang dipilih (atau hapus centangnya).', error: true);
       }
     }
@@ -40,16 +40,30 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
         'duplicate_action': _dup,
         'rows': [
           for (final x in chosen)
-            {'index': x.index, 'menu_id': x.menuId, 'business_date': x.businessDate, 'sold': x.sold, 'produced': x.produced, 'wasted': x.wasted, 'stockout': x.stockout},
+            {
+              'index': x.index,
+              'menu_id': x.createNew ? '' : x.menuId,
+              if (x.createNew) 'new_menu_name': x.newMenu!.name,
+              if (x.createNew) 'category': x.newMenu!.category,
+              'business_date': x.businessDate,
+              'sold': x.sold,
+              'produced': x.produced,
+              'wasted': x.wasted,
+              'stockout': x.stockout,
+            },
         ],
       });
+      if (!mounted) return;
+      final made = (r['menus_created'] ?? 0) as num;
+      if (made > 0) await ref.read(sessionProvider.notifier).loadMenus();
       if (!mounted) return;
       await showDialog(
         context: context,
         builder: (c) => AlertDialog(
           icon: const Icon(Icons.check_circle, color: AppColors.brand, size: 40),
           title: const Text('Tersimpan'),
-          content: Text('${r['created']} rekap baru, ${r['replaced']} diganti, ${r['skipped']} dilewati.'),
+          content: Text('${r['created']} rekap baru, ${r['replaced']} diganti, ${r['skipped']} dilewati.'
+              '${made > 0 ? '\n$made menu baru ditambahkan ke daftar menu.' : ''}'),
           actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Selesai'))],
         ),
       );
@@ -222,10 +236,37 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
     );
   }
 
+  static const _newKey = '__menu_baru__';
+
+  Future<void> _pickCategory(NewMenuSuggestion m) async {
+    final existing = ref.read(sessionProvider).categories.map((c) => c.name).toList();
+    final options = [...existing, ...['Makanan', 'Minuman', 'Camilan', m.category].where((c) => c.isNotEmpty && !existing.any((e) => e.toLowerCase() == c.toLowerCase()))];
+    final unique = <String>[];
+    for (final o in options) {
+      if (!unique.any((u) => u.toLowerCase() == o.toLowerCase())) unique.add(o);
+    }
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Kategori untuk ${m.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final o in unique) ChoiceChip(label: Text(o), selected: o.toLowerCase() == m.category.toLowerCase(), onSelected: (_) => Navigator.pop(c, o)),
+            ChoiceChip(label: const Text('Tanpa kategori'), selected: m.category.isEmpty, onSelected: (_) => Navigator.pop(c, '')),
+          ]),
+        ]),
+      ),
+    );
+    if (picked != null) setState(() => m.category = picked);
+  }
+
   Widget _rowCard(int pos, DraftRow r, List<Menu> menus) {
     final idx = _rows.where((x) => x.include).toList().indexOf(r);
     String? fe(String f) => idx >= 0 ? _fieldErr['rows[$idx].$f'] : null;
-    final menuName = menus.where((m) => m.id == r.menuId).map((m) => m.name).firstOrNull;
+    final menuName = r.createNew ? r.newMenu!.name : menus.where((m) => m.id == r.menuId).map((m) => m.name).firstOrNull;
     final open = _open.contains(r.index);
     final review = r.needsReview;
     final hasErr = ['menu_id', 'business_date', 'sold', 'produced', 'wasted'].any((f) => fe(f) != null);
@@ -268,6 +309,8 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                       Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                         Text(r.businessDate != null ? dayShort(r.businessDate!) : 'Tanggal belum terbaca',
                             style: TextStyle(fontSize: 12, color: r.businessDate == null ? AppColors.accent700 : AppColors.muted)),
+                        if (r.createNew)
+                          Pill.blue(r.newMenu!.category.isEmpty ? 'Menu baru' : 'Menu baru · ${r.newMenu!.category}', icon: Icons.auto_awesome_rounded),
                         if (r.stockout == true) const Pill.purple('Habis'),
                         if (r.duplicate) const Pill('Sudah ada'),
                       ]),
@@ -318,19 +361,42 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Column(children: [
+                if (r.createNew) ...[
+                  Row(children: [
+                    const Expanded(child: Text('Kategori menu baru', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ink2))),
+                    ActionChip(
+                      avatar: const Icon(Icons.sell_outlined, size: 15, color: AppColors.accent700),
+                      label: Text(r.newMenu!.category.isEmpty ? 'Pilih kategori' : r.newMenu!.category,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppColors.accent700)),
+                      backgroundColor: AppColors.accent50,
+                      side: BorderSide.none,
+                      shape: const StadiumBorder(),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _pickCategory(r.newMenu!),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                ],
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
                     flex: 3,
                     child: DropdownButtonFormField<String>(
-                      initialValue: menus.any((m) => m.id == r.menuId) ? r.menuId : null,
+                      initialValue: r.createNew ? _newKey : (menus.any((m) => m.id == r.menuId) ? r.menuId : null),
                       isExpanded: true,
                       decoration: InputDecoration(
                         labelText: 'Menu',
                         helperText: r.menuId == null && r.menuText != null ? 'AI membaca: "${r.menuText}"' : null,
                         errorText: fe('menu_id'),
                       ),
-                      items: [for (final m in menus.where((m) => m.active)) DropdownMenuItem(value: m.id, child: Text(m.name, overflow: TextOverflow.ellipsis))],
-                      onChanged: (v) => setState(() => r.menuId = v),
+                      items: [
+                        if (r.newMenu != null)
+                          DropdownMenuItem(value: _newKey, child: Text('+ Menu baru: ${r.newMenu!.name}', overflow: TextOverflow.ellipsis)),
+                        for (final m in menus.where((m) => m.active)) DropdownMenuItem(value: m.id, child: Text(m.name, overflow: TextOverflow.ellipsis)),
+                      ],
+                      onChanged: (v) => setState(() {
+                        r.createNew = v == _newKey;
+                        r.menuId = r.createNew ? null : v;
+                      }),
                     ),
                   ),
                   const SizedBox(width: 8),

@@ -8,8 +8,66 @@
     <meta name="theme-color" content="#1e7a4e" />
     <meta name="description" content="SajiTepat — rencana produksi makanan berbasis data untuk kantin & katering kecil." />
     <title>SajiTepat</title>
+    <!-- Muat lapisan logo lebih dulu agar animasi pembuka tidak berkedip. -->
+    <link rel="preload" as="image" href="/splash/logo_plate.png" />
+    <link rel="preload" as="image" href="/splash/logo_hand_left.png" />
+    <link rel="preload" as="image" href="/splash/logo_hand_right.png" />
+    <link rel="preload" as="image" href="/splash/logo_hand_top.png" />
+    <style>
+      /* Animasi pembuka (sama seperti aplikasi Android): piring → tangan kiri → kanan → atas → logo utuh.
+         Ditulis langsung di HTML agar tampil seketika, sebelum JavaScript selesai dimuat. */
+      #splash {
+        position: fixed; inset: 0; z-index: 9999; background: #fff;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+        font-family: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        transition: opacity 0.45s ease, visibility 0.45s;
+      }
+      #splash.hide { opacity: 0; visibility: hidden; }
+      #splash .blob { position: absolute; border-radius: 50%; }
+      #splash .b1 { width: 320px; height: 320px; right: -90px; top: -80px; background: #eaf4ee; animation: sp-in 0.9s ease-out both; }
+      #splash .b2 { width: 200px; height: 200px; left: -70px; bottom: 12%; background: #fdf1e8; animation: sp-in 0.9s 0.1s ease-out both; }
+      #splash .b3 { width: 110px; height: 110px; right: -30px; top: 62%; background: rgba(232, 116, 59, 0.18); animation: sp-in 0.9s 0.2s ease-out both; }
+      #splash .logo { position: relative; width: 150px; height: 150px; animation: sp-pulse 0.4s 1.75s ease-in-out both; }
+      #splash .logo img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+      #splash .plate { animation: sp-plate 0.6s 0.05s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+      #splash .hl { --fx: -55%; --fy: 35%; --rot: -20deg; animation: sp-hand 0.5s 0.5s cubic-bezier(0.34, 1.4, 0.64, 1) forwards; }
+      #splash .hr { --fx: 55%; --fy: 35%; --rot: 20deg; animation: sp-hand 0.5s 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) forwards; }
+      #splash .ht { --fx: 25%; --fy: -50%; --rot: 14deg; animation: sp-hand 0.5s 1.3s cubic-bezier(0.34, 1.4, 0.64, 1) forwards; }
+      #splash .full { animation: sp-fade 0.35s 1.8s ease forwards; }
+      #splash .name { font-size: 34px; letter-spacing: -1px; margin: 0; opacity: 0; animation: sp-up 0.45s 1.85s ease-out forwards; }
+      #splash .name span { font-weight: 600; color: #0f5135; }
+      #splash .name b { font-weight: 800; color: #e8743b; }
+      #splash .tag { margin: -10px 0 0; color: #7b857f; font-size: 15px; opacity: 0; animation: sp-up 0.45s 2s ease-out forwards; }
+      #splash .dots { position: absolute; bottom: 56px; display: flex; gap: 8px; opacity: 0; animation: sp-fade 0.3s 2.1s forwards; }
+      #splash .dots i { width: 8px; height: 8px; border-radius: 50%; background: #d2ebdc; animation: sp-dot 1.2s ease-in-out infinite; }
+      #splash .dots i:nth-child(2) { animation-delay: 0.15s; }
+      #splash .dots i:nth-child(3) { animation-delay: 0.3s; }
+      @keyframes sp-in { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+      @keyframes sp-plate { from { opacity: 0; transform: scale(0) rotate(-35deg); } to { opacity: 1; transform: none; } }
+      @keyframes sp-hand { from { opacity: 0; transform: translate(var(--fx), var(--fy)) rotate(var(--rot)); } to { opacity: 1; transform: none; } }
+      @keyframes sp-fade { to { opacity: 1; } }
+      @keyframes sp-pulse { 50% { transform: scale(1.06); } }
+      @keyframes sp-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+      @keyframes sp-dot { 0%, 100% { background: #d2ebdc; transform: scale(0.6); } 50% { background: #e8743b; transform: scale(1); } }
+      @media (prefers-reduced-motion: reduce) {
+        #splash *, #splash .logo img { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" role="status" aria-label="Memuat SajiTepat">
+      <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i>
+      <div class="logo" aria-hidden="true">
+        <img class="plate" src="/splash/logo_plate.png" alt="" />
+        <img class="hl" src="/splash/logo_hand_left.png" alt="" />
+        <img class="hr" src="/splash/logo_hand_right.png" alt="" />
+        <img class="ht" src="/splash/logo_hand_top.png" alt="" />
+        <img class="full" src="/logo.png" alt="" />
+      </div>
+      <p class="name"><span>Saji</span><b>Tepat</b></p>
+      <p class="tag">Masak secukupnya, laku semuanya.</p>
+      <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,80 +1,196 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import {
-  ArrowRight, FileSpreadsheet, ScanLine, Sparkles, ClipboardCheck, LayoutDashboard, Layers, Trash2, PackageX,
-  NotebookPen, CalendarClock, ShieldCheck, Leaf, ChevronDown, Smartphone, Monitor, Menu as MenuIcon, X,
-} from 'lucide-vue-next'
-import Logo from '../components/Logo.vue'
-import PhoneFrame from '../components/landing/PhoneFrame.vue'
-import BrowserFrame from '../components/landing/BrowserFrame.vue'
-import MockPlan from '../components/landing/MockPlan.vue'
-import MockRecap from '../components/landing/MockRecap.vue'
-import MockScan from '../components/landing/MockScan.vue'
-import MockDashboard from '../components/landing/MockDashboard.vue'
-import { useAuth } from '../stores/auth'
+  ArrowRight,
+  FileSpreadsheet,
+  ScanLine,
+  Sparkles,
+  ClipboardCheck,
+  LayoutDashboard,
+  Layers,
+  Trash2,
+  PackageX,
+  NotebookPen,
+  CalendarClock,
+  ShieldCheck,
+  Leaf,
+  ChevronDown,
+  Smartphone,
+  Monitor,
+  Menu as MenuIcon,
+  X,
+} from "lucide-vue-next";
+import Logo from "../components/Logo.vue";
+import PhoneFrame from "../components/landing/PhoneFrame.vue";
+import BrowserFrame from "../components/landing/BrowserFrame.vue";
+import MockPlan from "../components/landing/MockPlan.vue";
+import MockRecap from "../components/landing/MockRecap.vue";
+import MockScan from "../components/landing/MockScan.vue";
+import MockDashboard from "../components/landing/MockDashboard.vue";
+import { useAuth } from "../stores/auth";
 
-const auth = useAuth()
-const menuOpen = ref(false)
+const auth = useAuth();
+const menuOpen = ref(false);
 
 const problems = [
-  { i: Trash2, t: 'Produksi berlebih', d: 'Bahan dan makanan berpotensi terbuang di akhir hari.' },
-  { i: PackageX, t: 'Produksi kurang', d: 'Pelanggan kehabisan menu favoritnya.' },
-  { i: NotebookPen, t: 'Catatan tercecer', d: 'Penjualan tersebar di buku, Excel, atau sekadar ingatan.' },
-  { i: CalendarClock, t: 'Tanpa evaluasi', d: 'Rencana besok dibuat tanpa melihat hasil hari-hari sebelumnya.' },
-]
+  {
+    i: Trash2,
+    t: "Produksi berlebih",
+    d: "Bahan dan makanan berpotensi terbuang di akhir hari.",
+  },
+  {
+    i: PackageX,
+    t: "Produksi kurang",
+    d: "Pelanggan kehabisan menu favoritnya.",
+  },
+  {
+    i: NotebookPen,
+    t: "Catatan tercecer",
+    d: "Penjualan tersebar di buku, Excel, atau sekadar ingatan.",
+  },
+  {
+    i: CalendarClock,
+    t: "Tanpa evaluasi",
+    d: "Rencana besok dibuat tanpa melihat hasil hari-hari sebelumnya.",
+  },
+];
 
 const features = [
-  { i: Sparkles, t: 'Rekomendasi porsi transparan', d: 'Estimasi dari pola hari yang sama + tren terbaru, lengkap dengan alasan dan data yang dipakai. Bukan kotak hitam.', tone: 'g' },
-  { i: ScanLine, t: 'Smart Ledger Scan', d: 'Foto halaman buku catatan, AI membaca tulisannya, kamu periksa sebelum disimpan.', tone: 'o' },
-  { i: FileSpreadsheet, t: 'Impor CSV & isi manual', d: 'Pindahkan riwayat 30–60 hari dari Excel atau isi tabel. Kolom dipetakan otomatis.', tone: 'b' },
-  { i: ClipboardCheck, t: 'Rekap harian yang jujur', d: 'Diproduksi, terjual, terbuang, dan stok habis dicatat terpisah. Sisa tidak disamakan dengan sampah.', tone: 'g' },
-  { i: LayoutDashboard, t: 'Dashboard evaluasi', d: 'Bandingkan rencana dengan hasil nyata, lihat pola per menu, dan estimasi nilai bahan yang terbuang.', tone: 'p' },
-  { i: Layers, t: 'Kategori menu', d: 'Kelompokkan Makanan, Minuman, Camilan, lalu saring rencana produksi per kategori.', tone: 'o' },
-]
+  {
+    i: Sparkles,
+    t: "Rekomendasi porsi transparan",
+    d: "Estimasi dari pola hari yang sama + tren terbaru, lengkap dengan alasan dan data yang dipakai. Bukan kotak hitam.",
+    tone: "g",
+  },
+  {
+    i: ScanLine,
+    t: "Smart Ledger Scan",
+    d: "Foto halaman buku catatan, AI membaca tulisannya, kamu periksa sebelum disimpan.",
+    tone: "o",
+  },
+  {
+    i: FileSpreadsheet,
+    t: "Impor CSV & isi manual",
+    d: "Pindahkan riwayat 30–60 hari dari Excel atau isi tabel. Kolom dipetakan otomatis.",
+    tone: "b",
+  },
+  {
+    i: ClipboardCheck,
+    t: "Rekap harian yang jujur",
+    d: "Diproduksi, terjual, terbuang, dan stok habis dicatat terpisah. Sisa tidak disamakan dengan sampah.",
+    tone: "g",
+  },
+  {
+    i: LayoutDashboard,
+    t: "Dashboard evaluasi",
+    d: "Bandingkan rencana dengan hasil nyata, lihat pola per menu, dan estimasi nilai bahan yang terbuang.",
+    tone: "p",
+  },
+  {
+    i: Layers,
+    t: "Kategori menu",
+    d: "Kelompokkan Makanan, Minuman, Camilan, lalu saring rencana produksi per kategori.",
+    tone: "o",
+  },
+];
 
 const steps = [
-  { t: 'Daftarkan usaha', d: 'Buat akun dengan email aktif dan verifikasi kode OTP.' },
-  { t: 'Masukkan menu & riwayat', d: 'Tambah menu, lalu impor CSV, isi manual, atau scan buku catatan.' },
-  { t: 'Terima rencana harian', d: 'Setujui rekomendasi atau ubah dengan alasan, sesuai kondisimu.' },
-  { t: 'Catat & evaluasi', d: 'Rekap hasil setiap hari; rekomendasi makin pas seiring data bertambah.' },
-]
+  {
+    t: "Daftarkan usaha",
+    d: "Buat akun dengan email aktif dan verifikasi kode OTP.",
+  },
+  {
+    t: "Masukkan menu & riwayat",
+    d: "Tambah menu, lalu impor CSV, isi manual, atau scan buku catatan.",
+  },
+  {
+    t: "Terima rencana harian",
+    d: "Setujui rekomendasi atau ubah dengan alasan, sesuai kondisimu.",
+  },
+  {
+    t: "Catat & evaluasi",
+    d: "Rekap hasil setiap hari; rekomendasi makin pas seiring data bertambah.",
+  },
+];
 
 const screens = [
-  { key: 'plan', label: 'Rencana Produksi', d: 'Pilih tanggal, lihat saran porsi tiap menu beserta riwayat penjualan di hari yang sama, lalu setujui sekali ketuk.', c: MockPlan },
-  { key: 'recap', label: 'Rekap Harian', d: 'Catat produksi, terjual, dan terbuang dengan tombol +/−. Tandai menu yang habis agar permintaan tidak dianggap rendah.', c: MockRecap },
-  { key: 'scan', label: 'Scan Buku', d: 'Arahkan kamera ke buku catatan. Hasil bacaan AI selalu ditinjau dulu: baris yang meragukan ditandai untuk dicek.', c: MockScan },
-]
-const active = ref('plan')
-const current = computed(() => screens.find((s) => s.key === active.value)!)
+  {
+    key: "plan",
+    label: "Rencana Produksi",
+    d: "Pilih tanggal, lihat saran porsi tiap menu beserta riwayat penjualan di hari yang sama, lalu setujui sekali ketuk.",
+    c: MockPlan,
+  },
+  {
+    key: "recap",
+    label: "Rekap Harian",
+    d: "Catat produksi, terjual, dan terbuang dengan tombol +/−. Tandai menu yang habis agar permintaan tidak dianggap rendah.",
+    c: MockRecap,
+  },
+  {
+    key: "scan",
+    label: "Scan Buku",
+    d: "Arahkan kamera ke buku catatan. Hasil bacaan AI selalu ditinjau dulu: baris yang meragukan ditandai untuk dicek.",
+    c: MockScan,
+  },
+];
+const active = ref("plan");
+const current = computed(() => screens.find((s) => s.key === active.value)!);
 
 const faqs = [
-  { q: 'Apakah pelanggan saya perlu memakai aplikasi ini?', a: 'Tidak. SajiTepat hanya untuk penjual/pengelola usaha. Tidak ada pemesanan, pembayaran, atau akun pelanggan. Kamu cukup mencatat total harian.' },
-  { q: 'Bagaimana jika saya belum punya data penjualan?', a: 'Bisa mulai tanpa histori. Rencanakan manual dulu; rekomendasi otomatis muncul setelah sekitar 7 hari data terkumpul.' },
-  { q: 'Seberapa akurat rekomendasinya?', a: 'Rekomendasi adalah estimasi statistik, bukan jaminan. Setiap saran menampilkan alasan dan data yang dipakai, dan ada fitur uji mundur untuk membandingkan akurasinya dengan cara sederhana.' },
-  { q: 'Apakah data toko saya aman?', a: 'Data setiap toko terpisah dan hanya bisa diakses pemiliknya. Kata sandi disimpan ter-hash, dan foto buku catatan tidak dipublikasikan serta dihapus otomatis setelah beberapa hari.' },
-  { q: 'Aplikasinya tersedia di mana?', a: 'Aplikasi Android untuk pemakaian harian (termasuk scan buku) dan aplikasi web untuk dashboard serta pengelolaan data di laptop.' },
-]
-const openFaq = ref<number | null>(0)
+  {
+    q: "Apakah pelanggan saya perlu memakai aplikasi ini?",
+    a: "Tidak. SajiTepat hanya untuk penjual/pengelola usaha. Tidak ada pemesanan, pembayaran, atau akun pelanggan. Kamu cukup mencatat total harian.",
+  },
+  {
+    q: "Bagaimana jika saya belum punya data penjualan?",
+    a: "Bisa mulai tanpa histori. Rencanakan manual dulu; rekomendasi otomatis muncul setelah sekitar 7 hari data terkumpul.",
+  },
+  {
+    q: "Seberapa akurat rekomendasinya?",
+    a: "Rekomendasi adalah estimasi statistik, bukan jaminan. Setiap saran menampilkan alasan dan data yang dipakai, dan ada fitur uji mundur untuk membandingkan akurasinya dengan cara sederhana.",
+  },
+  {
+    q: "Apakah data toko saya aman?",
+    a: "Data setiap toko terpisah dan hanya bisa diakses pemiliknya. Kata sandi disimpan ter-hash, dan foto buku catatan tidak dipublikasikan serta dihapus otomatis setelah beberapa hari.",
+  },
+  {
+    q: "Aplikasinya tersedia di mana?",
+    a: "Aplikasi Android untuk pemakaian harian (termasuk scan buku) dan aplikasi web untuk dashboard serta pengelolaan data di laptop.",
+  },
+];
+const openFaq = ref<number | null>(0);
 
 // Animasi muncul saat di-scroll (dimatikan bila pengguna memilih reduced motion).
-let io: IntersectionObserver | null = null
+let io: IntersectionObserver | null = null;
 onMounted(() => {
-  document.title = 'SajiTepat · Rencanakan porsi dengan data'
-  const els = document.querySelectorAll<HTMLElement>('[data-reveal]')
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
-    els.forEach((el) => el.classList.add('shown'))
-    return
+  document.title = "SajiTepat · Rencanakan porsi dengan data";
+  const els = document.querySelectorAll<HTMLElement>("[data-reveal]");
+  if (
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    !("IntersectionObserver" in window)
+  ) {
+    els.forEach((el) => el.classList.add("shown"));
+    return;
   }
-  io = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('shown'); io?.unobserve(e.target) }
-  }, { threshold: 0.12 })
-  els.forEach((el) => io!.observe(el))
-})
-onBeforeUnmount(() => io?.disconnect())
+  io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries)
+        if (e.isIntersecting) {
+          e.target.classList.add("shown");
+          io?.unobserve(e.target);
+        }
+    },
+    { threshold: 0.12 },
+  );
+  els.forEach((el) => io!.observe(el));
+});
+onBeforeUnmount(() => io?.disconnect());
 
 function go(id: string) {
-  menuOpen.value = false
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  menuOpen.value = false;
+  document
+    .getElementById(id)
+    ?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 </script>
 
@@ -83,28 +199,48 @@ function go(id: string) {
     <!-- ================= NAV ================= -->
     <header class="nav">
       <div class="wrap nav-in">
-        <RouterLink to="/tentang" class="home-link" aria-label="SajiTepat"><Logo :size="34" /></RouterLink>
+        <RouterLink to="/" class="home-link" aria-label="SajiTepat"
+          ><Logo :size="34"
+        /></RouterLink>
         <nav class="links" :class="{ open: menuOpen }">
           <a href="#fitur" @click.prevent="go('fitur')">Fitur</a>
           <a href="#cara-kerja" @click.prevent="go('cara-kerja')">Cara kerja</a>
           <a href="#tampilan" @click.prevent="go('tampilan')">Tampilan</a>
           <a href="#faq" @click.prevent="go('faq')">FAQ</a>
           <div class="nav-cta-mobile">
-            <template v-if="auth.isLoggedIn"><RouterLink to="/" class="btn btn-primary btn-block">Buka dashboard</RouterLink></template>
+            <template v-if="auth.isLoggedIn"
+              ><RouterLink to="/dashboard" class="btn btn-primary btn-block"
+                >Buka dashboard</RouterLink
+              ></template
+            >
             <template v-else>
-              <RouterLink to="/masuk" class="btn btn-ghost btn-block">Masuk</RouterLink>
-              <RouterLink to="/daftar" class="btn btn-primary btn-block">Daftar gratis</RouterLink>
+              <RouterLink to="/masuk" class="btn btn-ghost btn-block"
+                >Masuk</RouterLink
+              >
+              <RouterLink to="/daftar" class="btn btn-primary btn-block"
+                >Daftar gratis</RouterLink
+              >
             </template>
           </div>
         </nav>
         <div class="nav-cta">
-          <template v-if="auth.isLoggedIn"><RouterLink to="/" class="btn btn-primary">Buka dashboard <ArrowRight :size="16" /></RouterLink></template>
+          <template v-if="auth.isLoggedIn"
+            ><RouterLink to="/dashboard" class="btn btn-primary"
+              >Buka dashboard <ArrowRight :size="16" /></RouterLink
+          ></template>
           <template v-else>
             <RouterLink to="/masuk" class="btn btn-ghost">Masuk</RouterLink>
-            <RouterLink to="/daftar" class="btn btn-primary">Daftar gratis</RouterLink>
+            <RouterLink to="/daftar" class="btn btn-primary"
+              >Daftar gratis</RouterLink
+            >
           </template>
         </div>
-        <button class="burger" :aria-expanded="menuOpen" aria-label="Menu navigasi" @click="menuOpen = !menuOpen">
+        <button
+          class="burger"
+          :aria-expanded="menuOpen"
+          aria-label="Menu navigasi"
+          @click="menuOpen = !menuOpen"
+        >
           <X v-if="menuOpen" :size="22" /><MenuIcon v-else :size="22" />
         </button>
       </div>
@@ -112,15 +248,32 @@ function go(id: string) {
 
     <!-- ================= HERO ================= -->
     <section class="hero">
-      <div class="blob b1" aria-hidden="true" /><div class="blob b2" aria-hidden="true" />
+      <div class="blob b1" aria-hidden="true" />
+      <div class="blob b2" aria-hidden="true" />
       <div class="wrap hero-in">
         <div class="hero-copy">
-          <span class="kicker"><Leaf :size="14" /> Untuk kantin & katering kecil · SDG 12</span>
+          <span class="kicker"
+            ><Leaf :size="14" /> Untuk kantin & katering kecil · SDG 12</span
+          >
           <h1>Masak secukupnya,<br /><span class="hl">laku semuanya.</span></h1>
-          <p class="lead">SajiTepat membantu kamu memperkirakan berapa porsi yang perlu dimasak setiap hari dari catatan penjualanmu sendiri, supaya makanan tidak terbuang dan pelanggan tidak kehabisan.</p>
+          <p class="lead">
+            SajiTepat membantu kamu memperkirakan berapa porsi yang perlu
+            dimasak setiap hari dari catatan penjualanmu sendiri, supaya makanan
+            tidak terbuang dan pelanggan tidak kehabisan.
+          </p>
           <div class="hero-cta">
-            <RouterLink :to="auth.isLoggedIn ? '/' : '/daftar'" class="btn btn-primary btn-lg">{{ auth.isLoggedIn ? 'Buka dashboard' : 'Mulai gratis' }} <ArrowRight :size="18" /></RouterLink>
-            <a href="#tampilan" class="btn btn-ghost btn-lg" @click.prevent="go('tampilan')">Lihat tampilan</a>
+            <RouterLink
+              :to="auth.isLoggedIn ? '/dashboard' : '/daftar'"
+              class="btn btn-primary btn-lg"
+              >{{ auth.isLoggedIn ? "Buka dashboard" : "Mulai gratis" }}
+              <ArrowRight :size="18"
+            /></RouterLink>
+            <a
+              href="#tampilan"
+              class="btn btn-ghost btn-lg"
+              @click.prevent="go('tampilan')"
+              >Lihat tampilan</a
+            >
           </div>
           <ul class="ticks">
             <li><ShieldCheck :size="16" /> Data tiap toko terpisah</li>
@@ -129,9 +282,15 @@ function go(id: string) {
           </ul>
         </div>
         <div class="hero-art">
-          <div class="ph-back"><PhoneFrame :width="250" time="07.31"><MockScan /></PhoneFrame></div>
-          <div class="ph-front"><PhoneFrame :width="290"><MockPlan /></PhoneFrame></div>
-          <div class="float f1"><b>39</b> porsi disarankan<small>dari 45 hari data</small></div>
+          <div class="ph-back">
+            <PhoneFrame :width="250" time="07.31"><MockScan /></PhoneFrame>
+          </div>
+          <div class="ph-front">
+            <PhoneFrame :width="290"><MockPlan /></PhoneFrame>
+          </div>
+          <div class="float f1">
+            <b>39</b> porsi disarankan<small>dari 45 hari data</small>
+          </div>
           <div class="float f2"><i />Terbuang turun dipantau harian</div>
         </div>
       </div>
@@ -143,10 +302,19 @@ function go(id: string) {
         <div class="sec-head" data-reveal>
           <span class="eyebrow-l">Masalah sehari-hari</span>
           <h2>Menebak jumlah porsi itu mahal</h2>
-          <p>Kelebihan berarti bahan terbuang; kekurangan berarti penjualan hilang. Keduanya terjadi karena rencana dibuat tanpa data.</p>
+          <p>
+            Kelebihan berarti bahan terbuang; kekurangan berarti penjualan
+            hilang. Keduanya terjadi karena rencana dibuat tanpa data.
+          </p>
         </div>
         <div class="probs">
-          <div v-for="(p, i) in problems" :key="p.t" class="prob" data-reveal :style="{ transitionDelay: i * 70 + 'ms' }">
+          <div
+            v-for="(p, i) in problems"
+            :key="p.t"
+            class="prob"
+            data-reveal
+            :style="{ transitionDelay: i * 70 + 'ms' }"
+          >
             <span class="pi"><component :is="p.i" :size="20" /></span>
             <b>{{ p.t }}</b>
             <p>{{ p.d }}</p>
@@ -161,10 +329,20 @@ function go(id: string) {
         <div class="sec-head" data-reveal>
           <span class="eyebrow-l">Fitur</span>
           <h2>Dari buku catatan ke rencana produksi</h2>
-          <p>Semua yang dibutuhkan penjual untuk beralih dari perkiraan ke data, tanpa harus paham statistik.</p>
+          <p>
+            Semua yang dibutuhkan penjual untuk beralih dari perkiraan ke data,
+            tanpa harus paham statistik.
+          </p>
         </div>
         <div class="feats">
-          <article v-for="(f, i) in features" :key="f.t" class="feat" :class="f.tone" data-reveal :style="{ transitionDelay: (i % 3) * 80 + 'ms' }">
+          <article
+            v-for="(f, i) in features"
+            :key="f.t"
+            class="feat"
+            :class="f.tone"
+            data-reveal
+            :style="{ transitionDelay: (i % 3) * 80 + 'ms' }"
+          >
             <span class="fi"><component :is="f.i" :size="22" /></span>
             <h3>{{ f.t }}</h3>
             <p>{{ f.d }}</p>
@@ -181,7 +359,12 @@ function go(id: string) {
           <h2>Empat langkah, lalu jadi kebiasaan harian</h2>
         </div>
         <ol class="steps">
-          <li v-for="(s, i) in steps" :key="s.t" data-reveal :style="{ transitionDelay: i * 90 + 'ms' }">
+          <li
+            v-for="(s, i) in steps"
+            :key="s.t"
+            data-reveal
+            :style="{ transitionDelay: i * 90 + 'ms' }"
+          >
             <span class="sn">{{ i + 1 }}</span>
             <b>{{ s.t }}</b>
             <p>{{ s.d }}</p>
@@ -194,12 +377,22 @@ function go(id: string) {
     <section id="tampilan" class="sec dark">
       <div class="wrap show">
         <div class="show-copy" data-reveal>
-          <span class="eyebrow-l light"><Smartphone :size="14" /> Aplikasi Android</span>
+          <span class="eyebrow-l light"
+            ><Smartphone :size="14" /> Aplikasi Android</span
+          >
           <h2>Dipakai di dapur, langsung dari ponsel</h2>
-          <p class="sub">Dirancang untuk layar ponsel: tombol besar, angka jelas, dan bisa dipakai sambil bekerja.</p>
+          <p class="sub">
+            Dirancang untuk layar ponsel: tombol besar, angka jelas, dan bisa
+            dipakai sambil bekerja.
+          </p>
           <div class="tabs" role="tablist" aria-label="Pilih layar">
             <button
-              v-for="s in screens" :key="s.key" role="tab" class="tab" :class="{ on: active === s.key }" :aria-selected="active === s.key"
+              v-for="s in screens"
+              :key="s.key"
+              role="tab"
+              class="tab"
+              :class="{ on: active === s.key }"
+              :aria-selected="active === s.key"
               @click="active = s.key"
             >
               <b>{{ s.label }}</b>
@@ -210,7 +403,9 @@ function go(id: string) {
         <div class="show-art" data-reveal>
           <div class="glow" aria-hidden="true" />
           <Transition name="swap" mode="out-in">
-            <PhoneFrame :key="active" :width="300"><component :is="current.c" /></PhoneFrame>
+            <PhoneFrame :key="active" :width="300"
+              ><component :is="current.c"
+            /></PhoneFrame>
           </Transition>
         </div>
       </div>
@@ -222,11 +417,18 @@ function go(id: string) {
         <div class="sec-head" data-reveal>
           <span class="eyebrow-l"><Monitor :size="14" /> Dashboard web</span>
           <h2>Evaluasi lengkap di layar besar</h2>
-          <p>Kelola menu, impor riwayat, dan lihat perbandingan produksi, penjualan, serta makanan terbuang dari laptop.</p>
+          <p>
+            Kelola menu, impor riwayat, dan lihat perbandingan produksi,
+            penjualan, serta makanan terbuang dari laptop.
+          </p>
         </div>
         <div class="dash-art" data-reveal>
-          <BrowserFrame url="sajitepat.app/dashboard"><MockDashboard /></BrowserFrame>
-          <div class="side-phone"><PhoneFrame :width="190"><MockRecap /></PhoneFrame></div>
+          <BrowserFrame url="sajitepat.web.id/dashboard"
+            ><MockDashboard
+          /></BrowserFrame>
+          <div class="side-phone">
+            <PhoneFrame :width="190"><MockRecap /></PhoneFrame>
+          </div>
         </div>
         <p class="note">Angka pada tampilan di atas adalah contoh ilustrasi.</p>
       </div>
@@ -235,11 +437,20 @@ function go(id: string) {
     <!-- ================= SDG ================= -->
     <section class="sec alt">
       <div class="wrap sdg" data-reveal>
-        <div class="sdg-badge"><b>12</b><span>Konsumsi & Produksi yang Bertanggung Jawab</span></div>
+        <div class="sdg-badge">
+          <b>12</b><span>Konsumsi & Produksi yang Bertanggung Jawab</span>
+        </div>
         <div>
           <h2>Mendukung SDG 12</h2>
-          <p>SajiTepat memisahkan makanan <b>tidak terjual</b> dari makanan yang <b>benar-benar dibuang</b>, sehingga laporan tidak menyesatkan dan pengurangan food waste bisa diukur dengan jujur.</p>
-          <p class="muted small">Status: MVP sudah dibangun dan lolos tes otomatis; dampaknya terhadap pengurangan waste belum diukur di lapangan.</p>
+          <p>
+            SajiTepat memisahkan makanan <b>tidak terjual</b> dari makanan yang
+            <b>benar-benar dibuang</b>, sehingga laporan tidak menyesatkan dan
+            pengurangan food waste bisa diukur dengan jujur.
+          </p>
+          <p class="muted small">
+            Status: MVP sudah dibangun dan lolos tes otomatis; dampaknya
+            terhadap pengurangan waste belum diukur di lapangan.
+          </p>
         </div>
       </div>
     </section>
@@ -252,8 +463,16 @@ function go(id: string) {
           <h2>Pertanyaan yang sering muncul</h2>
         </div>
         <div class="faqs">
-          <div v-for="(f, i) in faqs" :key="f.q" class="faq" :class="{ open: openFaq === i }">
-            <button :aria-expanded="openFaq === i" @click="openFaq = openFaq === i ? null : i">
+          <div
+            v-for="(f, i) in faqs"
+            :key="f.q"
+            class="faq"
+            :class="{ open: openFaq === i }"
+          >
+            <button
+              :aria-expanded="openFaq === i"
+              @click="openFaq = openFaq === i ? null : i"
+            >
               {{ f.q }} <ChevronDown :size="18" />
             </button>
             <div v-show="openFaq === i" class="ans">{{ f.a }}</div>
@@ -269,8 +488,18 @@ function go(id: string) {
         <h2>Rencanakan porsi dengan data, bukan sekadar perkiraan.</h2>
         <p>Gratis untuk dicoba. Cukup email aktif untuk mendaftar.</p>
         <div class="hero-cta center">
-          <RouterLink :to="auth.isLoggedIn ? '/' : '/daftar'" class="btn btn-accent btn-lg">{{ auth.isLoggedIn ? 'Buka dashboard' : 'Daftarkan usahamu' }} <ArrowRight :size="18" /></RouterLink>
-          <RouterLink v-if="!auth.isLoggedIn" to="/masuk" class="btn btn-outline-light btn-lg">Sudah punya akun</RouterLink>
+          <RouterLink
+            :to="auth.isLoggedIn ? '/dashboard' : '/daftar'"
+            class="btn btn-accent btn-lg"
+            >{{ auth.isLoggedIn ? "Buka dashboard" : "Daftarkan usahamu" }}
+            <ArrowRight :size="18"
+          /></RouterLink>
+          <RouterLink
+            v-if="!auth.isLoggedIn"
+            to="/masuk"
+            class="btn btn-outline-light btn-lg"
+            >Sudah punya akun</RouterLink
+          >
         </div>
       </div>
     </section>
@@ -278,187 +507,869 @@ function go(id: string) {
     <footer class="foot">
       <div class="wrap foot-in">
         <Logo :size="28" />
-        <span class="muted small">© {{ new Date().getFullYear() }} SajiTepat · Smart Food Production Planning</span>
+        <span class="muted small">© 2026 Opsionalll x Piforrr</span>
       </div>
     </footer>
   </div>
 </template>
 
 <style scoped>
-.landing { background: #fffdf9; color: var(--ink); overflow-x: clip; }
-.wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+.landing {
+  background: #fffdf9;
+  color: var(--ink);
+  overflow-x: clip;
+}
+.wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
 
 /* ---------- nav ---------- */
-.nav { position: sticky; top: 0; z-index: 30; background: rgba(255, 253, 249, 0.85); backdrop-filter: saturate(1.4) blur(12px); border-bottom: 1px solid rgba(236, 230, 219, 0.7); }
-.nav-in { display: flex; align-items: center; gap: 28px; height: 68px; }
-.home-link:hover { text-decoration: none; }
-.links { display: flex; gap: 24px; margin-left: 12px; }
-.links a { color: var(--ink-2); font-weight: 600; font-size: 0.93rem; }
-.links a:hover { color: var(--brand); text-decoration: none; }
-.nav-cta { margin-left: auto; display: flex; gap: 8px; }
-.nav-cta-mobile, .burger { display: none; }
-.burger { margin-left: auto; border: 1px solid var(--line); background: #fff; border-radius: 12px; width: 42px; height: 42px; place-items: center; color: var(--ink); cursor: pointer; }
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(255, 253, 249, 0.85);
+  backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid rgba(236, 230, 219, 0.7);
+}
+.nav-in {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: 68px;
+}
+.home-link:hover {
+  text-decoration: none;
+}
+.links {
+  display: flex;
+  gap: 24px;
+  margin-left: 12px;
+}
+.links a {
+  color: var(--ink-2);
+  font-weight: 600;
+  font-size: 0.93rem;
+}
+.links a:hover {
+  color: var(--brand);
+  text-decoration: none;
+}
+.nav-cta {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+.nav-cta-mobile,
+.burger {
+  display: none;
+}
+.burger {
+  margin-left: auto;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 12px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  color: var(--ink);
+  cursor: pointer;
+}
 
 /* ---------- tombol tambahan ---------- */
-.btn-lg { height: 52px; padding: 0 24px; font-size: 1rem; border-radius: 14px; }
-.btn-accent { background: var(--accent); color: #fff; border: 0; }
-.btn-accent:hover { background: var(--accent-700); text-decoration: none; }
-.btn-outline-light { background: transparent; color: #fff; border: 1.5px solid rgba(255, 255, 255, 0.45); }
-.btn-outline-light:hover { border-color: #fff; text-decoration: none; }
+.btn-lg {
+  height: 52px;
+  padding: 0 24px;
+  font-size: 1rem;
+  border-radius: 14px;
+}
+.btn-accent {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+}
+.btn-accent:hover {
+  background: var(--accent-700);
+  text-decoration: none;
+}
+.btn-outline-light {
+  background: transparent;
+  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+}
+.btn-outline-light:hover {
+  border-color: #fff;
+  text-decoration: none;
+}
 
 /* ---------- hero ---------- */
-.hero { position: relative; padding: 64px 0 90px; }
-.blob { position: absolute; border-radius: 50%; filter: blur(2px); z-index: 0; }
-.b1 { width: 520px; height: 520px; right: -140px; top: -120px; background: radial-gradient(circle, var(--brand-50) 0%, rgba(234, 244, 238, 0) 70%); }
-.b2 { width: 380px; height: 380px; left: -160px; bottom: -80px; background: radial-gradient(circle, var(--accent-50) 0%, rgba(253, 241, 232, 0) 70%); }
-.hero-in { position: relative; z-index: 1; display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; }
-.kicker { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: var(--brand-50); color: var(--brand-700); font-weight: 700; font-size: 0.82rem; }
-.hero h1 { font-size: clamp(2.4rem, 5vw, 3.9rem); line-height: 1.05; letter-spacing: -0.045em; margin: 18px 0 18px; }
-.hl { color: var(--brand); position: relative; }
-.hl::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0.06em; height: 0.18em; background: var(--accent-100); z-index: -1; border-radius: 4px; }
-.lead { font-size: 1.12rem; color: var(--ink-2); max-width: 540px; line-height: 1.6; }
-.hero-cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
-.hero-cta.center { justify-content: center; }
-.ticks { list-style: none; padding: 0; margin: 26px 0 0; display: flex; gap: 20px; flex-wrap: wrap; color: var(--muted); font-size: 0.88rem; font-weight: 600; }
-.ticks li { display: inline-flex; align-items: center; gap: 6px; }
-.ticks svg { color: var(--brand); }
-.hero-art { position: relative; height: 640px; display: grid; place-items: center; }
-.ph-front { position: relative; z-index: 2; animation: bob 6s ease-in-out infinite; }
-.ph-back { position: absolute; z-index: 1; left: 4%; top: 70px; transform: rotate(-9deg); opacity: 0.95; }
-.float { position: absolute; z-index: 3; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow-lg); font-size: 0.85rem; font-weight: 600; color: var(--ink-2); display: flex; flex-direction: column; }
-.float b { font-size: 1.6rem; color: var(--brand); letter-spacing: -0.03em; line-height: 1; }
-.float small { color: var(--muted); font-weight: 500; }
-.f1 { right: 0; top: 110px; animation: bob 5s ease-in-out infinite reverse; }
-.f2 { right: 6%; bottom: 70px; flex-direction: row; align-items: center; gap: 8px; }
-.f2 i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-50); }
-@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.hero {
+  position: relative;
+  padding: 64px 0 90px;
+}
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(2px);
+  z-index: 0;
+}
+.b1 {
+  width: 520px;
+  height: 520px;
+  right: -140px;
+  top: -120px;
+  background: radial-gradient(
+    circle,
+    var(--brand-50) 0%,
+    rgba(234, 244, 238, 0) 70%
+  );
+}
+.b2 {
+  width: 380px;
+  height: 380px;
+  left: -160px;
+  bottom: -80px;
+  background: radial-gradient(
+    circle,
+    var(--accent-50) 0%,
+    rgba(253, 241, 232, 0) 70%
+  );
+}
+.hero-in {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 40px;
+  align-items: center;
+}
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--brand-50);
+  color: var(--brand-700);
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+.hero h1 {
+  font-size: clamp(2.4rem, 5vw, 3.9rem);
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  margin: 18px 0 18px;
+}
+.hl {
+  color: var(--brand);
+  position: relative;
+}
+.hl::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.06em;
+  height: 0.18em;
+  background: var(--accent-100);
+  z-index: -1;
+  border-radius: 4px;
+}
+.lead {
+  font-size: 1.12rem;
+  color: var(--ink-2);
+  max-width: 540px;
+  line-height: 1.6;
+}
+.hero-cta {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 28px;
+}
+.hero-cta.center {
+  justify-content: center;
+}
+.ticks {
+  list-style: none;
+  padding: 0;
+  margin: 26px 0 0;
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.ticks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ticks svg {
+  color: var(--brand);
+}
+.hero-art {
+  position: relative;
+  height: 640px;
+  display: grid;
+  place-items: center;
+}
+.ph-front {
+  position: relative;
+  z-index: 2;
+  animation: bob 6s ease-in-out infinite;
+}
+/* HP belakang: 3D menyamping, layar menghadap ke tengah. */
+.hero-art {
+  perspective: 1600px;
+}
+.ph-back {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 60px;
+  transform-style: preserve-3d;
+  transform: rotateY(34deg) rotateX(8deg) rotateZ(-5deg);
+  transform-origin: 60% 50%;
+  animation: turn 7s ease-in-out infinite;
+}
+/* Ketebalan bodi di sisi kiri: tumpukan bayangan warna rangka + bayangan jatuh di lantai. */
+.ph-back :deep(.phone) {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.18),
+    inset 0 0 0 4px #0c0d0f,
+    -1px 0 0 #3d3f43,
+    -2px 0 0 #36383c,
+    -3px 1px 0 #2f3135,
+    -4px 1px 0 #2a2c30,
+    -5px 1px 0 #25272a,
+    -6px 2px 0 #212226,
+    -7px 2px 0 #1c1d20,
+    -8px 2px 0 #18191c,
+    -40px 50px 60px -20px rgba(15, 33, 25, 0.45);
+}
+/* Kilau cahaya di kaca layar. */
+.ph-back :deep(.screen)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0) 38%,
+    rgba(255, 255, 255, 0) 70%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+}
+@keyframes turn {
+  0%,
+  100% {
+    transform: rotateY(34deg) rotateX(8deg) rotateZ(-5deg) translateY(0);
+  }
+  50% {
+    transform: rotateY(26deg) rotateX(6deg) rotateZ(-4deg) translateY(-8px);
+  }
+}
+.float {
+  position: absolute;
+  z-index: 3;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow-lg);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  display: flex;
+  flex-direction: column;
+}
+.float b {
+  font-size: 1.6rem;
+  color: var(--brand);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.float small {
+  color: var(--muted);
+  font-weight: 500;
+}
+.f1 {
+  right: 0;
+  top: 110px;
+  animation: bob 5s ease-in-out infinite reverse;
+}
+.f2 {
+  right: 6%;
+  bottom: 70px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.f2 i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-50);
+}
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
 
 /* ---------- section umum ---------- */
-.sec { padding: 96px 0; }
-.sec.alt { background: var(--bg); }
-.sec-head { text-align: center; max-width: 680px; margin: 0 auto 48px; }
-.sec-head.left { text-align: left; margin: 0; }
-.sec-head h2, .show-copy h2, .sdg h2, .cta h2 { font-size: clamp(1.7rem, 3.2vw, 2.5rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.15; margin: 10px 0 12px; }
-.sec-head p { color: var(--muted); font-size: 1.05rem; }
-.eyebrow-l { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-700); }
-.eyebrow-l.light { color: var(--accent-100); }
+.sec {
+  padding: 96px 0;
+}
+.sec.alt {
+  background: var(--bg);
+}
+.sec-head {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto 48px;
+}
+.sec-head.left {
+  text-align: left;
+  margin: 0;
+}
+.sec-head h2,
+.show-copy h2,
+.sdg h2,
+.cta h2 {
+  font-size: clamp(1.7rem, 3.2vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  margin: 10px 0 12px;
+}
+.sec-head p {
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+.eyebrow-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-700);
+}
+.eyebrow-l.light {
+  color: var(--accent-100);
+}
 
 /* ---------- reveal ---------- */
-[data-reveal] { opacity: 0; transform: translateY(22px); transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
-[data-reveal].shown { opacity: 1; transform: none; }
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+[data-reveal].shown {
+  opacity: 1;
+  transform: none;
+}
 
 /* ---------- masalah ---------- */
-.probs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-.prob { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px; }
-.pi { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--danger-50); color: var(--danger); }
-.prob b { font-size: 1.05rem; }
-.prob p { color: var(--muted); font-size: 0.92rem; }
+.probs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.prob {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pi {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--danger-50);
+  color: var(--danger);
+}
+.prob b {
+  font-size: 1.05rem;
+}
+.prob p {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
 
 /* ---------- fitur ---------- */
-.feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-.feat { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 26px; transition: transform 0.25s, box-shadow 0.25s, opacity 0.6s; }
-.feat:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
-.feat h3 { font-size: 1.1rem; margin: 16px 0 8px; }
-.feat p { color: var(--muted); font-size: 0.94rem; }
-.fi { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; }
-.g .fi { background: var(--brand-50); color: var(--brand); }
-.o .fi { background: var(--accent-50); color: var(--accent-700); }
-.b .fi { background: var(--info-50); color: var(--info); }
-.p .fi { background: var(--stockout-50); color: var(--c-stockout); }
+.feats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.feat {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 26px;
+  transition:
+    transform 0.25s,
+    box-shadow 0.25s,
+    opacity 0.6s;
+}
+.feat:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg);
+}
+.feat h3 {
+  font-size: 1.1rem;
+  margin: 16px 0 8px;
+}
+.feat p {
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+.fi {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+}
+.g .fi {
+  background: var(--brand-50);
+  color: var(--brand);
+}
+.o .fi {
+  background: var(--accent-50);
+  color: var(--accent-700);
+}
+.b .fi {
+  background: var(--info-50);
+  color: var(--info);
+}
+.p .fi {
+  background: var(--stockout-50);
+  color: var(--c-stockout);
+}
 
 /* ---------- langkah ---------- */
-.steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; counter-reset: s; position: relative; }
-.steps::before { content: ''; position: absolute; top: 26px; left: 12%; right: 12%; border-top: 2px dashed var(--line-strong); z-index: 0; }
-.steps li { position: relative; z-index: 1; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 8px; }
-.sn { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; font-weight: 800; font-size: 1.2rem; box-shadow: 0 0 0 8px #fffdf9; }
-.steps b { font-size: 1.05rem; margin-top: 8px; }
-.steps p { color: var(--muted); font-size: 0.92rem; }
+.steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  counter-reset: s;
+  position: relative;
+}
+.steps::before {
+  content: "";
+  position: absolute;
+  top: 26px;
+  left: 12%;
+  right: 12%;
+  border-top: 2px dashed var(--line-strong);
+  z-index: 0;
+}
+.steps li {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+}
+.sn {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--brand);
+  color: #fff;
+  font-weight: 800;
+  font-size: 1.2rem;
+  box-shadow: 0 0 0 8px #fffdf9;
+}
+.steps b {
+  font-size: 1.05rem;
+  margin-top: 8px;
+}
+.steps p {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
 
 /* ---------- tampilan mobile ---------- */
-.sec.dark { background: var(--brand-900); color: #fff; position: relative; overflow: hidden; }
-.show { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
-.show-copy .sub { color: rgba(255, 255, 255, 0.72); font-size: 1.05rem; }
-.tabs { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; }
-.tab { text-align: left; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04); color: #fff; border-radius: 18px; padding: 16px 18px; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: background 0.2s, border-color 0.2s; }
-.tab b { font-size: 1.02rem; }
-.tab span { color: rgba(255, 255, 255, 0.65); font-size: 0.9rem; }
-.tab:hover { background: rgba(255, 255, 255, 0.08); }
-.tab.on { background: #fff; color: var(--ink); border-color: #fff; }
-.tab.on span { color: var(--muted); }
-.tab.on b { color: var(--brand); }
-.tab:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(250, 220, 200, 0.6); }
-.show-art { position: relative; display: grid; place-items: center; min-height: 660px; }
-.glow { position: absolute; width: 440px; height: 440px; border-radius: 50%; background: radial-gradient(circle, rgba(232, 116, 59, 0.35), rgba(232, 116, 59, 0) 65%); }
-.swap-enter-active, .swap-leave-active { transition: opacity 0.25s, transform 0.25s; }
-.swap-enter-from { opacity: 0; transform: translateY(16px) scale(0.98); }
-.swap-leave-to { opacity: 0; transform: translateY(-10px) scale(0.98); }
+.sec.dark {
+  background: var(--brand-900);
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+}
+.show {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: center;
+}
+.show-copy .sub {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 1.05rem;
+}
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 28px;
+}
+.tab {
+  text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+  border-radius: 18px;
+  padding: 16px 18px;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.tab b {
+  font-size: 1.02rem;
+}
+.tab span {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.9rem;
+}
+.tab:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.tab.on {
+  background: #fff;
+  color: var(--ink);
+  border-color: #fff;
+}
+.tab.on span {
+  color: var(--muted);
+}
+.tab.on b {
+  color: var(--brand);
+}
+.tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(250, 220, 200, 0.6);
+}
+.show-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 660px;
+}
+.glow {
+  position: absolute;
+  width: 440px;
+  height: 440px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(232, 116, 59, 0.35),
+    rgba(232, 116, 59, 0) 65%
+  );
+}
+.swap-enter-active,
+.swap-leave-active {
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+.swap-enter-from {
+  opacity: 0;
+  transform: translateY(16px) scale(0.98);
+}
+.swap-leave-to {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.98);
+}
 
 /* ---------- dashboard ---------- */
-.dash-art { position: relative; max-width: 1000px; margin: 0 auto; padding-right: 70px; }
-.side-phone { position: absolute; right: 0; bottom: -40px; }
-.note { text-align: center; color: var(--muted); font-size: 0.82rem; margin-top: 60px; }
+.dash-art {
+  position: relative;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding-right: 70px;
+}
+.side-phone {
+  position: absolute;
+  right: 0;
+  bottom: -40px;
+}
+.note {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin-top: 60px;
+}
 
 /* ---------- sdg ---------- */
-.sdg { display: grid; grid-template-columns: 200px 1fr; gap: 40px; align-items: center; max-width: 900px; }
-.sdg-badge { aspect-ratio: 1; border-radius: 24px; background: #bf8b2e; color: #fff; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: var(--shadow-lg); }
-.sdg-badge b { font-size: 4rem; line-height: 1; letter-spacing: -0.04em; }
-.sdg-badge span { font-weight: 700; font-size: 0.95rem; line-height: 1.25; }
-.sdg p { color: var(--ink-2); font-size: 1.02rem; margin-bottom: 10px; }
+.sdg {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 40px;
+  align-items: center;
+  max-width: 900px;
+}
+.sdg-badge {
+  aspect-ratio: 1;
+  border-radius: 24px;
+  background: #bf8b2e;
+  color: #fff;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: var(--shadow-lg);
+}
+.sdg-badge b {
+  font-size: 4rem;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.sdg-badge span {
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+.sdg p {
+  color: var(--ink-2);
+  font-size: 1.02rem;
+  margin-bottom: 10px;
+}
 
 /* ---------- faq ---------- */
-.faq-wrap { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 48px; }
-.faqs { display: flex; flex-direction: column; gap: 10px; }
-.faq { border: 1px solid var(--line); border-radius: 16px; background: #fff; }
-.faq button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; background: none; border: 0; font: inherit; font-weight: 700; font-size: 1rem; color: var(--ink); padding: 18px 20px; cursor: pointer; }
-.faq button svg { flex: none; color: var(--muted); transition: transform 0.2s; }
-.faq.open button svg { transform: rotate(180deg); }
-.ans { padding: 0 20px 18px; color: var(--muted); line-height: 1.6; }
+.faq-wrap {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: 48px;
+}
+.faqs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.faq {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+.faq button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--ink);
+  padding: 18px 20px;
+  cursor: pointer;
+}
+.faq button svg {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.2s;
+}
+.faq.open button svg {
+  transform: rotate(180deg);
+}
+.ans {
+  padding: 0 20px 18px;
+  color: var(--muted);
+  line-height: 1.6;
+}
 
 /* ---------- cta & footer ---------- */
-.cta { background: linear-gradient(135deg, var(--brand-700), var(--brand-900)); color: #fff; padding: 90px 0; text-align: center; }
-.cta-in { max-width: 720px; }
-.cta-logo { width: 72px; height: 72px; background: #fff; border-radius: 22px; padding: 8px; }
-.cta p { color: rgba(255, 255, 255, 0.75); font-size: 1.05rem; }
-.foot { padding: 28px 0; border-top: 1px solid var(--line); background: #fffdf9; }
-.foot-in { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cta {
+  background: linear-gradient(135deg, var(--brand-700), var(--brand-900));
+  color: #fff;
+  padding: 90px 0;
+  text-align: center;
+}
+.cta-in {
+  max-width: 720px;
+}
+.cta-logo {
+  width: 72px;
+  height: 72px;
+  background: #fff;
+  border-radius: 22px;
+  padding: 8px;
+}
+.cta p {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 1.05rem;
+}
+.foot {
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+  background: #fffdf9;
+}
+.foot-in {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 
 /* ---------- responsif ---------- */
 @media (max-width: 1024px) {
-  .hero-in, .show { grid-template-columns: 1fr; }
-  .hero-copy { text-align: center; }
-  .lead { margin: 0 auto; }
-  .hero-cta, .ticks { justify-content: center; }
-  .feats { grid-template-columns: repeat(2, 1fr); }
-  .probs { grid-template-columns: repeat(2, 1fr); }
-  .steps { grid-template-columns: repeat(2, 1fr); row-gap: 32px; }
-  .steps::before { display: none; }
-  .faq-wrap { grid-template-columns: 1fr; gap: 24px; }
+  .hero-in,
+  .show {
+    grid-template-columns: 1fr;
+  }
+  .hero-copy {
+    text-align: center;
+  }
+  .lead {
+    margin: 0 auto;
+  }
+  .hero-cta,
+  .ticks {
+    justify-content: center;
+  }
+  .feats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .probs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .steps {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 32px;
+  }
+  .steps::before {
+    display: none;
+  }
+  .faq-wrap {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
 }
 @media (max-width: 860px) {
-  .links { display: none; position: absolute; top: 68px; left: 0; right: 0; flex-direction: column; gap: 4px; background: #fffdf9; padding: 12px 24px 20px; border-bottom: 1px solid var(--line); margin: 0; box-shadow: var(--shadow); }
-  .links.open { display: flex; }
-  .links a { padding: 10px 0; }
-  .nav-cta { display: none; }
-  .nav-cta-mobile { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-  .burger { display: grid; }
+  .links {
+    display: none;
+    position: absolute;
+    top: 68px;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    gap: 4px;
+    background: #fffdf9;
+    padding: 12px 24px 20px;
+    border-bottom: 1px solid var(--line);
+    margin: 0;
+    box-shadow: var(--shadow);
+  }
+  .links.open {
+    display: flex;
+  }
+  .links a {
+    padding: 10px 0;
+  }
+  .nav-cta {
+    display: none;
+  }
+  .nav-cta-mobile {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .burger {
+    display: grid;
+  }
 }
 @media (max-width: 640px) {
-  .hero { padding: 36px 0 60px; }
-  .hero-art { height: 560px; }
-  .ph-back { display: none; }
-  .f1 { right: 2%; top: 40px; }
-  .f2 { display: none; }
-  .feats, .probs { grid-template-columns: 1fr; }
-  .sec { padding: 64px 0; }
-  .dash-art { padding-right: 0; }
-  .side-phone { display: none; }
-  .note { margin-top: 20px; }
-  .sdg { grid-template-columns: 1fr; text-align: center; }
-  .sdg-badge { width: 160px; margin: 0 auto; }
-  .show-art { min-height: 0; }
+  .hero {
+    padding: 36px 0 60px;
+  }
+  .hero-art {
+    height: 560px;
+  }
+  .ph-back {
+    display: none;
+  }
+  .f1 {
+    right: 2%;
+    top: 40px;
+  }
+  .f2 {
+    display: none;
+  }
+  .feats,
+  .probs {
+    grid-template-columns: 1fr;
+  }
+  .sec {
+    padding: 64px 0;
+  }
+  .dash-art {
+    padding-right: 0;
+  }
+  .side-phone {
+    display: none;
+  }
+  .note {
+    margin-top: 20px;
+  }
+  .sdg {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .sdg-badge {
+    width: 160px;
+    margin: 0 auto;
+  }
+  .show-art {
+    min-height: 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ph-front, .f1 { animation: none; }
-  [data-reveal] { transition: none; }
+  .ph-front,
+  .f1,
+  .ph-back {
+    animation: none;
+  }
+  [data-reveal] {
+    transition: none;
+  }
 }
 </style>

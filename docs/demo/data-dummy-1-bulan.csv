@@ -1,0 +1,131 @@
+tanggal;menu;terjual;diproduksi;terbuang;stok_habis;catatan
+28/10/2026;Nasi Goreng;47;50;2;tidak;
+28/10/2026;Ayam Geprek;39;40;0;tidak;
+28/10/2026;Mie Ayam;25;30;2;tidak;
+28/10/2026;Es Teh Manis;70;85;8;tidak;es mencair
+28/10/2026;Es Jeruk;29;35;3;tidak;es mencair
+29/10/2026;Nasi Goreng;39;50;6;tidak;
+29/10/2026;Ayam Geprek;31;40;4;tidak;
+29/10/2026;Mie Ayam;28;30;1;tidak;
+29/10/2026;Es Teh Manis;85;85;0;ya;habis jam 12
+29/10/2026;Es Jeruk;28;35;2;tidak;es mencair
+30/10/2026;Nasi Goreng;37;45;4;tidak;
+30/10/2026;Ayam Geprek;42;50;3;tidak;
+30/10/2026;Mie Ayam;28;30;1;tidak;
+30/10/2026;Es Teh Manis;74;90;7;tidak;es mencair
+30/10/2026;Es Jeruk;34;35;1;tidak;es mencair
+31/10/2026;Nasi Goreng;28;35;3;tidak;
+31/10/2026;Ayam Geprek;22;30;5;tidak;
+31/10/2026;Mie Ayam;21;25;2;tidak;
+31/10/2026;Es Teh Manis;43;60;10;tidak;es mencair
+31/10/2026;Es Jeruk;20;25;2;tidak;es mencair
+02/11/2026;Nasi Goreng;44;50;3;tidak;
+02/11/2026;Ayam Geprek;34;40;2;tidak;
+02/11/2026;Mie Ayam;26;30;2;tidak;
+02/11/2026;Es Teh Manis;67;85;6;tidak;es mencair
+02/11/2026;Es Jeruk;22;35;6;tidak;es mencair
+03/11/2026;Nasi Goreng;50;50;0;ya;
+03/11/2026;Ayam Geprek;35;40;1;tidak;
+03/11/2026;Mie Ayam;28;30;1;tidak;
+03/11/2026;Es Teh Manis;69;85;9;tidak;es mencair
+03/11/2026;Es Jeruk;30;35;2;tidak;es mencair
+04/11/2026;Nasi Goreng;38;50;5;tidak;
+04/11/2026;Ayam Geprek;37;40;2;tidak;
+04/11/2026;Mie Ayam;25;30;2;tidak;
+04/11/2026;Es Teh Manis;85;85;0;ya;habis siang
+04/11/2026;Es Jeruk;23;35;7;tidak;es mencair
+05/11/2026;Nasi Goreng;48;50;1;tidak;
+05/11/2026;Ayam Geprek;37;40;2;tidak;
+05/11/2026;Mie Ayam;30;30;0;ya;
+05/11/2026;Es Teh Manis;79;85;3;tidak;es mencair
+05/11/2026;Es Jeruk;29;35;3;tidak;es mencair
+06/11/2026;Nasi Goreng;40;40;0;ya;habis siang
+06/11/2026;Ayam Geprek;45;50;2;tidak;
+06/11/2026;Mie Ayam;29;30;1;tidak;
+06/11/2026;Es Teh Manis;85;90;2;tidak;es mencair
+06/11/2026;Es Jeruk;32;35;1;tidak;es mencair
+07/11/2026;Nasi Goreng;30;35;3;tidak;
+07/11/2026;Ayam Geprek;27;30;2;tidak;
+07/11/2026;Mie Ayam;22;25;2;tidak;
+07/11/2026;Es Teh Manis;52;60;3;tidak;es mencair
+07/11/2026;Es Jeruk;25;25;0;ya;habis jam 12
+09/11/2026;Nasi Goreng;45;45;0;ya;habis siang
+09/11/2026;Ayam Geprek;37;40;2;tidak;
+09/11/2026;Mie Ayam;28;30;1;tidak;
+09/11/2026;Es Teh Manis;77;85;5;tidak;es mencair
+09/11/2026;Es Jeruk;27;35;2;tidak;es mencair
+10/11/2026;Nasi Goreng;46;50;1;tidak;
+10/11/2026;Ayam Geprek;35;40;2;tidak;
+10/11/2026;Mie Ayam;26;30;1;tidak;
+10/11/2026;Es Teh Manis;75;85;6;tidak;es mencair
+10/11/2026;Es Jeruk;29;30;1;tidak;es mencair
+11/11/2026;Nasi Goreng;43;50;2;tidak;
+11/11/2026;Ayam Geprek;35;40;2;tidak;
+11/11/2026;Mie Ayam;30;30;0;ya;habis sebelum jam 1
+11/11/2026;Es Teh Manis;69;85;6;tidak;es mencair
+11/11/2026;Es Jeruk;29;35;2;tidak;es mencair
+12/11/2026;Nasi Goreng;47;50;1;tidak;
+12/11/2026;Ayam Geprek;39;40;0;tidak;
+12/11/2026;Mie Ayam;26;30;1;tidak;
+12/11/2026;Es Teh Manis;81;85;2;tidak;es mencair
+12/11/2026;Es Jeruk;26;35;5;tidak;es mencair
+13/11/2026;Nasi Goreng;45;45;0;ya;habis sebelum jam 1
+13/11/2026;Ayam Geprek;41;50;3;tidak;
+13/11/2026;Mie Ayam;30;30;0;ya;habis sebelum jam 1
+13/11/2026;Es Teh Manis;89;90;1;tidak;es mencair
+13/11/2026;Es Jeruk;30;35;2;tidak;es mencair
+14/11/2026;Nasi Goreng;31;35;2;tidak;
+14/11/2026;Ayam Geprek;30;30;0;ya;habis sebelum jam 1
+14/11/2026;Mie Ayam;24;25;0;tidak;
+14/11/2026;Es Teh Manis;48;60;3;tidak;es mencair
+14/11/2026;Es Jeruk;25;25;0;ya;habis jam 12
+16/11/2026;Nasi Goreng;46;50;1;tidak;
+16/11/2026;Ayam Geprek;40;40;0;ya;habis siang
+16/11/2026;Mie Ayam;28;30;1;tidak;
+16/11/2026;Es Teh Manis;80;85;2;tidak;es mencair
+16/11/2026;Es Jeruk;25;35;5;tidak;es mencair
+17/11/2026;Nasi Goreng;43;50;3;tidak;
+17/11/2026;Ayam Geprek;33;40;2;tidak;
+17/11/2026;Mie Ayam;25;30;3;tidak;
+17/11/2026;Es Teh Manis;85;85;0;ya;habis siang
+17/11/2026;Es Jeruk;28;35;4;tidak;es mencair
+18/11/2026;Nasi Goreng;43;50;2;tidak;
+18/11/2026;Ayam Geprek;40;40;0;ya;habis siang
+18/11/2026;Mie Ayam;28;30;1;tidak;
+18/11/2026;Es Teh Manis;69;85;7;tidak;es mencair
+18/11/2026;Es Jeruk;35;35;0;ya;habis jam 12
+19/11/2026;Nasi Goreng;48;50;1;tidak;
+19/11/2026;Ayam Geprek;38;40;1;tidak;
+19/11/2026;Mie Ayam;28;30;1;tidak;
+19/11/2026;Es Teh Manis;85;85;0;ya;
+19/11/2026;Es Jeruk;31;35;2;tidak;es mencair
+20/11/2026;Nasi Goreng;39;45;2;tidak;
+20/11/2026;Ayam Geprek;40;50;4;tidak;
+20/11/2026;Mie Ayam;24;30;2;tidak;
+20/11/2026;Es Teh Manis;79;85;3;tidak;es mencair
+20/11/2026;Es Jeruk;29;35;3;tidak;es mencair
+21/11/2026;Nasi Goreng;35;35;0;ya;habis sebelum jam 1
+21/11/2026;Ayam Geprek;25;30;2;tidak;
+21/11/2026;Mie Ayam;22;25;1;tidak;
+21/11/2026;Es Teh Manis;56;60;1;tidak;es mencair
+21/11/2026;Es Jeruk;21;25;2;tidak;es mencair
+23/11/2026;Nasi Goreng;50;50;0;ya;
+23/11/2026;Ayam Geprek;38;40;1;tidak;
+23/11/2026;Mie Ayam;30;30;0;ya;habis sebelum jam 1
+23/11/2026;Es Teh Manis;73;85;5;tidak;es mencair
+23/11/2026;Es Jeruk;27;35;4;tidak;es mencair
+24/11/2026;Nasi Goreng;49;50;0;tidak;
+24/11/2026;Ayam Geprek;35;35;0;ya;habis siang
+24/11/2026;Mie Ayam;30;30;0;ya;
+24/11/2026;Es Teh Manis;83;85;1;tidak;es mencair
+24/11/2026;Es Jeruk;28;35;2;tidak;es mencair
+25/11/2026;Nasi Goreng;45;45;0;ya;habis sebelum jam 1
+25/11/2026;Ayam Geprek;28;40;6;tidak;
+25/11/2026;Mie Ayam;29;30;0;tidak;
+25/11/2026;Es Teh Manis;83;85;1;tidak;es mencair
+25/11/2026;Es Jeruk;28;35;2;tidak;es mencair
+26/11/2026;Nasi Goreng;40;50;4;tidak;
+26/11/2026;Ayam Geprek;38;40;1;tidak;
+26/11/2026;Mie Ayam;30;30;0;ya;habis siang
+26/11/2026;Es Teh Manis;75;85;3;tidak;es mencair
+26/11/2026;Es Jeruk;31;35;1;tidak;es mencair

@@ -38,7 +38,7 @@ const menus = [
       <div class="stats">
         <div v-for="s in stats" :key="s.l" class="st"><small><i :style="{ background: s.c }" />{{ s.l }}</small><b>{{ s.v }}</b><em>{{ s.u }}</em></div>
       </div>
-      <div class="grid">
+      <div class="dgrid">
         <div class="panel chart">
           <div class="ph"><b>Produksi vs penjualan</b><span class="lg"><i class="p" />Diproduksi <i class="s" />Terjual</span></div>
           <svg viewBox="0 0 280 110" preserveAspectRatio="none" aria-hidden="true">
@@ -84,7 +84,7 @@ main { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min
 .st small i { width: 7px; height: 7px; border-radius: 50%; }
 .st b { font-size: 17px; letter-spacing: -0.03em; }
 .st em { font-style: normal; font-size: 10px; color: var(--muted); }
-.grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; }
+.dgrid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .ph { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .ph small, .lg { color: var(--muted); font-size: 10px; display: inline-flex; align-items: center; gap: 4px; }
@@ -102,6 +102,6 @@ main { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min
   .dash { grid-template-columns: 1fr; }
   aside { display: none; }
   .stats { grid-template-columns: repeat(2, 1fr); }
-  .grid { grid-template-columns: 1fr; }
+  .dgrid { grid-template-columns: 1fr; }
 }
 </style>

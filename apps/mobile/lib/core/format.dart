@@ -55,6 +55,7 @@ const issueLabel = {
   'tahun_diasumsikan': 'Tahun diasumsikan',
   'menu_kosong': 'Menu tidak terbaca',
   'menu_tidak_dikenal': 'Menu belum terdaftar',
+  'menu_baru': 'Menu baru (ditambahkan saat simpan)',
   'menu_perlu_konfirmasi': 'Menu perlu dicek',
   'menu_dari_alias': 'Dicocokkan dari alias',
   'terjual_kosong': 'Terjual tidak terbaca',

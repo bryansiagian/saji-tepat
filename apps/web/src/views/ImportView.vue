@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { UploadCloud, Download, FileSpreadsheet, CheckCircle2, AlertTriangle, Copy, RefreshCw, Plus, Link2, XCircle, Check, Table2, Camera, ChevronRight } from 'lucide-vue-next'
+import { UploadCloud, Download, FileSpreadsheet, CheckCircle2, AlertTriangle, Copy, RefreshCw, Plus, Link2, XCircle, Check, Table2, Camera, ChevronRight, Sparkles } from 'lucide-vue-next'
 import { api, errMsg } from '../api/client'
 import type { ImportItem, ImportSummary, Menu, Preview } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -66,14 +66,24 @@ const step = computed(() => (result.value ? 3 : preview.value ? 2 : 1))
 const STEPS = ['Unggah file', 'Periksa & petakan kolom', 'Simpan ke riwayat']
 
 const rows = computed(() => (preview.value?.rows || []).filter((r) => !onlyProblems.value || r.errors.length || r.duplicate))
+/** Saran kategori untuk isian menu baru: kategori toko + kategori umum. */
+const catOptions = computed(() => {
+  const names = [...auth.categories.map((c) => c.name), 'Makanan', 'Minuman', 'Camilan']
+  return names.filter((n, i) => names.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i)
+})
+const aiUsed = computed(() => !!preview.value?.ai_source && preview.value.ai_source !== 'aturan')
 
 async function commit() {
   if (!preview.value) return
   committing.value = true
   try {
-    const r = await api.post<{ summary: ImportSummary }>(`/api/v1/imports/${preview.value.import_id}/commit`, { duplicate_action: dupAction.value })
+    const r = await api.post<{ summary: ImportSummary }>(`/api/v1/imports/${preview.value.import_id}/commit`, {
+      duplicate_action: dupAction.value,
+      new_menus: preview.value.new_menus.map((m) => ({ name: m.name, category: m.category.trim() })),
+    })
     result.value = r.summary
     toast(`Impor selesai: ${r.summary.created ?? 0} baru, ${r.summary.replaced ?? 0} diganti, ${r.summary.skipped ?? 0} dilewati.`)
+    if (r.summary.menus_created) await auth.loadMenus()
     loadHistory()
   } catch (e) {
     toast(errMsg(e), 'error')
@@ -191,15 +201,16 @@ async function template() {
       <div v-if="result" class="alert ok result">
         <CheckCircle2 :size="18" />
         <div><b>Impor tersimpan.</b> {{ result.created ?? 0 }} rekap baru, {{ result.replaced ?? 0 }} diganti, {{ result.skipped ?? 0 }} dilewati.
+          <template v-if="result.menus_created"> {{ result.menus_created }} menu baru<template v-if="result.categories_created"> &amp; {{ result.categories_created }} kategori baru</template> ditambahkan.</template>
           <RouterLink to="/riwayat">Lihat riwayat →</RouterLink></div>
       </div>
 
       <div class="grid grid-3 prev-grid">
         <section class="card">
-          <div class="card-head"><div><h2>Pemetaan kolom</h2><p>Dideteksi otomatis; sesuaikan bila perlu.</p></div></div>
+          <div class="card-head"><div><h2>Pemetaan kolom</h2><p>Dideteksi otomatis dari judul{{ preview.auto_mapped.length ? ' & isi kolom' : '' }}; sesuaikan bila perlu.</p></div></div>
           <div class="stack">
             <div v-for="(label, f) in FIELD_LABEL" :key="f" class="map-row">
-              <span class="label">{{ label }}</span>
+              <span class="label">{{ label }} <Sparkles v-if="preview.auto_mapped.includes(f)" :size="12" class="auto-ic" aria-label="dikenali dari isi kolom" /></span>
               <select v-model="mapping[f]" class="input sm" :class="{ invalid: preview.missing_fields.includes(f) }" :disabled="!!result">
                 <option value="">— tidak dipakai —</option>
                 <option v-for="h in preview.headers" :key="h" :value="h">{{ h }}</option>
@@ -207,6 +218,17 @@ async function template() {
             </div>
             <button class="btn btn-soft btn-sm" :disabled="loading || !!result" @click="runPreview"><RefreshCw :size="15" /> Terapkan pemetaan</button>
           </div>
+
+          <template v-if="preview.new_menus.length">
+            <hr class="divider" />
+            <h3 class="new-title"><Sparkles :size="16" /> {{ preview.new_menus.length }} menu baru ditambahkan otomatis</h3>
+            <p class="muted small">Kategori ditebak {{ aiUsed ? 'AI' : 'dari nama menu' }}. Ubah bila perlu; menu dibuat saat kamu menyimpan.</p>
+            <datalist id="cat-options"><option v-for="c in catOptions" :key="c" :value="c" /></datalist>
+            <div v-for="m in preview.new_menus" :key="m.name" class="unk">
+              <b>{{ m.name }}</b>
+              <input v-model="m.category" class="input sm" list="cat-options" maxlength="40" placeholder="Tanpa kategori" :disabled="!!result" :aria-label="`Kategori ${m.name}`" />
+            </div>
+          </template>
 
           <template v-if="preview.unknown_menus.length && !result">
             <hr class="divider" />
@@ -246,6 +268,7 @@ async function template() {
                   <td>
                     <span v-if="r.errors.length" class="err-text">{{ r.errors.map((e) => e.message).join(' ') }}</span>
                     <span v-else-if="r.duplicate" class="badge amber">Sudah ada</span>
+                    <span v-else-if="r.new_menu" class="badge blue">Menu baru</span>
                     <span v-else class="badge green">Siap</span>
                   </td>
                 </tr>
@@ -339,4 +362,7 @@ code { background: var(--line-2); padding: 1px 5px; border-radius: 5px; font-siz
 .commit { display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 14px; position: sticky; bottom: 12px; border-color: var(--brand-100); }
 .dup-choice { display: flex; flex-direction: column; gap: 4px; }
 .hist { margin-top: 18px; }
+.new-title { display: flex; align-items: center; gap: 6px; color: var(--brand-700); margin-bottom: 4px; }
+.auto-ic { color: var(--accent); vertical-align: -1px; }
+.badge.blue { background: var(--info-50); color: var(--info); }
 </style>

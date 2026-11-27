@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/sajitepat/api/internal/ai"
 	"github.com/sajitepat/api/internal/audit"
 	"github.com/sajitepat/api/internal/history"
 	"github.com/sajitepat/api/internal/httpx"
@@ -37,6 +38,8 @@ type Handler struct {
 	DailyLimit int
 	Retention  time.Duration
 	Timeout    time.Duration
+	// AI menebak kategori untuk menu baru yang terbaca dari foto (nil = aturan kata kunci).
+	AI *ai.Assistant
 }
 
 // DraftRow: hasil AI yang sudah divalidasi ulang di backend + penanda tinjauan.
@@ -54,6 +57,8 @@ type DraftRow struct {
 	NeedsReview  bool     `json:"needs_review"`
 	Issues       []string `json:"issues"`
 	Duplicate    bool     `json:"duplicate"`
+	// NewMenu: menu belum terdaftar yang disarankan untuk dibuat, lengkap dengan kategori tebakan AI.
+	NewMenu *menu.NewMenu `json:"new_menu,omitempty"`
 }
 
 type Scan struct {
@@ -227,10 +232,65 @@ func (h *Handler) process(t tenant.Tenant, id, path, mime string) {
 		return
 	}
 	draft := Normalize(rows, res, today, existing)
+	h.suggestNewMenus(ctx, t, draft, today)
 	b, _ := json.Marshal(stored{Rows: draft})
 	if _, err := h.Pool.Exec(ctx, `UPDATE ledger_scans SET status='needs_review', result=$2, finished_at=now(), duration_ms=$3
 		WHERE id=$1 AND status='processing'`, id, b, time.Since(start).Milliseconds()); err != nil {
 		slog.Error("gagal menyimpan hasil scan", "scan_id", id, "err", err)
+	}
+}
+
+// suggestNewMenus: menu yang tidak dikenal diusulkan sebagai menu baru + kategori (AI, cadangan aturan).
+func (h *Handler) suggestNewMenus(ctx context.Context, t tenant.Tenant, draft []DraftRow, today time.Time) {
+	names := map[string]string{}
+	var order []string
+	for _, d := range draft {
+		if d.MenuID != nil || d.MenuText == nil {
+			continue
+		}
+		if n := menu.CleanName(*d.MenuText); n != "" {
+			if _, ok := names[menu.Key(n)]; !ok {
+				names[menu.Key(n)] = n
+				order = append(order, n)
+			}
+		}
+	}
+	if len(order) == 0 {
+		return
+	}
+	existing, err := menu.CategoryNames(ctx, h.Pool, t.StoreID)
+	if err != nil {
+		slog.Error("gagal memuat kategori", "err", err)
+		return
+	}
+	cats, _ := h.AI.Categorize(ctx, order, existing)
+	for i := range draft {
+		d := &draft[i]
+		if d.MenuID != nil || d.MenuText == nil {
+			continue
+		}
+		n, ok := names[menu.Key(menu.CleanName(*d.MenuText))]
+		if !ok {
+			continue
+		}
+		exists := false
+		for _, e := range existing {
+			if strings.EqualFold(e, cats[n]) {
+				exists = true
+			}
+		}
+		d.NewMenu = &menu.NewMenu{Name: n, Category: cats[n], CategoryExists: exists}
+		for j, is := range d.Issues {
+			if is == "menu_tidak_dikenal" {
+				d.Issues[j] = "menu_baru"
+			}
+		}
+		if d.BusinessDate != nil {
+			in := history.Input{MenuID: "new", BusinessDate: *d.BusinessDate, Produced: d.Produced, Sold: d.Sold, Wasted: d.Wasted, Stockout: d.Stockout}
+			for _, msg := range history.Validate(&in, today) {
+				d.Issues = append(d.Issues, msg)
+			}
+		}
 	}
 }
 
@@ -410,6 +470,9 @@ type confirmRow struct {
 	Wasted       *int    `json:"wasted"`
 	Stockout     *bool   `json:"stockout"`
 	Note         *string `json:"note"`
+	// Menu baru (bila menu_id kosong): dibuat saat konfirmasi beserta kategorinya.
+	NewMenuName string `json:"new_menu_name"`
+	Category    string `json:"category"`
 }
 
 type confirmReq struct {
@@ -454,13 +517,24 @@ func (h *Handler) Confirm(c *gin.Context) {
 	fields := map[string]string{}
 	inputs := make([]history.Input, len(req.Rows))
 	seen := map[string]int{}
+	newMenus := []menu.NewMenu{}
+	newOf := map[int]string{} // indeks baris -> Key menu baru
 	for i, r := range req.Rows {
 		in := history.Input{MenuID: r.MenuID, BusinessDate: r.BusinessDate, Produced: r.Produced, Sold: r.Sold, Wasted: r.Wasted,
 			Stockout: r.Stockout, Note: r.Note}
+		if r.MenuID == "" && r.NewMenuName != "" {
+			if n := menu.CleanName(r.NewMenuName); n != "" {
+				newMenus = append(newMenus, menu.NewMenu{Name: n, Category: r.Category})
+				newOf[i] = menu.Key(n)
+				in.MenuID = "new:" + menu.Key(n) // sementara, untuk validasi
+			} else {
+				fields[fmt.Sprintf("rows[%d].new_menu_name", i)] = "Nama menu baru tidak valid (maks. 80 karakter)."
+			}
+		}
 		for k, v := range history.Validate(&in, today) {
 			fields[fmt.Sprintf("rows[%d].%s", i, k)] = v
 		}
-		if r.MenuID != "" {
+		if _, isNew := newOf[i]; r.MenuID != "" && !isNew {
 			if _, ok := res.ByID(r.MenuID); !ok {
 				fields[fmt.Sprintf("rows[%d].menu_id", i)] = "Menu tidak ditemukan di toko ini."
 			}
@@ -526,7 +600,7 @@ func (h *Handler) Confirm(c *gin.Context) {
 		}
 	}
 
-	var created, replaced, skipped int
+	var created, replaced, skipped, menusCreated int
 	err = pgx.BeginFunc(c, h.Pool, func(tx pgx.Tx) error {
 		var status string
 		if err := tx.QueryRow(c, `SELECT status FROM ledger_scans WHERE id=$1 AND store_id=$2 FOR UPDATE`, scan.ID, t.StoreID).Scan(&status); err != nil {
@@ -534,6 +608,16 @@ func (h *Handler) Confirm(c *gin.Context) {
 		}
 		if status != "needs_review" {
 			return httpx.Conflict("SCAN_NOT_REVIEWABLE", "Scan ini sudah diproses.")
+		}
+		if len(newMenus) > 0 {
+			made, err := menu.EnsureMenus(c, tx, t.StoreID, newMenus)
+			if err != nil {
+				return err
+			}
+			menusCreated = made.MenusCreated
+			for i, k := range newOf {
+				inputs[i].MenuID = made.IDs[k]
+			}
 		}
 		for _, in := range inputs {
 			var exists bool
@@ -560,14 +644,14 @@ func (h *Handler) Confirm(c *gin.Context) {
 			return err
 		}
 		return audit.Log(c, tx, t.StoreID, t.UserID, "ledger_scan.confirm", map[string]any{
-			"scan_id": scan.ID, "created": created, "replaced": replaced, "skipped": skipped,
+			"scan_id": scan.ID, "created": created, "replaced": replaced, "skipped": skipped, "menus_created": menusCreated,
 		})
 	})
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"scan_id": scan.ID, "created": created, "replaced": replaced, "skipped": skipped})
+	c.JSON(http.StatusOK, gin.H{"scan_id": scan.ID, "created": created, "replaced": replaced, "skipped": skipped, "menus_created": menusCreated})
 }
 
 // Discard membuang draft scan dan menghapus fotonya.

@@ -18,12 +18,12 @@ const rows = [
         <span v-for="l in lines" :key="l" class="hw">{{ l }}</span>
       </div>
       <i class="beam" aria-hidden="true" />
-      <span class="badge">Membaca tulisan…</span>
+      <span class="sbadge">Membaca tulisan…</span>
     </div>
     <div class="list">
       <div class="lh"><b>Hasil terbaca</b><small>3 baris</small></div>
       <div v-for="r in rows" :key="r.n" class="item">
-        <span class="dot" :class="{ warn: !r.ok }" />
+        <span class="sdot" :class="{ warn: !r.ok }" />
         <div><b>{{ r.n }}</b><small>{{ r.v }}</small></div>
         <span class="st" :class="{ warn: !r.ok }">{{ r.ok ? 'Cocok' : 'Cek lagi' }}</span>
       </div>
@@ -45,7 +45,7 @@ const rows = [
 .hw { font-family: 'Segoe Print', 'Comic Sans MS', cursive; color: #22385e; font-size: 0.9em; line-height: 1.72em; }
 .date { font-family: 'Segoe Print', 'Comic Sans MS', cursive; font-style: normal; color: #9b2f2f; font-size: 0.78em; }
 .beam { position: absolute; left: 0; right: 0; height: 2.4em; top: 0; background: linear-gradient(180deg, transparent, rgba(232, 116, 59, 0.45), transparent); border-bottom: 2px solid var(--accent); animation: scan 2.6s ease-in-out infinite; }
-.badge { position: absolute; left: 50%; bottom: 0.6em; transform: translateX(-50%); background: rgba(24, 35, 30, 0.82); color: #fff; font-size: 0.7em; font-weight: 700; padding: 0.3em 0.8em; border-radius: 99px; white-space: nowrap; }
+.sbadge { position: absolute; left: 50%; bottom: 0.6em; transform: translateX(-50%); background: rgba(24, 35, 30, 0.82); color: #fff; font-size: 0.7em; font-weight: 700; padding: 0.3em 0.8em; border-radius: 99px; white-space: nowrap; }
 @keyframes scan { 0%, 100% { transform: translateY(-1.2em); } 50% { transform: translateY(10.6em); } }
 @media (prefers-reduced-motion: reduce) { .beam { animation: none; top: 45%; } }
 .list { background: #fff; border: 1px solid var(--line); border-radius: 1.1em; padding: 0.6em 0.7em; display: flex; flex-direction: column; gap: 0.45em; }
@@ -54,9 +54,9 @@ const rows = [
 .item { display: flex; align-items: center; gap: 0.55em; }
 .item div { flex: 1; display: flex; flex-direction: column; line-height: 1.25; }
 .item b { font-size: 0.85em; } .item small { font-size: 0.7em; color: var(--muted); }
-.dot { width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--brand); }
+.sdot { width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--brand); }
 .st { font-size: 0.66em; font-weight: 700; padding: 0.2em 0.6em; border-radius: 99px; background: var(--brand-50); color: var(--brand-700); }
-.dot.warn { background: var(--warn); }
+.sdot.warn { background: var(--warn); }
 .st.warn { background: var(--warn-50); color: #8f5d0f; }
 .save { margin-top: auto; text-align: center; background: var(--brand); color: #fff; font-weight: 700; padding: 0.8em; border-radius: 0.9em; font-size: 0.9em; }
 </style>

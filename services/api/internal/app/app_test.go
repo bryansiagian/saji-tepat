@@ -203,7 +203,7 @@ func TestEndToEnd(t *testing.T) {
 	// CSV: preview tidak menulis; duplikat; menu tak dikenal; commit idempoten
 	csv := fmt.Sprintf("tanggal;menu;terjual;diproduksi\n%s;NG;41;\n%s;Nasi Goreng;33;35\n%s;Bakso;10;\n%s;Nasi Goreng;50;40\n",
 		ds(1), ds(12), ds(12), ds(13))
-	code, body = a.upload("/api/v1/imports/csv/preview", "file", "riwayat.csv", []byte(csv), nil)
+	code, body = a.upload("/api/v1/imports/csv/preview", "file", "riwayat.csv", []byte(csv), map[string]string{"auto_menus": "false"})
 	expect(t, code, 200, body, "csv preview")
 	sum := body["summary"].(map[string]any)
 	if sum["valid"].(float64) != 2 || sum["invalid"].(float64) != 2 || sum["duplicates"].(float64) != 1 {
@@ -443,4 +443,81 @@ func TestRegisterOTPTooManyAttempts(t *testing.T) {
 	code, body = anon.do("POST", "/api/v1/auth/register", map[string]any{
 		"name": "x", "email": email, "password": "rahasia123", "store_name": "x", "otp": good})
 	expect(t, code, 422, body, "kode benar pun ditolak setelah 5x salah")
+}
+
+// CSV dengan kolom acak & judul tidak standar + menu belum terdaftar → kolom dikenali dari isi,
+// menu & kategori dibuat otomatis saat Simpan (tanpa AI: memakai aturan kata kunci).
+func TestImportAutoMenusAndColumns(t *testing.T) {
+	h := setup(t)
+	a := register(t, h, "auto@contoh.id")
+	tz := tenant.Tenant{StoreTZ: "Asia/Jakarta"}
+	today := tz.Today()
+	ds := func(back int) string { return today.AddDate(0, 0, -back).Format("02/01/2006") }
+
+	code, body := a.do("POST", "/api/v1/menu-categories", map[string]any{"name": "Minuman"})
+	expect(t, code, 201, body, "kategori minuman")
+
+	// Urutan kolom acak, judul kolom tidak dikenali alias: A=buang, B=menu, C=masak?, D=tgl, E=laku
+	csv := "kolom_a,kolom_b,kolom_c,kolom_d,kolom_e\n" +
+		"1,Es Teh Manis,80," + ds(2) + ",74\n" +
+		"2,Ayam Geprek,40," + ds(1) + ",37\n" +
+		"0,Ayam Geprek,40," + ds(2) + ",40\n" +
+		"3,es teh manis,85," + ds(1) + ",79\n"
+	code, body = a.upload("/api/v1/imports/csv/preview", "file", "acak.csv", []byte(csv), nil)
+	expect(t, code, 200, body, "preview kolom acak")
+	m := body["mapping"].(map[string]any)
+	want := map[string]string{"business_date": "kolom_d", "menu_name": "kolom_b", "produced": "kolom_c", "sold": "kolom_e", "wasted": "kolom_a"}
+	for k, v := range want {
+		if m[k] != v {
+			t.Fatalf("mapping %s = %v, harap %s (semua: %v)", k, m[k], v, m)
+		}
+	}
+	if s := body["summary"].(map[string]any); s["valid"].(float64) != 4 || s["invalid"].(float64) != 0 {
+		t.Fatalf("summary: %v / rows: %v", s, body["rows"])
+	}
+	nm := body["new_menus"].([]any)
+	if len(nm) != 2 {
+		t.Fatalf("new_menus: %v", nm)
+	}
+	cats := map[string]string{}
+	for _, x := range nm {
+		mm := x.(map[string]any)
+		cats[mm["name"].(string)] = mm["category"].(string)
+	}
+	if cats["Es Teh Manis"] != "Minuman" || cats["Ayam Geprek"] != "Makanan" {
+		t.Fatalf("kategori saran: %v", cats)
+	}
+	// Baris ditampilkan urut tanggal walau file acak.
+	rows := body["rows"].([]any)
+	first := rows[0].(map[string]any)["parsed"].(map[string]any)["business_date"].(string)
+	last := rows[len(rows)-1].(map[string]any)["parsed"].(map[string]any)["business_date"].(string)
+	if first > last {
+		t.Fatalf("baris tidak urut: %s .. %s", first, last)
+	}
+
+	// Pratinjau tidak menulis apa pun.
+	code, body2 := a.do("GET", "/api/v1/menus", nil)
+	expect(t, code, 200, body2, "menu sebelum simpan")
+	if n := len(body2["menus"].([]any)); n != 0 {
+		t.Fatalf("pratinjau tidak boleh membuat menu, ada %d", n)
+	}
+
+	// Penjual mengganti kategori Ayam Geprek → "Lauk" (kategori baru).
+	code, body = a.do("POST", "/api/v1/imports/"+body["import_id"].(string)+"/commit", map[string]any{
+		"new_menus": []map[string]any{{"name": "Ayam Geprek", "category": "Lauk"}}})
+	expect(t, code, 200, body, "commit auto menu")
+	s := body["summary"].(map[string]any)
+	if s["created"].(float64) != 4 || s["menus_created"].(float64) != 2 || s["categories_created"].(float64) != 1 {
+		t.Fatalf("commit summary: %v", s)
+	}
+	code, body2 = a.do("GET", "/api/v1/menus", nil)
+	expect(t, code, 200, body2, "menu setelah simpan")
+	got := map[string]any{}
+	for _, x := range body2["menus"].([]any) {
+		mm := x.(map[string]any)
+		got[mm["name"].(string)] = mm["category_name"]
+	}
+	if got["Es Teh Manis"] != "Minuman" || got["Ayam Geprek"] != "Lauk" {
+		t.Fatalf("menu dibuat: %v", got)
+	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/sajitepat/api/internal/ai"
 	"github.com/sajitepat/api/internal/audit"
 	"github.com/sajitepat/api/internal/history"
 	"github.com/sajitepat/api/internal/httpx"
@@ -25,6 +26,14 @@ import (
 type Handler struct {
 	Pool     *pgxpool.Pool
 	MaxBytes int64
+	// AI menebak kategori menu baru & mengenali kolom yang tidak standar (nil = hanya aturan).
+	AI *ai.Assistant
+}
+
+// stagedInput adalah baris valid di staging. NewMenu terisi bila menunya akan dibuat saat Simpan.
+type stagedInput struct {
+	history.Input
+	NewMenu string `json:"new_menu,omitempty"`
 }
 
 type RowError struct {
@@ -37,6 +46,7 @@ type PreviewRow struct {
 	Raw       map[string]string `json:"raw"`
 	Parsed    *history.Input    `json:"parsed"`
 	MenuName  string            `json:"menu_name"`
+	NewMenu   bool              `json:"new_menu"` // menu belum terdaftar, akan dibuat saat Simpan
 	Errors    []RowError        `json:"errors"`
 	Duplicate bool              `json:"duplicate"`
 }
@@ -49,6 +59,9 @@ type Summary struct {
 	Created    int `json:"created,omitempty"`
 	Replaced   int `json:"replaced,omitempty"`
 	Skipped    int `json:"skipped,omitempty"`
+	// Diisi saat commit: menu & kategori yang dibuat otomatis.
+	MenusCreated      int `json:"menus_created,omitempty"`
+	CategoriesCreated int `json:"categories_created,omitempty"`
 }
 
 type PreviewResponse struct {
@@ -58,7 +71,13 @@ type PreviewResponse struct {
 	Mapping       map[string]string `json:"mapping"`
 	MissingFields []string          `json:"missing_fields"`
 	UnknownMenus  []string          `json:"unknown_menus"`
-	Rows          []PreviewRow      `json:"rows"`
+	// NewMenus: menu yang akan ditambahkan otomatis beserta saran kategorinya.
+	NewMenus []menu.NewMenu `json:"new_menus"`
+	// AutoMapped: field yang kolomnya dikenali dari isi/AI (bukan dari judul kolom standar).
+	AutoMapped []string `json:"auto_mapped"`
+	// AISource: "agy"/"gemini" bila AI dipakai, "aturan" bila memakai aturan kata kunci.
+	AISource string       `json:"ai_source"`
+	Rows     []PreviewRow `json:"rows"`
 	Summary       Summary           `json:"summary"`
 }
 
@@ -126,8 +145,48 @@ func (h *Handler) Preview(c *gin.Context) {
 		}
 	}
 
+	userMapped := c.PostForm("mapping") != ""
+	aiSource := ""
+	autoMapped := []string{}
+	if !userMapped {
+		before := map[string]bool{}
+		for k := range mapping {
+			before[k] = true
+		}
+		// Judul kolom tidak standar: minta AI dulu (bila aktif), lalu tebak dari isi kolom.
+		missingReq := false
+		for _, f := range Required {
+			if _, ok := mapping[f]; !ok {
+				missingReq = true
+			}
+		}
+		if missingReq && h.AI != nil && h.AI.Provider != nil {
+			sample := table.Rows[:min(len(table.Rows), 8)]
+			if got, src := h.AI.MapColumns(c, table.Headers, sample); got != nil {
+				used := map[string]bool{}
+				for _, v := range mapping {
+					used[v] = true
+				}
+				for k, v := range got {
+					if _, ok := mapping[k]; !ok && !used[v] {
+						mapping[k] = v
+						used[v] = true
+					}
+				}
+				aiSource = src
+			}
+		}
+		mapping = InferMapping(table, mapping)
+		for _, f := range Fields {
+			if _, ok := mapping[f]; ok && !before[f] {
+				autoMapped = append(autoMapped, f)
+			}
+		}
+	}
+	autoMenus := c.PostForm("auto_menus") != "false"
+
 	resp := PreviewResponse{Filename: filepath.Base(fh.Filename), Headers: table.Headers, Mapping: mapping,
-		MissingFields: []string{}, UnknownMenus: []string{}, Rows: []PreviewRow{}}
+		MissingFields: []string{}, UnknownMenus: []string{}, NewMenus: []menu.NewMenu{}, AutoMapped: autoMapped, Rows: []PreviewRow{}}
 	for _, f := range Required {
 		if _, ok := mapping[f]; !ok {
 			resp.MissingFields = append(resp.MissingFields, f)
@@ -160,6 +219,9 @@ func (h *Handler) Preview(c *gin.Context) {
 		return ""
 	}
 	unknown := map[string]bool{}
+	newMenus := map[string]string{} // Key -> nama (ejaan pertama yang ditemui)
+	var newOrder []string
+	newMenuOf := map[int]string{} // nomor baris -> nama menu baru
 	seen := map[string]int{}
 	for i, rec := range table.Rows {
 		row := PreviewRow{RowNumber: i + 2, Raw: map[string]string{}, Errors: []RowError{}}
@@ -189,6 +251,17 @@ func (h *Handler) Preview(c *gin.Context) {
 		} else if ref, ok := res.Resolve(row.MenuName); ok {
 			in.MenuID = ref.ID
 			row.MenuName = ref.Name
+		} else if name := menu.CleanName(row.MenuName); autoMenus && name != "" {
+			// Menu belum terdaftar: akan dibuat otomatis saat Simpan (kategori disarankan AI).
+			k := menu.Key(name)
+			if _, ok := newMenus[k]; !ok {
+				newMenus[k] = name
+				newOrder = append(newOrder, k)
+			}
+			row.MenuName = newMenus[k]
+			row.NewMenu = true
+			newMenuOf[row.RowNumber] = row.MenuName
+			in.MenuID = "new:" + k // penanda sementara untuk validasi & deteksi duplikat
 		} else {
 			unknown[row.MenuName] = true
 			addErr("menu_name", fmt.Sprintf("Menu \"%s\" belum terdaftar. Tambahkan menu atau alias terlebih dahulu.", row.MenuName))
@@ -232,10 +305,57 @@ func (h *Handler) Preview(c *gin.Context) {
 			}
 		}
 		if len(row.Errors) == 0 {
+			if row.NewMenu {
+				in.MenuID = ""
+			}
 			row.Parsed = &in
 		}
 		resp.Rows = append(resp.Rows, row)
 	}
+	// Tampilkan rapi: urut tanggal lalu nama menu, walau isi file acak.
+	sort.SliceStable(resp.Rows, func(i, j int) bool {
+		a, b := resp.Rows[i], resp.Rows[j]
+		da, db := "", ""
+		if a.Parsed != nil {
+			da = a.Parsed.BusinessDate
+		}
+		if b.Parsed != nil {
+			db = b.Parsed.BusinessDate
+		}
+		if (da == "") != (db == "") {
+			return da == "" // baris bermasalah di atas agar mudah dicek
+		}
+		if da != db {
+			return da < db
+		}
+		return strings.ToLower(a.MenuName) < strings.ToLower(b.MenuName)
+	})
+	if len(newOrder) > 0 {
+		names := make([]string, 0, len(newOrder))
+		for _, k := range newOrder {
+			names = append(names, newMenus[k])
+		}
+		existingCats, err := menu.CategoryNames(c, h.Pool, t.StoreID)
+		if err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+		cats, src := h.AI.Categorize(c, names, existingCats)
+		if aiSource == "" || src != ai.SourceRules {
+			aiSource = src
+		}
+		for _, n := range names {
+			cat := cats[n]
+			exists := false
+			for _, e := range existingCats {
+				if strings.EqualFold(e, cat) {
+					exists = true
+				}
+			}
+			resp.NewMenus = append(resp.NewMenus, menu.NewMenu{Name: n, Category: cat, CategoryExists: exists})
+		}
+	}
+	resp.AISource = aiSource
 	for _, r := range resp.Rows {
 		resp.Summary.Total++
 		if len(r.Errors) > 0 {
@@ -254,9 +374,10 @@ func (h *Handler) Preview(c *gin.Context) {
 
 	mapJSON, _ := json.Marshal(mapping)
 	sumJSON, _ := json.Marshal(resp.Summary)
+	newJSON, _ := json.Marshal(resp.NewMenus)
 	err = pgx.BeginFunc(c, h.Pool, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(c, `INSERT INTO imports (store_id, type, status, filename, mapping, summary, created_by)
-			VALUES ($1,'csv','preview',$2,$3,$4,$5) RETURNING id`, t.StoreID, resp.Filename, mapJSON, sumJSON, t.UserID).
+		if err := tx.QueryRow(c, `INSERT INTO imports (store_id, type, status, filename, mapping, summary, created_by, new_menus)
+			VALUES ($1,'csv','preview',$2,$3,$4,$5,$6) RETURNING id`, t.StoreID, resp.Filename, mapJSON, sumJSON, t.UserID, newJSON).
 			Scan(&resp.ImportID); err != nil {
 			return err
 		}
@@ -265,7 +386,7 @@ func (h *Handler) Preview(c *gin.Context) {
 			raw, _ := json.Marshal(r.Raw)
 			var parsed []byte
 			if r.Parsed != nil {
-				parsed, _ = json.Marshal(r.Parsed)
+				parsed, _ = json.Marshal(stagedInput{Input: *r.Parsed, NewMenu: newMenuOf[r.RowNumber]})
 			}
 			errs, _ := json.Marshal(r.Errors)
 			batch.Queue(`INSERT INTO import_rows (import_id, row_number, raw, parsed, errors, duplicate) VALUES ($1,$2,$3,$4,$5,$6)`,
@@ -282,6 +403,8 @@ func (h *Handler) Preview(c *gin.Context) {
 
 type commitReq struct {
 	DuplicateAction string `json:"duplicate_action"` // skip | replace
+	// NewMenus: kategori final pilihan penjual untuk menu baru (opsional; default saran pratinjau).
+	NewMenus []menu.NewMenu `json:"new_menus"`
 }
 
 // Commit menyimpan baris valid. Idempoten: commit kedua mengembalikan ringkasan yang sama.
@@ -304,9 +427,9 @@ func (h *Handler) Commit(c *gin.Context) {
 	var alreadyDone bool
 	err := pgx.BeginFunc(c, h.Pool, func(tx pgx.Tx) error {
 		var status string
-		var sumRaw []byte
-		err := tx.QueryRow(c, `SELECT status, summary FROM imports WHERE id=$1 AND store_id=$2 FOR UPDATE`, importID, t.StoreID).
-			Scan(&status, &sumRaw)
+		var sumRaw, newRaw []byte
+		err := tx.QueryRow(c, `SELECT status, summary, new_menus FROM imports WHERE id=$1 AND store_id=$2 FOR UPDATE`, importID, t.StoreID).
+			Scan(&status, &sumRaw, &newRaw)
 		if errors.Is(err, pgx.ErrNoRows) || menu.IsInvalidUUID(err) {
 			return httpx.NotFound("Impor tidak ditemukan.")
 		}
@@ -321,6 +444,23 @@ func (h *Handler) Commit(c *gin.Context) {
 		case "cancelled":
 			return httpx.Conflict("IMPORT_CANCELLED", "Impor ini sudah dibatalkan. Unggah ulang file.")
 		}
+		// Buat menu & kategori baru (kategori boleh diubah penjual sebelum Simpan).
+		var planned []menu.NewMenu
+		_ = json.Unmarshal(newRaw, &planned)
+		override := map[string]string{}
+		for _, nm := range req.NewMenus {
+			override[menu.Key(nm.Name)] = nm.Category
+		}
+		for i := range planned {
+			if cat, ok := override[menu.Key(planned[i].Name)]; ok {
+				planned[i].Category = cat
+			}
+		}
+		created, err := menu.EnsureMenus(c, tx, t.StoreID, planned)
+		if err != nil {
+			return err
+		}
+		sum.MenusCreated, sum.CategoriesCreated = created.MenusCreated, created.CategoriesCreated
 		res, err := menu.LoadResolver(c, tx, t.StoreID)
 		if err != nil {
 			return err
@@ -336,12 +476,15 @@ func (h *Handler) Commit(c *gin.Context) {
 				rows.Close()
 				return err
 			}
-			var in history.Input
-			if err := json.Unmarshal(raw, &in); err != nil {
+			var st stagedInput
+			if err := json.Unmarshal(raw, &st); err != nil {
 				rows.Close()
 				return err
 			}
-			inputs = append(inputs, in)
+			if st.NewMenu != "" {
+				st.MenuID = created.IDs[menu.Key(st.NewMenu)]
+			}
+			inputs = append(inputs, st.Input)
 		}
 		rows.Close()
 		if len(inputs) == 0 {
@@ -381,7 +524,7 @@ func (h *Handler) Commit(c *gin.Context) {
 		}
 		return audit.Log(c, tx, t.StoreID, t.UserID, "import.commit", map[string]any{
 			"import_id": importID, "created": sum.Created, "replaced": sum.Replaced, "skipped": sum.Skipped,
-			"duplicate_action": req.DuplicateAction,
+			"duplicate_action": req.DuplicateAction, "menus_created": sum.MenusCreated, "categories_created": sum.CategoriesCreated,
 		})
 	})
 	if err != nil {
