@@ -4,6 +4,7 @@ import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
+import '../../widgets/category_chips.dart';
 import '../../widgets/common.dart';
 
 /// Rencana produksi: pilih tanggal → pilih menu → setujui atau ubah rekomendasi.
@@ -17,6 +18,7 @@ class _PlanScreenState extends State<PlanScreen> {
   String _date = todayStore();
   List<Recommendation>? _items;
   String? _selected;
+  String _cat = '';
   String? _error;
   bool _loading = true;
 
@@ -36,9 +38,8 @@ class _PlanScreenState extends State<PlanScreen> {
       final items = (r['items'] as List).map((e) => Recommendation.fromJson(e)).toList();
       setState(() {
         _items = items;
-        if (_selected == null || !items.any((i) => i.id == _selected)) {
-          _selected = items.isEmpty ? null : (items.firstWhere((i) => !i.decided, orElse: () => items.first)).id;
-        }
+        if (_cat.isNotEmpty && !items.any((i) => matchesCategory(_cat, i.categoryId))) _cat = '';
+        _ensureSelection();
       });
     } catch (e) {
       setState(() => _error = errMsg(e));
@@ -46,6 +47,21 @@ class _PlanScreenState extends State<PlanScreen> {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  List<Recommendation> get _shown => (_items ?? []).where((i) => matchesCategory(_cat, i.categoryId)).toList();
+
+  /// Pastikan menu terpilih ada di filter aktif; utamakan yang belum diputuskan.
+  void _ensureSelection() {
+    final shown = _shown;
+    if (_selected == null || !shown.any((i) => i.id == _selected)) {
+      _selected = shown.isEmpty ? null : (shown.firstWhere((i) => !i.decided, orElse: () => shown.first)).id;
+    }
+  }
+
+  void _setCat(String c) => setState(() {
+        _cat = c;
+        _ensureSelection();
+      });
 
   void _setDate(String d) {
     setState(() {
@@ -59,7 +75,7 @@ class _PlanScreenState extends State<PlanScreen> {
     setState(() {
       _items = [for (final x in _items!) x.id == r.id ? r : x];
       // Lanjut otomatis ke menu berikutnya yang belum diputuskan.
-      final next = _items!.where((i) => !i.decided).toList();
+      final next = _shown.where((i) => !i.decided).toList();
       if (next.isNotEmpty) _selected = next.first.id;
     });
   }
@@ -70,7 +86,14 @@ class _PlanScreenState extends State<PlanScreen> {
     final items = _items ?? [];
     final total = items.fold<int>(0, (a, i) => a + (i.finalQuantity ?? i.recommended ?? 0));
     final decided = items.where((i) => i.decided).length;
-    final sel = items.where((i) => i.id == _selected).firstOrNull;
+    final shown = _shown;
+    final sel = shown.where((i) => i.id == _selected).firstOrNull;
+    // Item dari API sudah urut per kategori, jadi urutan kemunculan = urutan kategori.
+    final cats = <(String, String)>[];
+    for (final i in items) {
+      if (i.categoryId != null && !cats.any((c) => c.$1 == i.categoryId)) cats.add((i.categoryId!, i.categoryName ?? ''));
+    }
+    final catOpts = categoryOptions(cats, items, (Recommendation i) => i.categoryId);
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -93,7 +116,11 @@ class _PlanScreenState extends State<PlanScreen> {
             if (items.isNotEmpty) ...[
               _Progress(decided: decided, total: items.length),
               const SizedBox(height: 14),
-              _MenuChips(items: items, selected: _selected, onPick: (id) => setState(() => _selected = id)),
+              if (catOpts.isNotEmpty) ...[
+                CategoryChips(options: catOpts, selected: _cat, onPick: _setCat),
+                const SizedBox(height: 10),
+              ],
+              _MenuChips(items: shown, selected: _selected, onPick: (id) => setState(() => _selected = id)),
               const SizedBox(height: 16),
             ],
             if (_loading && _items == null)

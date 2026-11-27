@@ -15,13 +15,21 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final _name = TextEditingController(text: ref.read(sessionProvider).store?.name ?? '');
-  late double _buffer = (ref.read(sessionProvider).store?.bufferPercent ?? 0).toDouble();
+  late double _buffer = (ref.read(sessionProvider).store?.bufferPercent ?? 5).toDouble();
+  late String _tz = ref.read(sessionProvider).store?.timezone ?? 'Asia/Jakarta';
+
+  /// Zona waktu menentukan tanggal "hari ini" untuk rekap & rencana (bukan untuk menampilkan jam).
+  static const _zones = {
+    'Asia/Jakarta': 'WIB (Jawa, Sumatra, Kalbar, Kalteng)',
+    'Asia/Makassar': 'WITA (Bali, Nusa Tenggara, Sulawesi, Kalsel/Kaltim/Kaltara)',
+    'Asia/Jayapura': 'WIT (Maluku, Papua)',
+  };
   bool _busy = false;
 
   Future<void> _save() async {
     setState(() => _busy = true);
     try {
-      await ref.read(sessionProvider.notifier).updateStore({'name': _name.text.trim(), 'buffer_percent': _buffer.round()});
+      await ref.read(sessionProvider.notifier).updateStore({'name': _name.text.trim(), 'buffer_percent': _buffer.round(), 'timezone': _tz});
       if (mounted) showSnack(context, 'Pengaturan disimpan.');
     } catch (e) {
       if (mounted) showSnack(context, errMsg(e), error: true);
@@ -66,6 +74,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Slider(value: _buffer, min: 0, max: 30, divisions: 30, onChanged: (v) => setState(() => _buffer = v)),
             Text('Estimasi 40 porsi → disarankan ${(40 * (1 + _buffer / 100)).ceil()} porsi',
                 style: const TextStyle(color: AppColors.accent700, fontSize: 12.5, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            const Text('Porsi tambahan di atas estimasi agar tidak cepat kehabisan. 0% = tanpa cadangan.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            const SizedBox(height: 16),
+            const FieldLabel('Zona waktu toko'),
+            DropdownButtonFormField<String>(
+              initialValue: _tz,
+              isExpanded: true,
+              items: [
+                for (final e in _zones.entries) DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
+                if (!_zones.containsKey(_tz)) DropdownMenuItem(value: _tz, child: Text(_tz)),
+              ],
+              onChanged: (v) => setState(() => _tz = v ?? _tz),
+            ),
+            const SizedBox(height: 4),
+            const Text('Menentukan pergantian tanggal untuk rekap harian & rencana produksi.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
             const SizedBox(height: 14),
             FilledButton(onPressed: _busy ? null : _save, child: const Text('Simpan')),
           ]),

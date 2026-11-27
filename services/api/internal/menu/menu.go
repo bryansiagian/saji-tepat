@@ -30,6 +30,8 @@ type Menu struct {
 	CostPerPortionIDR *int64    `json:"cost_per_portion_idr"`
 	Capacity          *int      `json:"capacity"`
 	Active            bool      `json:"active"`
+	CategoryID        *string   `json:"category_id"`
+	CategoryName      *string   `json:"category_name"`
 	Aliases           []Alias   `json:"aliases"`
 	RecordCount       int       `json:"record_count"`
 	CreatedAt         time.Time `json:"created_at"`
@@ -43,10 +45,12 @@ type Alias struct {
 }
 
 const cols = `m.id, m.name, m.unit, m.price_idr, m.cost_per_portion_idr, m.capacity, m.active, m.created_at, m.updated_at,
-	(SELECT count(*) FROM daily_records d WHERE d.menu_id = m.id)`
+	(SELECT count(*) FROM daily_records d WHERE d.menu_id = m.id),
+	m.category_id, (SELECT k.name FROM menu_categories k WHERE k.id = m.category_id)`
 
 func scanMenu(row interface{ Scan(...any) error }, m *Menu) error {
-	return row.Scan(&m.ID, &m.Name, &m.Unit, &m.PriceIDR, &m.CostPerPortionIDR, &m.Capacity, &m.Active, &m.CreatedAt, &m.UpdatedAt, &m.RecordCount)
+	return row.Scan(&m.ID, &m.Name, &m.Unit, &m.PriceIDR, &m.CostPerPortionIDR, &m.Capacity, &m.Active, &m.CreatedAt, &m.UpdatedAt, &m.RecordCount,
+		&m.CategoryID, &m.CategoryName)
 }
 
 func (h *Handler) List(c *gin.Context) {
@@ -55,7 +59,8 @@ func (h *Handler) List(c *gin.Context) {
 	if c.Query("active") == "true" {
 		q += ` AND m.active`
 	}
-	q += ` ORDER BY m.active DESC, lower(m.name)`
+	// Urut per kategori (sesuai urutan yang diatur penjual), menu tanpa kategori paling akhir.
+	q += ` ORDER BY (SELECT k.sort_order FROM menu_categories k WHERE k.id = m.category_id) NULLS LAST, m.active DESC, lower(m.name)`
 	rows, err := h.Pool.Query(c, q, t.StoreID)
 	if err != nil {
 		httpx.Fail(c, err)
@@ -100,10 +105,29 @@ type menuReq struct {
 	CostPerPortionIDR *int64  `json:"cost_per_portion_idr"`
 	Capacity          *int    `json:"capacity"`
 	Active            *bool   `json:"active"`
+	CategoryID        *string `json:"category_id"`
 	// Clear* mengosongkan nilai opsional (karena null di JSON tidak dapat dibedakan dari "tidak dikirim").
 	ClearPrice    bool `json:"clear_price"`
 	ClearCost     bool `json:"clear_cost"`
 	ClearCapacity bool `json:"clear_capacity"`
+	ClearCategory bool `json:"clear_category"`
+}
+
+// checkCategory memastikan kategori (bila diisi) milik toko ini.
+func (h *Handler) checkCategory(c *gin.Context, storeID string, req *menuReq) error {
+	if req.CategoryID != nil && *req.CategoryID == "" {
+		req.CategoryID = nil
+		req.ClearCategory = true
+	}
+	if req.CategoryID == nil {
+		return nil
+	}
+	var ok bool
+	err := h.Pool.QueryRow(c, `SELECT EXISTS(SELECT 1 FROM menu_categories WHERE id=$1 AND store_id=$2)`, *req.CategoryID, storeID).Scan(&ok)
+	if isInvalidUUID(err) || err == nil && !ok {
+		return httpx.Validation("Kategori tidak ditemukan.", map[string]string{"category_id": "Pilih kategori yang tersedia."})
+	}
+	return err
 }
 
 func validate(req *menuReq, creating bool) map[string]string {
@@ -145,15 +169,19 @@ func (h *Handler) Create(c *gin.Context) {
 		httpx.Fail(c, httpx.Validation("Periksa kembali data menu.", f))
 		return
 	}
+	if err := h.checkCategory(c, t.StoreID, &req); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
 	active := true
 	if req.Active != nil {
 		active = *req.Active
 	}
 	var m Menu
 	err := scanMenu(h.Pool.QueryRow(c, `WITH m AS (
-			INSERT INTO menus (store_id, name, price_idr, cost_per_portion_idr, capacity, active)
-			VALUES ($1,$2,$3,$4,$5,$6) RETURNING *)
-		SELECT `+cols+` FROM m`, t.StoreID, *req.Name, req.PriceIDR, req.CostPerPortionIDR, req.Capacity, active), &m)
+			INSERT INTO menus (store_id, name, price_idr, cost_per_portion_idr, capacity, active, category_id)
+			VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *)
+		SELECT `+cols+` FROM m`, t.StoreID, *req.Name, req.PriceIDR, req.CostPerPortionIDR, req.Capacity, active, req.CategoryID), &m)
 	if duplicateName(err) {
 		httpx.Fail(c, httpx.Validation("Nama menu sudah ada.", map[string]string{"name": "Nama menu sudah dipakai di toko ini."}))
 		return
@@ -178,6 +206,10 @@ func (h *Handler) Patch(c *gin.Context) {
 		httpx.Fail(c, httpx.Validation("Periksa kembali data menu.", f))
 		return
 	}
+	if err := h.checkCategory(c, t.StoreID, &req); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
 	var m Menu
 	err := scanMenu(h.Pool.QueryRow(c, `WITH m AS (
 			UPDATE menus SET
@@ -186,10 +218,11 @@ func (h *Handler) Patch(c *gin.Context) {
 				cost_per_portion_idr = CASE WHEN $8 THEN NULL ELSE COALESCE($5, cost_per_portion_idr) END,
 				capacity = CASE WHEN $9 THEN NULL ELSE COALESCE($6, capacity) END,
 				active = COALESCE($10, active),
+				category_id = CASE WHEN $11 THEN NULL ELSE COALESCE($12::uuid, category_id) END,
 				updated_at = now()
 			WHERE id=$1 AND store_id=$2 RETURNING *)
 		SELECT `+cols+` FROM m`, c.Param("id"), t.StoreID, req.Name, req.PriceIDR, req.CostPerPortionIDR, req.Capacity,
-		req.ClearPrice, req.ClearCost, req.ClearCapacity, req.Active), &m)
+		req.ClearPrice, req.ClearCost, req.ClearCapacity, req.Active, req.ClearCategory, req.CategoryID), &m)
 	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
 		httpx.Fail(c, httpx.NotFound("Menu tidak ditemukan."))
 		return

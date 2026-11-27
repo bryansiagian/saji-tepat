@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LogIn } from 'lucide-vue-next'
 import AuthLayout from '../components/AuthLayout.vue'
+import PasswordInput from '../components/PasswordInput.vue'
 import { useAuth } from '../stores/auth'
 import { ApiError, errMsg } from '../api/client'
 
@@ -39,7 +40,7 @@ async function submit() {
       </div>
       <div class="field">
         <label for="pw">Kata sandi</label>
-        <input id="pw" v-model="password" class="input" type="password" autocomplete="current-password" required />
+        <PasswordInput id="pw" v-model="password" autocomplete="current-password" />
       </div>
       <div v-if="error" class="alert danger" role="alert">{{ error }}</div>
       <button class="btn btn-primary btn-block" :disabled="loading"><LogIn :size="18" /> {{ loading ? 'Memproses…' : 'Masuk' }}</button>

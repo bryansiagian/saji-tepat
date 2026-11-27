@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Plus, Pencil, Trash2, X, Tag, UtensilsCrossed, Save, Power, Wallet, Gauge, Info, Search } from 'lucide-vue-next'
+import { Plus, Pencil, Trash2, X, Tag, UtensilsCrossed, Save, Power, Wallet, Gauge, Info, Search, Layers, ArrowUp, ArrowDown, Check } from 'lucide-vue-next'
 import Modal from '../components/Modal.vue'
 import NumField from '../components/NumField.vue'
+import MoneyField from '../components/MoneyField.vue'
 import EmptyState from '../components/EmptyState.vue'
+import CategoryFilter from '../components/CategoryFilter.vue'
 import { api, ApiError, errMsg } from '../api/client'
-import type { Menu } from '../api/types'
+import type { Category, Menu } from '../api/types'
 import { useAuth } from '../stores/auth'
 import { idr } from '../lib/format'
 import { toast } from '../lib/toast'
@@ -13,7 +15,7 @@ import { toast } from '../lib/toast'
 const auth = useAuth()
 onMounted(() => auth.loadMenus())
 
-const form = reactive({ id: '', name: '', price: null as number | null, cost: null as number | null, capacity: null as number | null, active: true })
+const form = reactive({ id: '', name: '', category: '', price: null as number | null, cost: null as number | null, capacity: null as number | null, active: true })
 const formOpen = ref(false)
 const fields = ref<Record<string, string>>({})
 const saving = ref(false)
@@ -28,11 +30,13 @@ function margin(m: Menu) {
   return { value: v, pct: (v / m.price_idr) * 100, costPct: Math.min(100, (m.cost_per_portion_idr / m.price_idr) * 100) }
 }
 const q = ref('')
-/** Cari berdasarkan nama menu atau alias di buku catatan. */
+const cat = ref('')
+/** Cari berdasarkan nama menu atau alias di buku catatan, lalu saring per kategori. */
 const shownMenus = computed(() => {
   const t = q.value.trim().toLowerCase()
-  if (!t) return auth.menus
-  return auth.menus.filter((m) => m.name.toLowerCase().includes(t) || m.aliases.some((a) => a.alias.toLowerCase().includes(t)))
+  return auth.menus.filter((m) =>
+    (!cat.value || (cat.value === 'none' ? m.category_id === null : m.category_id === cat.value)) &&
+    (!t || m.name.toLowerCase().includes(t) || m.aliases.some((a) => a.alias.toLowerCase().includes(t))))
 })
 const activeCount = computed(() => auth.menus.filter((m) => m.active).length)
 const avgMargin = computed(() => {
@@ -42,12 +46,12 @@ const avgMargin = computed(() => {
 const missingCost = computed(() => auth.menus.filter((m) => m.active && m.cost_per_portion_idr === null).length)
 
 function openNew() {
-  Object.assign(form, { id: '', name: '', price: null, cost: null, capacity: null, active: true })
+  Object.assign(form, { id: '', name: '', category: cat.value && cat.value !== 'none' ? cat.value : '', price: null, cost: null, capacity: null, active: true })
   fields.value = {}
   formOpen.value = true
 }
 function openEdit(m: Menu) {
-  Object.assign(form, { id: m.id, name: m.name, price: m.price_idr, cost: m.cost_per_portion_idr, capacity: m.capacity, active: m.active })
+  Object.assign(form, { id: m.id, name: m.name, category: m.category_id ?? '', price: m.price_idr, cost: m.cost_per_portion_idr, capacity: m.capacity, active: m.active })
   fields.value = {}
   formOpen.value = true
 }
@@ -57,7 +61,7 @@ async function save() {
   fields.value = {}
   try {
     const body = {
-      name: form.name, price_idr: form.price, cost_per_portion_idr: form.cost, capacity: form.capacity, active: form.active,
+      name: form.name, category_id: form.category || null, clear_category: !form.category, price_idr: form.price, cost_per_portion_idr: form.cost, capacity: form.capacity, active: form.active,
       clear_price: form.price === null, clear_cost: form.cost === null, clear_capacity: form.capacity === null,
     }
     if (form.id) await api.patch(`/api/v1/menus/${form.id}`, body)
@@ -105,6 +109,75 @@ async function addAlias(m: Menu) {
     toast(e instanceof ApiError && e.fields.alias ? e.fields.alias : errMsg(e), 'error')
   }
 }
+/* ---- Kelola kategori ---- */
+const catOpen = ref(false)
+const newCat = ref('')
+const catErr = ref('')
+const editing = ref('')
+const editName = ref('')
+const catToDelete = ref<Category | null>(null)
+
+function catError(e: unknown) {
+  return e instanceof ApiError && e.fields.name ? e.fields.name : errMsg(e)
+}
+async function addCategory() {
+  const name = newCat.value.trim()
+  if (!name) return
+  catErr.value = ''
+  try {
+    await api.post('/api/v1/menu-categories', { name })
+    newCat.value = ''
+    await auth.loadMenus()
+  } catch (e) {
+    catErr.value = catError(e)
+  }
+}
+function startRename(c: Category) {
+  editing.value = c.id
+  editName.value = c.name
+  catErr.value = ''
+}
+async function rename(c: Category) {
+  const name = editName.value.trim()
+  if (!name || name === c.name) { editing.value = ''; return }
+  try {
+    await api.patch(`/api/v1/menu-categories/${c.id}`, { name })
+    editing.value = ''
+    await auth.loadMenus()
+  } catch (e) {
+    catErr.value = catError(e)
+  }
+}
+async function move(i: number, dir: -1 | 1) {
+  const ids = auth.categories.map((c) => c.id)
+  const j = i + dir
+  if (j < 0 || j >= ids.length) return
+  ;[ids[i], ids[j]] = [ids[j], ids[i]]
+  try {
+    await api.put('/api/v1/menu-categories/order', { ids })
+    await auth.loadMenus()
+  } catch (e) {
+    toast(errMsg(e), 'error')
+  }
+}
+async function removeCategory() {
+  if (!catToDelete.value) return
+  try {
+    await api.del(`/api/v1/menu-categories/${catToDelete.value.id}`)
+    if (cat.value === catToDelete.value.id) cat.value = ''
+    toast('Kategori dihapus. Menu di dalamnya tetap ada tanpa kategori.')
+    catToDelete.value = null
+    await auth.loadMenus()
+  } catch (e) {
+    toast(errMsg(e), 'error')
+  }
+}
+function closeCats() {
+  catOpen.value = false
+  editing.value = ''
+  catErr.value = ''
+}
+
 async function removeAlias(id: string) {
   try {
     await api.del(`/api/v1/menu-aliases/${id}`)
@@ -122,7 +195,10 @@ async function removeAlias(id: string) {
         <h1>Menu</h1>
         <p>Satuan dihitung per porsi. Biaya bahan dipakai untuk memperkirakan kerugian dari makanan terbuang.</p>
       </div>
-      <button class="btn btn-primary" @click="openNew"><Plus :size="17" /> Tambah menu</button>
+      <div class="row head-actions">
+        <button class="btn btn-ghost" @click="catOpen = true"><Layers :size="17" /> Kelola kategori</button>
+        <button class="btn btn-primary" @click="openNew"><Plus :size="17" /> Tambah menu</button>
+      </div>
     </div>
 
     <EmptyState v-if="!auth.menus.length" class="card" :icon="UtensilsCrossed" title="Belum ada menu" text="Tambahkan menu yang Anda jual setiap hari.">
@@ -145,7 +221,13 @@ async function removeAlias(id: string) {
         <input v-model="q" class="search-in" placeholder="Cari menu atau alias, mis. Nasi Goreng / NG" aria-label="Cari menu" />
         <button v-if="q" class="clear" aria-label="Hapus pencarian" @click="q = ''"><X :size="16" /></button>
       </div>
+      <CategoryFilter v-model="cat" :categories="auth.categories" :items="auth.menus" />
+      <div v-if="!auth.categories.length" class="cat-hint muted small">
+        <Layers :size="15" /> Kelompokkan menu (mis. Makanan, Minuman) agar mudah dicari dan diurutkan.
+        <button class="link" @click="catOpen = true">Buat kategori</button>
+      </div>
       <p v-if="q && !shownMenus.length" class="muted none">Tidak ada menu yang cocok dengan “{{ q }}”.</p>
+      <p v-else-if="cat && !shownMenus.length" class="muted none">Belum ada menu di kategori ini.</p>
 
       <div class="grid grid-3">
         <article v-for="(m, i) in shownMenus" :key="m.id" class="menu card" :class="{ off: !m.active }">
@@ -153,8 +235,11 @@ async function removeAlias(id: string) {
             <div class="mi" :class="i % 2 ? 'g' : 'o'">{{ initials(m.name) }}</div>
             <div class="mt">
               <h3>{{ m.name }}</h3>
-              <span class="badge" :class="m.active ? 'green' : ''">{{ m.active ? 'Aktif' : 'Nonaktif' }}</span>
-              <span class="muted small"> · {{ m.record_count }} rekap</span>
+              <div class="meta">
+                <span v-if="m.category_name" class="badge cat-badge">{{ m.category_name }}</span>
+                <span v-if="!m.active" class="badge">Nonaktif</span>
+                <span class="muted small">{{ m.record_count }} rekap</span>
+              </div>
             </div>
             <button class="btn btn-ghost btn-icon btn-sm" aria-label="Ubah" @click="openEdit(m)"><Pencil :size="15" /></button>
           </header>
@@ -200,9 +285,18 @@ async function removeAlias(id: string) {
           <input id="mn" v-model="form.name" class="input" :class="{ invalid: fields.name }" maxlength="80" required />
           <span v-if="fields.name" class="err">{{ fields.name }}</span>
         </div>
+        <div class="field">
+          <label for="mc">Kategori</label>
+          <select id="mc" v-model="form.category" class="input" :class="{ invalid: fields.category_id }">
+            <option value="">Tanpa kategori</option>
+            <option v-for="c in auth.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+          <span v-if="fields.category_id" class="err">{{ fields.category_id }}</span>
+          <span v-else-if="!auth.categories.length" class="hint">Belum ada kategori. Buat lewat tombol “Kelola kategori”.</span>
+        </div>
         <div class="grid grid-2">
-          <div class="field"><label>Harga jual (Rp)</label><NumField v-model="form.price" placeholder="opsional" :invalid="!!fields.price_idr" /></div>
-          <div class="field"><label>Biaya bahan/porsi (Rp)</label><NumField v-model="form.cost" placeholder="opsional" :invalid="!!fields.cost_per_portion_idr" /></div>
+          <div class="field"><label>Harga jual</label><MoneyField v-model="form.price" placeholder="opsional" :invalid="!!fields.price_idr" /></div>
+          <div class="field"><label>Biaya bahan/porsi</label><MoneyField v-model="form.cost" placeholder="opsional" :invalid="!!fields.cost_per_portion_idr" /></div>
         </div>
         <div class="field">
           <label>Kapasitas produksi per hari (porsi)</label>
@@ -214,6 +308,45 @@ async function removeAlias(id: string) {
       <template #footer>
         <button class="btn btn-ghost" @click="formOpen = false">Batal</button>
         <button class="btn btn-primary" :disabled="saving" @click="save"><Save :size="16" /> Simpan</button>
+      </template>
+    </Modal>
+
+    <Modal v-if="catOpen && !catToDelete" title="Kelola kategori" subtitle="Urutan di sini dipakai di daftar menu dan rencana produksi." @close="closeCats">
+      <form class="cat-add" @submit.prevent="addCategory">
+        <input v-model="newCat" class="input" placeholder="Nama kategori baru, mis. Minuman" maxlength="40" aria-label="Nama kategori baru" />
+        <button class="btn btn-primary" type="submit" :disabled="!newCat.trim()"><Plus :size="16" /> Tambah</button>
+      </form>
+      <p v-if="catErr" class="err">{{ catErr }}</p>
+      <p v-if="!auth.categories.length" class="muted small">Belum ada kategori.</p>
+      <ul v-else class="cat-list">
+        <li v-for="(c, i) in auth.categories" :key="c.id">
+          <div class="ord">
+            <button class="btn btn-ghost btn-icon btn-sm" :disabled="i === 0" :aria-label="`Naikkan ${c.name}`" @click="move(i, -1)"><ArrowUp :size="15" /></button>
+            <button class="btn btn-ghost btn-icon btn-sm" :disabled="i === auth.categories.length - 1" :aria-label="`Turunkan ${c.name}`" @click="move(i, 1)"><ArrowDown :size="15" /></button>
+          </div>
+          <form v-if="editing === c.id" class="cat-edit" @submit.prevent="rename(c)">
+            <input v-model="editName" class="input sm" maxlength="40" aria-label="Nama kategori" />
+            <button class="btn btn-primary btn-icon btn-sm" type="submit" aria-label="Simpan nama"><Check :size="15" /></button>
+            <button class="btn btn-ghost btn-icon btn-sm" type="button" aria-label="Batal" @click="editing = ''"><X :size="15" /></button>
+          </form>
+          <template v-else>
+            <div class="cat-name"><b>{{ c.name }}</b><small class="muted">{{ c.menu_count }} menu</small></div>
+            <button class="btn btn-ghost btn-icon btn-sm" :aria-label="`Ubah ${c.name}`" @click="startRename(c)"><Pencil :size="15" /></button>
+            <button class="btn btn-ghost btn-icon btn-sm danger-text" :aria-label="`Hapus ${c.name}`" @click="catToDelete = c"><Trash2 :size="15" /></button>
+          </template>
+        </li>
+      </ul>
+      <template #footer>
+        <button class="btn btn-primary" @click="closeCats">Selesai</button>
+      </template>
+    </Modal>
+
+    <Modal v-if="catToDelete" :title="`Hapus kategori ${catToDelete.name}?`" @close="catToDelete = null">
+      <p v-if="catToDelete.menu_count">{{ catToDelete.menu_count }} menu di kategori ini <b>tidak ikut terhapus</b>; menu tersebut menjadi tanpa kategori.</p>
+      <p v-else>Kategori ini belum dipakai menu mana pun.</p>
+      <template #footer>
+        <button class="btn btn-ghost" @click="catToDelete = null">Batal</button>
+        <button class="btn btn-danger" @click="removeCategory">Hapus</button>
       </template>
     </Modal>
 
@@ -285,4 +418,19 @@ dd { margin: 0; font-weight: 650; }
 .alias-add .input { width: 90px; height: 30px; font-size: 0.8rem; border-style: dashed; border-radius: 99px; }
 .menu footer { display: flex; justify-content: space-between; border-top: 1px solid var(--line-2); padding-top: 12px; margin-top: auto; }
 .danger-text { color: var(--danger); }
+.head-actions { gap: 10px; flex-wrap: wrap; }
+.cat-badge { background: var(--accent-50); color: var(--accent-700); }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cat-hint { display: flex; align-items: center; gap: 6px; margin: -6px 0 16px; flex-wrap: wrap; }
+.link { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--brand); cursor: pointer; }
+.link:hover { text-decoration: underline; }
+.cat-add { display: flex; gap: 8px; margin-bottom: 8px; }
+.cat-add .input { flex: 1; }
+.cat-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cat-list li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.ord { display: flex; gap: 2px; }
+.cat-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.cat-name small { font-size: 0.76rem; }
+.cat-edit { flex: 1; display: flex; gap: 6px; }
+.cat-edit .input { flex: 1; }
 </style>

@@ -35,8 +35,19 @@ class Alias {
         alias = j['alias'];
 }
 
+class MenuCategory {
+  final String id, name;
+  final int sortOrder, menuCount;
+  MenuCategory.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        name = j['name'],
+        sortOrder = _i(j['sort_order']) ?? 0,
+        menuCount = _i(j['menu_count']) ?? 0;
+}
+
 class Menu {
   final String id, name, unit;
+  final String? categoryId, categoryName;
   final int? priceIdr, costIdr, capacity;
   final bool active;
   final int recordCount;
@@ -50,6 +61,8 @@ class Menu {
         capacity = _i(j['capacity']),
         active = j['active'] == true,
         recordCount = _i(j['record_count']) ?? 0,
+        categoryId = j['category_id'],
+        categoryName = j['category_name'],
         aliases = _list(j['aliases'], Alias.fromJson);
 }
 
@@ -175,6 +188,7 @@ class Actual {
 
 class Recommendation {
   final String id, menuId, menuName, targetDate, method;
+  final String? categoryId, categoryName;
   final int? recommended, finalQuantity;
   final bool overridden;
   final String? overrideReason;
@@ -184,6 +198,8 @@ class Recommendation {
       : id = j['id'],
         menuId = j['menu_id'],
         menuName = j['menu_name'],
+        categoryId = j['category_id'],
+        categoryName = j['category_name'],
         targetDate = j['target_date'],
         method = j['method'],
         recommended = _i(j['recommended']),

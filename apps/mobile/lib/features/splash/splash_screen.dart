@@ -17,24 +17,35 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProviderStateMixin {
-  late final AnimationController _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+  late final AnimationController _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 3000));
+  static const double _logoSize = 150;
   late final AnimationController _loop = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
 
   Animation<double> _seg(double a, double b, [Curve c = Curves.easeOutCubic]) =>
       CurvedAnimation(parent: _intro, curve: Interval(a, b, curve: c));
 
-  late final _blobs = _seg(0.0, 0.45);
-  late final _logo = _seg(0.08, 0.5, Curves.elasticOut);
-  late final _name = _seg(0.38, 0.65);
-  late final _tag = _seg(0.55, 0.85);
-  late final _dots = _seg(0.75, 1.0);
+  // Urutan: piring muncul → tangan kiri → tangan kanan → tangan atas → logo utuh "berdenyut" sekali.
+  late final _blobs = _seg(0.0, 0.35);
+  late final _plate = _seg(0.02, 0.24, Curves.elasticOut);
+  late final _handL = _seg(0.20, 0.40, Curves.easeOutBack);
+  late final _handR = _seg(0.36, 0.56, Curves.easeOutBack);
+  late final _handT = _seg(0.52, 0.72, Curves.easeOutBack);
+  late final _settle = _seg(0.72, 0.84, Curves.easeInOut);
+  late final _name = _seg(0.76, 0.90);
+  late final _tag = _seg(0.84, 0.96);
+  late final _dots = _seg(0.90, 1.0);
 
   @override
   void initState() {
     super.initState();
     // Mulai setelah frame pertama tampil (splash sistem sudah hilang), agar animasi tidak "terlewat".
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      // Muat semua lapisan logo dulu agar tidak berkedip saat animasi.
+      await Future.wait([
+        for (final n in ['logo_plate', 'logo_hand_left', 'logo_hand_right', 'logo_hand_top', 'logo'])
+          precacheImage(AssetImage('assets/images/$n.png'), context),
+        Future<void>.delayed(const Duration(milliseconds: 250)),
+      ]);
       if (!mounted) return;
       await _intro.forward();
       await Future<void>.delayed(const Duration(milliseconds: 350));
@@ -62,11 +73,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: AppColors.brand700,
+        backgroundColor: Colors.white,
         body: Stack(children: [
-          // ---------- Lingkaran dekorasi (sama seperti halaman login) ----------
+          // ---------- Lingkaran dekorasi lembut (tidak mendominasi) ----------
           AnimatedBuilder(
             animation: _blobs,
             builder: (_, _) {
@@ -80,7 +91,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
                     child: Container(
                       width: 250,
                       height: 250,
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), shape: BoxShape.circle),
+                      decoration: const BoxDecoration(color: AppColors.brand50, shape: BoxShape.circle),
                     ),
                   ),
                 ),
@@ -92,7 +103,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
                     child: Container(
                       width: 160,
                       height: 160,
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04), shape: BoxShape.circle),
+                      decoration: const BoxDecoration(color: AppColors.accent50, shape: BoxShape.circle),
                     ),
                   ),
                 ),
@@ -102,7 +113,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
                   child: Container(
                     width: 92,
                     height: 92,
-                    decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: AppColors.accent.withValues(alpha: 0.18), shape: BoxShape.circle),
                   ),
                 ),
               ]);
@@ -112,46 +123,27 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
           Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               SizedBox(
-                width: 200,
-                height: 200,
-                child: Stack(alignment: Alignment.center, children: [
-                  // Gelombang cincin berdenyut di belakang logo
-                  AnimatedBuilder(
-                    animation: Listenable.merge([_loop, _logo]),
-                    builder: (_, _) => CustomPaint(
-                      size: const Size(200, 200),
-                      painter: _RipplePainter(progress: _loop.value, strength: _logo.value.clamp(0.0, 1.0)),
-                    ),
+                width: _logoSize,
+                height: _logoSize,
+                child: AnimatedBuilder(
+                  animation: _intro,
+                  builder: (_, _) => _AssembledLogo(
+                    size: _logoSize,
+                    plate: _plate.value,
+                    left: _handL.value,
+                    right: _handR.value,
+                    top: _handT.value,
+                    settle: _settle.value,
                   ),
-                  AnimatedBuilder(
-                    animation: _logo,
-                    builder: (_, c) => Transform.rotate(
-                      angle: (1 - _logo.value) * -0.5,
-                      child: Transform.scale(scale: _logo.value, child: c),
-                    ),
-                    child: Container(
-                      width: 104,
-                      height: 104,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFBF6EC),
-                        borderRadius: BorderRadius.circular(30),
-                        boxShadow: [
-                          BoxShadow(color: Colors.black.withValues(alpha: 0.22), blurRadius: 28, offset: const Offset(0, 12)),
-                        ],
-                      ),
-                      child: Image.asset('assets/images/logo.png', fit: BoxFit.contain, filterQuality: FilterQuality.medium),
-                    ),
-                  ),
-                ]),
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 18),
               _fadeUp(
                 _name,
                 const Text.rich(
                   TextSpan(children: [
-                    TextSpan(text: 'Saji', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white)),
-                    TextSpan(text: 'Tepat', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.accent100)),
+                    TextSpan(text: 'Saji', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.brand700)),
+                    TextSpan(text: 'Tepat', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.accent)),
                   ]),
                   style: TextStyle(fontSize: 34, letterSpacing: -1),
                 ),
@@ -161,7 +153,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
                 _tag,
                 Text(
                   'Masak secukupnya, laku semuanya.',
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 14.5, height: 1.4),
+                  style: const TextStyle(color: AppColors.muted, fontSize: 14.5, height: 1.4),
                 ),
                 dy: 12,
               ),
@@ -187,7 +179,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
                       height: 8,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Color.lerp(Colors.white24, AppColors.accent, s),
+                        color: Color.lerp(AppColors.brand100, AppColors.accent, s),
                       ),
                       transform: Matrix4.diagonal3Values(s, s, 1),
                       transformAlignment: Alignment.center,
@@ -203,24 +195,50 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
   }
 }
 
-class _RipplePainter extends CustomPainter {
-  final double progress, strength;
-  _RipplePainter({required this.progress, required this.strength});
+/// Logo yang dirakit dari lapisan: piring + 3 tangan (gambar 512×512 yang sama ukurannya sehingga
+/// tumpukannya pas). Tiap tangan masuk dari arahnya masing-masing; di akhir diganti logo asli.
+class _AssembledLogo extends StatelessWidget {
+  final double size, plate, left, right, top, settle;
+  const _AssembledLogo({required this.size, required this.plate, required this.left, required this.right, required this.top, required this.settle});
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    for (var i = 0; i < 2; i++) {
-      final p = (progress + i * 0.5) % 1.0;
-      final r = 56 + p * 44;
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = AppColors.accent.withValues(alpha: (1 - p) * 0.55 * strength);
-      canvas.drawCircle(c, r, paint);
-    }
+  Widget _layer(String name, double t, Offset from, {double turn = 0}) {
+    final v = t.clamp(0.0, 1.0);
+    return Opacity(
+      opacity: v,
+      child: Transform.translate(
+        offset: from * (1 - t) * size,
+        child: Transform.rotate(angle: turn * (1 - t), child: Image.asset('assets/images/$name.png', width: size, height: size, filterQuality: FilterQuality.medium)),
+      ),
+    );
   }
 
   @override
-  bool shouldRepaint(_RipplePainter old) => old.progress != progress || old.strength != strength;
+  Widget build(BuildContext context) {
+    // "Denyut" kecil saat logo lengkap: 1 → 1.06 → 1.
+    final pulse = 1 + 0.06 * math.sin(settle * math.pi);
+    return Transform.scale(
+      scale: pulse,
+      child: Stack(children: [
+        // Piring: membesar dari tengah sambil berputar sedikit.
+        Opacity(
+          opacity: plate.clamp(0.0, 1.0),
+          child: Transform.scale(
+            scale: plate,
+            child: Transform.rotate(
+              angle: (1 - plate) * -0.6,
+              child: Image.asset('assets/images/logo_plate.png', width: size, height: size, filterQuality: FilterQuality.medium),
+            ),
+          ),
+        ),
+        _layer('logo_hand_left', left, const Offset(-0.55, 0.35), turn: -0.35),
+        _layer('logo_hand_right', right, const Offset(0.55, 0.35), turn: 0.35),
+        _layer('logo_hand_top', top, const Offset(0.25, -0.5), turn: 0.25),
+        // Logo asli menggantikan lapisan agar hasil akhirnya identik.
+        Opacity(
+          opacity: settle,
+          child: Image.asset('assets/images/logo.png', width: size, height: size, filterQuality: FilterQuality.medium),
+        ),
+      ]),
+    );
+  }
 }

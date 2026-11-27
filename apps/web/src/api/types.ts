@@ -8,11 +8,14 @@ export interface Store {
 }
 export interface AuthResponse { token: string; expires_at: string; user: User; store: Store }
 
+export interface Category { id: string; name: string; sort_order: number; menu_count: number; created_at: string; updated_at: string }
+
 export interface Alias { id: string; menu_id: string; alias: string }
 export interface Menu {
   id: string; name: string; unit: string
   price_idr: number | null; cost_per_portion_idr: number | null; capacity: number | null
   active: boolean; aliases: Alias[]; record_count: number; created_at: string; updated_at: string
+  category_id: string | null; category_name: string | null
 }
 
 export type Source = 'manual' | 'csv' | 'vision_confirmed'
@@ -43,6 +46,7 @@ export interface Rationale {
 }
 export interface Recommendation {
   id: string; menu_id: string; menu_name: string; target_date: string; method: string; model_version: string
+  category_id: string | null; category_name: string | null
   predicted: number | null; recommended: number | null; final_quantity: number | null
   overridden: boolean; override_reason: string | null; rationale: Rationale
   generated_at: string; decided_at: string | null

@@ -35,6 +35,8 @@ type Item struct {
 	ID             string          `json:"id"`
 	MenuID         string          `json:"menu_id"`
 	MenuName       string          `json:"menu_name"`
+	CategoryID     *string         `json:"category_id"`
+	CategoryName   *string         `json:"category_name"`
 	TargetDate     string          `json:"target_date"`
 	Method         string          `json:"method"`
 	ModelVersion   string          `json:"model_version"`
@@ -151,11 +153,13 @@ func (h *Handler) List(c *gin.Context) {
 func (h *Handler) query(ctx context.Context, storeID, where string, args ...any) ([]Item, error) {
 	rows, err := h.Pool.Query(ctx, `SELECT r.id, r.menu_id, m.name, r.target_date, r.method, r.model_version, r.predicted::float8,
 			r.recommended, r.final_quantity, r.overridden, r.override_reason, r.rationale, r.generated_at, r.decided_at,
-			d.id IS NOT NULL, d.produced, d.sold, d.wasted, d.stockout, COALESCE(d.is_closed, false)
+			d.id IS NOT NULL, d.produced, d.sold, d.wasted, d.stockout, COALESCE(d.is_closed, false),
+			m.category_id, k.name
 		FROM recommendations r
 		JOIN menus m ON m.id = r.menu_id
+		LEFT JOIN menu_categories k ON k.id = m.category_id
 		LEFT JOIN daily_records d ON d.store_id = r.store_id AND d.menu_id = r.menu_id AND d.business_date = r.target_date
-		WHERE r.store_id=$1 AND `+where+` ORDER BY lower(m.name)`, append([]any{storeID}, args...)...)
+		WHERE r.store_id=$1 AND `+where+` ORDER BY k.sort_order NULLS LAST, lower(m.name)`, append([]any{storeID}, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +172,8 @@ func (h *Handler) query(ctx context.Context, storeID, where string, args ...any)
 		var a Actual
 		if err := rows.Scan(&it.ID, &it.MenuID, &it.MenuName, &d, &it.Method, &it.ModelVersion, &it.Predicted, &it.Recommended,
 			&it.FinalQuantity, &it.Overridden, &it.OverrideReason, &it.Rationale, &it.GeneratedAt, &it.DecidedAt,
-			&hasActual, &a.Produced, &a.Sold, &a.Wasted, &a.Stockout, &a.IsClosed); err != nil {
+			&hasActual, &a.Produced, &a.Sold, &a.Wasted, &a.Stockout, &a.IsClosed,
+			&it.CategoryID, &it.CategoryName); err != nil {
 			return nil, err
 		}
 		it.TargetDate = d.Format("2006-01-02")

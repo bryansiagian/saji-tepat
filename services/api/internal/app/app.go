@@ -10,12 +10,14 @@ import (
 
 	"github.com/sajitepat/api/internal/audit"
 	"github.com/sajitepat/api/internal/auth"
+	"github.com/sajitepat/api/internal/category"
 	"github.com/sajitepat/api/internal/config"
 	"github.com/sajitepat/api/internal/history"
 	"github.com/sajitepat/api/internal/httpx"
 	"github.com/sajitepat/api/internal/importcsv"
 	"github.com/sajitepat/api/internal/ledger"
 	"github.com/sajitepat/api/internal/ledger/vision"
+	"github.com/sajitepat/api/internal/mailer"
 	"github.com/sajitepat/api/internal/menu"
 	"github.com/sajitepat/api/internal/recommendation"
 	"github.com/sajitepat/api/internal/report"
@@ -25,6 +27,16 @@ import (
 type App struct {
 	Router *gin.Engine
 	Ledger *ledger.Handler
+	Auth   *auth.Service
+}
+
+// NewMailer memakai SMTP bila dikonfigurasi; bila tidak, kode OTP hanya dicetak ke log (development).
+func NewMailer(cfg config.Config) mailer.Sender {
+	if !cfg.SMTPEnabled() {
+		return mailer.Log{}
+	}
+	return &mailer.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword,
+		From: cfg.SMTPFrom, FromName: cfg.SMTPFromName}
 }
 
 // NewExtractor memilih provider Vision sesuai konfigurasi (nil = nonaktif).
@@ -52,9 +64,10 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 	// Di belakang reverse proxy lokal (Tailscale Funnel / Cloudflare Tunnel).
 	_ = r.SetTrustedProxies([]string{"127.0.0.1", "::1", "172.16.0.0/12", "10.0.0.0/8"})
 
-	authSvc := &auth.Service{Pool: pool, Secret: []byte(cfg.JWTSecret), TokenTTL: cfg.TokenTTL}
+	authSvc := &auth.Service{Pool: pool, Secret: []byte(cfg.JWTSecret), TokenTTL: cfg.TokenTTL, Mailer: NewMailer(cfg), OTPTTL: cfg.OTPTTL}
 	storeH := &store.Handler{Pool: pool}
 	menuH := &menu.Handler{Pool: pool}
+	catH := &category.Handler{Pool: pool}
 	histH := &history.Handler{Pool: pool}
 	impH := &importcsv.Handler{Pool: pool, MaxBytes: 5 << 20}
 	recH := &recommendation.Handler{Pool: pool}
@@ -66,6 +79,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 	loginLimit := httpx.NewRateLimiter(10, 10)
 	importLimit := httpx.NewRateLimiter(30, 10)
 	scanLimit := httpx.NewRateLimiter(6, 3)
+	otpLimit := httpx.NewRateLimiter(5, 3)
 
 	r.GET("/healthz", func(c *gin.Context) {
 		ctx, cancel := contextTimeout(c, 2*time.Second)
@@ -78,6 +92,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 	})
 
 	v1 := r.Group("/api/v1")
+	v1.POST("/auth/register/otp", otpLimit.Middleware("otp"), authSvc.RequestRegisterOTP)
 	v1.POST("/auth/register", loginLimit.Middleware("register"), authSvc.Register)
 	v1.POST("/auth/login", loginLimit.Middleware("login"), authSvc.Login)
 
@@ -95,6 +110,12 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 	p.DELETE("/menus/:id", menuH.Delete)
 	p.POST("/menus/:id/aliases", menuH.AddAlias)
 	p.DELETE("/menu-aliases/:id", menuH.DeleteAlias)
+
+	p.GET("/menu-categories", catH.List)
+	p.POST("/menu-categories", catH.Create)
+	p.PUT("/menu-categories/order", catH.Reorder)
+	p.PATCH("/menu-categories/:id", catH.Patch)
+	p.DELETE("/menu-categories/:id", catH.Delete)
 
 	p.GET("/daily-records", histH.List)
 	p.PUT("/daily-records", histH.Upsert)
@@ -127,5 +148,5 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 	r.NoRoute(func(c *gin.Context) {
 		httpx.Fail(c, httpx.NotFound("Endpoint tidak ditemukan."))
 	})
-	return &App{Router: r, Ledger: ledH}
+	return &App{Router: r, Ledger: ledH, Auth: authSvc}
 }

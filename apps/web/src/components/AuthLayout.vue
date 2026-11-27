@@ -5,7 +5,7 @@ import Logo from './Logo.vue'
 <template>
   <div class="auth">
     <section class="brand">
-      <Logo light :size="40" />
+      <RouterLink to="/tentang" aria-label="Tentang SajiTepat"><Logo light :size="40" /></RouterLink>
       <div class="pitch">
         <h1>Masak secukupnya,<br />laku semuanya.</h1>
         <p>Rekomendasi porsi harian dari catatan penjualanmu sendiri.</p>
@@ -14,7 +14,7 @@ import Logo from './Logo.vue'
     </section>
     <section class="form-side">
       <div class="form-box">
-        <div class="mobile-logo"><Logo :size="40" /></div>
+        <div class="mobile-logo"><RouterLink to="/tentang" aria-label="Tentang SajiTepat"><Logo :size="40" /></RouterLink></div>
         <slot />
       </div>
     </section>

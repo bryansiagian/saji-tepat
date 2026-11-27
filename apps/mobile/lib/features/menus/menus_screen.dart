@@ -6,7 +6,9 @@ import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/category_chips.dart';
 import '../../widgets/common.dart';
+import 'category_sheet.dart';
 
 class MenusScreen extends ConsumerStatefulWidget {
   const MenusScreen({super.key});
@@ -16,11 +18,17 @@ class MenusScreen extends ConsumerStatefulWidget {
 
 class _MenusScreenState extends ConsumerState<MenusScreen> {
   String _q = '';
+  String _cat = '';
 
   Future<void> _reload(WidgetRef ref) => ref.read(sessionProvider.notifier).loadMenus();
 
   Future<void> _edit(BuildContext context, WidgetRef ref, [Menu? m]) async {
-    final saved = await showModalBottomSheet<bool>(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => _MenuSheet(menu: m));
+    final cats = ref.read(sessionProvider).categories;
+    final saved = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => _MenuSheet(menu: m, categories: cats, initialCategory: m == null && _cat.isNotEmpty && _cat != 'none' ? _cat : null));
     if (saved == true) await _reload(ref);
   }
 
@@ -69,11 +77,21 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
     }
   }
 
+  Future<void> _categories(BuildContext context) async {
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => const CategorySheet());
+    final cats = ref.read(sessionProvider).categories;
+    if (_cat.isNotEmpty && _cat != 'none' && !cats.any((c) => c.id == _cat)) setState(() => _cat = '');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final all = ref.watch(sessionProvider).menus;
+    final session = ref.watch(sessionProvider);
+    final all = session.menus;
     final q = _q.trim().toLowerCase();
-    final menus = q.isEmpty ? all : all.where((m) => m.name.toLowerCase().contains(q) || m.aliases.any((a) => a.alias.toLowerCase().contains(q))).toList();
+    final menus = all
+        .where((m) => matchesCategory(_cat, m.categoryId) && (q.isEmpty || m.name.toLowerCase().contains(q) || m.aliases.any((a) => a.alias.toLowerCase().contains(q))))
+        .toList();
+    final catOpts = categoryOptions([for (final c in session.categories) (c.id, c.name)], all, (Menu m) => m.categoryId);
     final active = all.where((m) => m.active).toList();
     final margins = [
       for (final m in active)
@@ -85,6 +103,7 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
       appBar: AppBar(
         title: const Text('Menu'),
         actions: [
+          IconButton(tooltip: 'Kelola kategori', icon: const Icon(Icons.category_outlined), onPressed: () => _categories(context)),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton.icon(
@@ -130,8 +149,29 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
                 suffixIcon: _q.isEmpty ? null : IconButton(icon: const Icon(Icons.close_rounded, size: 18), onPressed: () => setState(() => _q = '')),
               ),
             ),
-            const SizedBox(height: 14),
-            if (menus.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text('Tidak ada menu yang cocok dengan “$_q”.', style: const TextStyle(color: AppColors.muted))),
+            const SizedBox(height: 12),
+            if (catOpts.isNotEmpty) ...[
+              CategoryChips(options: catOpts, selected: _cat, onPick: (c) => setState(() => _cat = c)),
+              const SizedBox(height: 14),
+            ] else ...[
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _categories(context),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 6),
+                  child: Row(children: [
+                    Icon(Icons.category_outlined, size: 16, color: AppColors.brand),
+                    SizedBox(width: 6),
+                    Expanded(child: Text('Kelompokkan menu (mis. Makanan, Minuman). Ketuk untuk buat kategori.', style: TextStyle(color: AppColors.muted, fontSize: 12.5))),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (menus.isEmpty)
+              Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(_q.isNotEmpty ? 'Tidak ada menu yang cocok dengan “$_q”.' : 'Belum ada menu di kategori ini.', style: const TextStyle(color: AppColors.muted))),
           ],
           for (final (i, m) in menus.indexed)
             Padding(
@@ -148,8 +188,12 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
                           Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                           const SizedBox(height: 3),
                           Row(children: [
-                            m.active ? const Pill.green('Aktif') : const Pill('Nonaktif'),
-                            Text('  ${m.recordCount} rekap', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                            if (m.categoryName != null) ...[
+                              Flexible(child: Pill(m.categoryName!, bg: AppColors.accent50, fg: AppColors.accent700)),
+                              const SizedBox(width: 6),
+                            ],
+                            if (!m.active) ...[const Pill('Nonaktif'), const SizedBox(width: 6)],
+                            Text('${m.recordCount} rekap', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                           ]),
                         ]),
                       ),
@@ -269,7 +313,9 @@ class _Stat extends StatelessWidget {
 
 class _MenuSheet extends StatefulWidget {
   final Menu? menu;
-  const _MenuSheet({this.menu});
+  final List<MenuCategory> categories;
+  final String? initialCategory;
+  const _MenuSheet({this.menu, required this.categories, this.initialCategory});
   @override
   State<_MenuSheet> createState() => _MenuSheetState();
 }
@@ -277,6 +323,7 @@ class _MenuSheet extends StatefulWidget {
 class _MenuSheetState extends State<_MenuSheet> {
   late final _name = TextEditingController(text: widget.menu?.name ?? '');
   late int? _price = widget.menu?.priceIdr, _cost = widget.menu?.costIdr, _cap = widget.menu?.capacity;
+  late String? _category = widget.menu != null ? widget.menu!.categoryId : widget.initialCategory;
   Map<String, String> _f = {};
   bool _busy = false;
 
@@ -287,6 +334,8 @@ class _MenuSheetState extends State<_MenuSheet> {
     });
     final body = {
       'name': _name.text.trim(),
+      'category_id': _category,
+      'clear_category': _category == null,
       'price_idr': _price,
       'cost_per_portion_idr': _cost,
       'capacity': _cap,
@@ -320,10 +369,23 @@ class _MenuSheetState extends State<_MenuSheet> {
           const SizedBox(height: 14),
           TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: 'Nama menu', errorText: _f['name'])),
           const SizedBox(height: 12),
+          DropdownButtonFormField<String?>(
+            initialValue: widget.categories.any((c) => c.id == _category) ? _category : null,
+            decoration: InputDecoration(
+                labelText: 'Kategori',
+                errorText: _f['category_id'],
+                helperText: widget.categories.isEmpty ? 'Belum ada kategori. Buat lewat ikon kategori di atas.' : null),
+            items: [
+              const DropdownMenuItem<String?>(value: null, child: Text('Tanpa kategori')),
+              for (final c in widget.categories) DropdownMenuItem<String?>(value: c.id, child: Text(c.name)),
+            ],
+            onChanged: (v) => setState(() => _category = v),
+          ),
+          const SizedBox(height: 12),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: NumField(label: 'Harga jual (Rp)', value: _price, hint: 'opsional', onChanged: (v) => _price = v)),
+            Expanded(child: MoneyField(label: 'Harga jual', value: _price, hint: 'opsional', errorText: _f['price_idr'], onChanged: (v) => _price = v)),
             const SizedBox(width: 8),
-            Expanded(child: NumField(label: 'Bahan/porsi (Rp)', value: _cost, hint: 'opsional', onChanged: (v) => _cost = v)),
+            Expanded(child: MoneyField(label: 'Bahan/porsi', value: _cost, hint: 'opsional', errorText: _f['cost_per_portion_idr'], onChanged: (v) => _cost = v)),
           ]),
           const SizedBox(height: 12),
           NumField(label: 'Kapasitas produksi/hari (porsi)', value: _cap, hint: 'opsional', errorText: _f['capacity'], onChanged: (v) => _cap = v),

@@ -4,7 +4,6 @@ package auth
 import (
 	"errors"
 	"net/http"
-	"net/mail"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/sajitepat/api/internal/audit"
 	"github.com/sajitepat/api/internal/httpx"
+	"github.com/sajitepat/api/internal/mailer"
 	"github.com/sajitepat/api/internal/tenant"
 )
 
@@ -25,6 +25,9 @@ type Service struct {
 	Pool     *pgxpool.Pool
 	Secret   []byte
 	TokenTTL time.Duration
+	// Mailer mengirim kode OTP; nil = hanya dicetak ke log (development).
+	Mailer mailer.Sender
+	OTPTTL time.Duration
 }
 
 type User struct {
@@ -56,6 +59,8 @@ type registerReq struct {
 	Password  string `json:"password"`
 	StoreName string `json:"store_name"`
 	Timezone  string `json:"timezone"`
+	// OTP 6 digit yang dikirim ke email lewat POST /auth/register/otp.
+	OTP string `json:"otp"`
 }
 
 type loginReq struct {
@@ -70,7 +75,7 @@ func (s *Service) Register(c *gin.Context) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
-	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	req.Email = normEmail(req.Email)
 	req.StoreName = strings.TrimSpace(req.StoreName)
 	if req.Timezone == "" {
 		req.Timezone = "Asia/Jakarta"
@@ -79,7 +84,7 @@ func (s *Service) Register(c *gin.Context) {
 	if req.Name == "" {
 		fields["name"] = "Nama wajib diisi."
 	}
-	if _, err := mail.ParseAddress(req.Email); err != nil || !strings.Contains(req.Email, "@") {
+	if !validEmail(req.Email) {
 		fields["email"] = "Email tidak valid."
 	}
 	if utf8.RuneCountInString(req.Password) < 8 {
@@ -97,6 +102,16 @@ func (s *Service) Register(c *gin.Context) {
 		httpx.Fail(c, httpx.Validation("Periksa kembali data pendaftaran.", fields))
 		return
 	}
+	// Email wajib terverifikasi lewat kode OTP.
+	otpID, err := s.checkOTP(c, req.Email, otpPurposeRegister, req.OTP)
+	if err != nil {
+		if e := otpFieldError(err); e.Message != "" {
+			httpx.Fail(c, e)
+			return
+		}
+		httpx.Fail(c, err)
+		return
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), 12)
 	if err != nil {
 		httpx.Fail(c, err)
@@ -106,6 +121,14 @@ func (s *Service) Register(c *gin.Context) {
 	var u User
 	var st Store
 	err = pgx.BeginFunc(c, s.Pool, func(tx pgx.Tx) error {
+		// Tandai OTP terpakai; gagal bila sudah dipakai permintaan lain secara bersamaan.
+		tag, err := tx.Exec(c, `UPDATE email_otps SET consumed_at=now() WHERE id=$1 AND consumed_at IS NULL`, otpID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return errOTPNotFound
+		}
 		if err := tx.QueryRow(c, `INSERT INTO users (email, name, password_hash) VALUES ($1,$2,$3)
 			RETURNING id, email, name, created_at`, req.Email, req.Name, string(hash)).
 			Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt); err != nil {
@@ -119,6 +142,10 @@ func (s *Service) Register(c *gin.Context) {
 		return audit.Log(c, tx, st.ID, u.ID, "auth.register", nil)
 	})
 	if err != nil {
+		if errors.Is(err, errOTPNotFound) {
+			httpx.Fail(c, otpFieldError(err))
+			return
+		}
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			httpx.Fail(c, httpx.Validation("Email sudah terdaftar.", map[string]string{"email": "Email sudah terdaftar. Silakan masuk."}))

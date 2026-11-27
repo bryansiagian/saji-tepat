@@ -29,7 +29,19 @@ type Config struct {
 	AgyModel             string
 	GeminiAPIKey         string
 	GeminiModel          string
+
+	// Email OTP (mis. Gmail: smtp.gmail.com:587 + App Password).
+	SMTPHost     string
+	SMTPPort     string
+	SMTPUsername string
+	SMTPPassword string
+	SMTPFrom     string
+	SMTPFromName string
+	OTPTTL       time.Duration
 }
+
+// SMTPEnabled bernilai true bila kredensial SMTP sudah diisi.
+func (c Config) SMTPEnabled() bool { return c.SMTPUsername != "" && c.SMTPPassword != "" }
 
 // LoadDotEnv memuat KEY=VALUE dari file bila ada, tanpa menimpa env yang sudah diset.
 func LoadDotEnv(path string) {
@@ -75,12 +87,23 @@ func Load() (Config, error) {
 		AgyModel:             os.Getenv("AGY_MODEL"),
 		GeminiAPIKey:         os.Getenv("GEMINI_API_KEY"),
 		GeminiModel:          get("GEMINI_MODEL", "gemini-2.5-flash"),
+		SMTPHost:             get("SMTP_HOST", "smtp.gmail.com"),
+		SMTPPort:             get("SMTP_PORT", "587"),
+		SMTPUsername:         strings.TrimSpace(os.Getenv("SMTP_USERNAME")),
+		// App Password Gmail sering disalin dengan spasi ("abcd efgh ijkl mnop"); spasi dibuang.
+		SMTPPassword: strings.ReplaceAll(strings.TrimSpace(os.Getenv("SMTP_PASSWORD")), " ", ""),
+		SMTPFrom:     strings.TrimSpace(os.Getenv("SMTP_FROM")),
+		SMTPFromName: get("SMTP_FROM_NAME", "SajiTepat"),
+		OTPTTL:       time.Duration(getInt("OTP_TTL_MINUTES", 10)) * time.Minute,
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL wajib diisi")
 	}
 	if len(c.JWTSecret) < 32 {
 		return c, errors.New("JWT_SECRET wajib diisi minimal 32 karakter")
+	}
+	if c.IsProduction() && !c.SMTPEnabled() {
+		return c, errors.New("SMTP_USERNAME dan SMTP_PASSWORD wajib diisi di production (untuk email OTP pendaftaran)")
 	}
 	return c, nil
 }

@@ -69,7 +69,21 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: OnboardingScreen())));
     await tester.pump();
     expect(find.text('Kenalkan usahamu'), findsOneWidget);
-    expect(find.textContaining('disarankan 40 porsi'), findsOneWidget);
+    // Buffer & zona waktu sudah dipindah ke Pengaturan; langkah 1 hanya nama usaha.
+    expect(find.text('Nama usaha'), findsOneWidget);
+    expect(find.textContaining('buffer'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('MoneyField memberi titik ribuan dan mengirim angka murni', (tester) async {
+    int? v;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: MoneyField(label: 'Harga', value: null, onChanged: (x) => v = x))));
+    await tester.enterText(find.byType(TextField), '1200000');
+    await tester.pump();
+    expect(find.text('1.200.000'), findsOneWidget);
+    expect(v, 1200000);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    expect(v, isNull);
   });
 }

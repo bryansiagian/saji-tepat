@@ -12,13 +12,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/sajitepat/api/internal/config"
 	"github.com/sajitepat/api/internal/db"
 	"github.com/sajitepat/api/internal/ledger/vision"
+	"github.com/sajitepat/api/internal/mailer"
 	"github.com/sajitepat/api/internal/tenant"
 	"github.com/sajitepat/api/migrations"
 )
@@ -75,6 +78,29 @@ func expect(t *testing.T, got, want int, body map[string]any, step string) {
 	}
 }
 
+// captureMailer menyimpan kode OTP terakhir per email (pengganti SMTP saat tes).
+type captureMailer struct {
+	mu    sync.Mutex
+	codes map[string]string
+}
+
+var otpRe = regexp.MustCompile(`\b(\d{6})\b`)
+
+func (m *captureMailer) Send(_ context.Context, msg mailer.Message) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.codes[msg.To] = otpRe.FindStringSubmatch(msg.Text)[1]
+	return nil
+}
+
+func (m *captureMailer) code(email string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.codes[email]
+}
+
+var testMail = &captureMailer{codes: map[string]string{}}
+
 func setup(t *testing.T) http.Handler {
 	config.LoadDotEnv("../../.env")
 	url := os.Getenv("TEST_DATABASE_URL")
@@ -96,13 +122,18 @@ func setup(t *testing.T) http.Handler {
 	cfg := config.Config{AppEnv: "test", JWTSecret: strings.Repeat("x", 40), TokenTTL: time.Hour,
 		CORSAllowedOrigins: []string{"*"}, UploadDir: t.TempDir(), MaxUploadBytes: 5 << 20,
 		VisionDailyLimit: 5, VisionImageRetention: time.Hour, VisionTimeout: 10 * time.Second}
-	return New(cfg, pool, &vision.Mock{}).Router
+	a := New(cfg, pool, &vision.Mock{})
+	a.Auth.Mailer = testMail
+	return a.Router
 }
 
 func register(t *testing.T, h http.Handler, email string) *client {
 	c := &client{t: t, h: h}
-	code, body := c.do("POST", "/api/v1/auth/register", map[string]any{
-		"name": "Penjual " + email, "email": email, "password": "rahasia123", "store_name": "Toko " + email})
+	code, body := c.do("POST", "/api/v1/auth/register/otp", map[string]any{"email": email})
+	expect(t, code, 200, body, "minta OTP "+email)
+	code, body = c.do("POST", "/api/v1/auth/register", map[string]any{
+		"name": "Penjual " + email, "email": email, "password": "rahasia123", "store_name": "Toko " + email,
+		"otp": testMail.code(email)})
 	expect(t, code, 201, body, "register "+email)
 	c.token = body["token"].(string)
 	return c
@@ -119,7 +150,7 @@ func TestEndToEnd(t *testing.T) {
 
 	// Auth
 	anon := &client{t: t, h: h}
-	code, body := anon.do("POST", "/api/v1/auth/register", map[string]any{"name": "x", "email": "A@contoh.id", "password": "rahasia123", "store_name": "x"})
+	code, body := anon.do("POST", "/api/v1/auth/register/otp", map[string]any{"email": "A@contoh.id"})
 	expect(t, code, 422, body, "email duplikat (case-insensitive)")
 	code, body = anon.do("POST", "/api/v1/auth/login", map[string]any{"email": "a@contoh.id", "password": "salah-sekali"})
 	expect(t, code, 401, body, "login salah")
@@ -276,4 +307,140 @@ func TestEndToEnd(t *testing.T) {
 	expect(t, code, 204, body, "logout")
 	code, body = a.do("GET", "/api/v1/me", nil)
 	expect(t, code, 401, body, "token setelah logout")
+}
+
+func TestMenuCategories(t *testing.T) {
+	h := setup(t)
+	a := register(t, h, "kat-a@contoh.id")
+	b := register(t, h, "kat-b@contoh.id")
+
+	code, body := a.do("POST", "/api/v1/menu-categories", map[string]any{"name": "Minuman"})
+	expect(t, code, 201, body, "buat kategori minuman")
+	drinkID := body["id"].(string)
+	code, body = a.do("POST", "/api/v1/menu-categories", map[string]any{"name": " Makanan "})
+	expect(t, code, 201, body, "buat kategori makanan")
+	foodID := body["id"].(string)
+	code, body = a.do("POST", "/api/v1/menu-categories", map[string]any{"name": "makanan"})
+	expect(t, code, 422, body, "kategori duplikat")
+	code, body = a.do("POST", "/api/v1/menu-categories", map[string]any{"name": "   "})
+	expect(t, code, 422, body, "nama kosong")
+
+	// Urutkan: Makanan dulu, lalu Minuman.
+	code, body = a.do("PUT", "/api/v1/menu-categories/order", map[string]any{"ids": []string{foodID, drinkID}})
+	expect(t, code, 200, body, "reorder")
+	cats := body["categories"].([]any)
+	if cats[0].(map[string]any)["name"] != "Makanan" {
+		t.Fatalf("urutan kategori salah: %v", cats)
+	}
+
+	// Kategori toko lain tidak boleh dipakai / diubah.
+	code, body = b.do("POST", "/api/v1/menus", map[string]any{"name": "Es Teh", "category_id": drinkID})
+	expect(t, code, 422, body, "kategori toko lain")
+	code, body = b.do("PATCH", "/api/v1/menu-categories/"+drinkID, map[string]any{"name": "x"})
+	expect(t, code, 404, body, "ubah kategori toko lain")
+	code, body = b.do("PUT", "/api/v1/menu-categories/order", map[string]any{"ids": []string{drinkID}})
+	expect(t, code, 404, body, "reorder kategori toko lain")
+
+	code, body = a.do("POST", "/api/v1/menus", map[string]any{"name": "Es Teh", "category_id": drinkID})
+	expect(t, code, 201, body, "menu minuman")
+	if body["category_name"] != "Minuman" {
+		t.Fatalf("category_name: %v", body["category_name"])
+	}
+	teaID := body["id"].(string)
+	code, body = a.do("POST", "/api/v1/menus", map[string]any{"name": "Ayam Geprek", "category_id": foodID})
+	expect(t, code, 201, body, "menu makanan")
+	code, body = a.do("POST", "/api/v1/menus", map[string]any{"name": "Aneka Gorengan"})
+	expect(t, code, 201, body, "menu tanpa kategori")
+
+	code, body = a.do("GET", "/api/v1/menus", nil)
+	expect(t, code, 200, body, "list menu")
+	var names []string
+	for _, m := range body["menus"].([]any) {
+		names = append(names, m.(map[string]any)["name"].(string))
+	}
+	if strings.Join(names, ",") != "Ayam Geprek,Es Teh,Aneka Gorengan" {
+		t.Fatalf("urutan menu per kategori salah: %v", names)
+	}
+
+	code, body = a.do("GET", "/api/v1/recommendations", nil)
+	expect(t, code, 200, body, "rekomendasi")
+	first := body["items"].([]any)[0].(map[string]any)
+	if first["menu_name"] != "Ayam Geprek" || first["category_name"] != "Makanan" {
+		t.Fatalf("rekomendasi tidak urut/berkategori: %v", first)
+	}
+
+	// Lepas kategori dari menu.
+	code, body = a.do("PATCH", "/api/v1/menus/"+teaID, map[string]any{"clear_category": true})
+	expect(t, code, 200, body, "lepas kategori")
+	if body["category_id"] != nil {
+		t.Fatalf("kategori harus kosong: %v", body["category_id"])
+	}
+
+	// Hapus kategori: menu tetap ada tanpa kategori.
+	code, body = a.do("DELETE", "/api/v1/menu-categories/"+foodID, nil)
+	expect(t, code, 204, body, "hapus kategori")
+	code, body = a.do("GET", "/api/v1/menus", nil)
+	expect(t, code, 200, body, "list setelah hapus kategori")
+	for _, m := range body["menus"].([]any) {
+		if mm := m.(map[string]any); mm["name"] == "Ayam Geprek" && mm["category_id"] != nil {
+			t.Fatalf("menu masih berkategori: %v", mm)
+		}
+	}
+}
+
+func TestRegisterOTP(t *testing.T) {
+	h := setup(t)
+	anon := &client{t: t, h: h}
+	email := "otp@contoh.id"
+	reg := func(otp string) (int, map[string]any) {
+		return anon.do("POST", "/api/v1/auth/register", map[string]any{
+			"name": "Sari", "email": email, "password": "rahasia123", "store_name": "Kantin", "otp": otp})
+	}
+
+	code, body := reg("")
+	expect(t, code, 422, body, "tanpa OTP")
+	if body["fields"].(map[string]any)["otp"] == nil {
+		t.Fatalf("harus ada error field otp: %v", body)
+	}
+	code, body = anon.do("POST", "/api/v1/auth/register/otp", map[string]any{"email": "bukan-email"})
+	expect(t, code, 422, body, "email tidak valid")
+
+	code, body = anon.do("POST", "/api/v1/auth/register/otp", map[string]any{"email": " OTP@contoh.id "})
+	expect(t, code, 200, body, "minta OTP")
+	code, body = anon.do("POST", "/api/v1/auth/register/otp", map[string]any{"email": email})
+	expect(t, code, 429, body, "kirim ulang terlalu cepat")
+
+	good := testMail.code(email)
+	wrong := "000000"
+	if good == wrong {
+		wrong = "111111"
+	}
+	code, body = reg(wrong)
+	expect(t, code, 422, body, "OTP salah")
+
+	code, body = reg(good)
+	expect(t, code, 201, body, "daftar dengan OTP benar")
+	code, body = reg(good)
+	expect(t, code, 422, body, "OTP tidak bisa dipakai ulang")
+}
+
+func TestRegisterOTPTooManyAttempts(t *testing.T) {
+	h := setup(t)
+	anon := &client{t: t, h: h}
+	email := "coba@contoh.id"
+	code, body := anon.do("POST", "/api/v1/auth/register/otp", map[string]any{"email": email})
+	expect(t, code, 200, body, "minta OTP")
+	good := testMail.code(email)
+	wrong := "000000"
+	if good == wrong {
+		wrong = "111111"
+	}
+	for i := 0; i < 5; i++ {
+		code, body = anon.do("POST", "/api/v1/auth/register", map[string]any{
+			"name": "x", "email": email, "password": "rahasia123", "store_name": "x", "otp": wrong})
+		expect(t, code, 422, body, fmt.Sprintf("salah ke-%d", i+1))
+	}
+	code, body = anon.do("POST", "/api/v1/auth/register", map[string]any{
+		"name": "x", "email": email, "password": "rahasia123", "store_name": "x", "otp": good})
+	expect(t, code, 422, body, "kode benar pun ditolak setelah 5x salah")
 }

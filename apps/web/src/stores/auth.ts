@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { api, tokenStore } from '../api/client'
-import type { AuthResponse, Menu, Store, User } from '../api/types'
+import type { AuthResponse, Category, Menu, Store, User } from '../api/types'
 import { todayJakarta } from '../lib/format'
 
 export const useAuth = defineStore('auth', {
@@ -8,6 +8,7 @@ export const useAuth = defineStore('auth', {
     user: null as User | null,
     store: null as Store | null,
     menus: [] as Menu[],
+    categories: [] as Category[],
     loaded: false,
   }),
   getters: {
@@ -40,13 +41,18 @@ export const useAuth = defineStore('auth', {
       this.applyAuth(await api.post<AuthResponse>('/api/v1/auth/login', { email, password }))
       await this.loadMenus()
     },
-    async register(payload: { name: string; email: string; password: string; store_name: string }) {
+    async register(payload: { name: string; email: string; password: string; store_name: string; otp: string }) {
       this.applyAuth(await api.post<AuthResponse>('/api/v1/auth/register', { ...payload, timezone: 'Asia/Jakarta' }))
       this.menus = []
+      this.categories = []
     },
     async loadMenus() {
-      const r = await api.get<{ menus: Menu[] }>('/api/v1/menus')
+      const [r, c] = await Promise.all([
+        api.get<{ menus: Menu[] }>('/api/v1/menus'),
+        api.get<{ categories: Category[] }>('/api/v1/menu-categories'),
+      ])
       this.menus = r.menus
+      this.categories = c.categories
     },
     async updateStore(patch: Partial<Pick<Store, 'name' | 'timezone' | 'buffer_percent' | 'onboarding_done'>>) {
       this.store = await api.patch<Store>('/api/v1/store', patch)
@@ -60,6 +66,7 @@ export const useAuth = defineStore('auth', {
       this.user = null
       this.store = null
       this.menus = []
+      this.categories = []
     },
   },
 })

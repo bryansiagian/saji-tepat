@@ -9,7 +9,14 @@ import { toast } from '../lib/toast'
 const auth = useAuth()
 const router = useRouter()
 const name = ref(auth.store?.name || '')
-const buffer = ref(auth.store?.buffer_percent ?? 0)
+const buffer = ref(auth.store?.buffer_percent ?? 5)
+const timezone = ref(auth.store?.timezone || 'Asia/Jakarta')
+/** Zona waktu menentukan tanggal "hari ini" untuk rekap & rencana (bukan untuk menampilkan jam). */
+const zones = [
+  { v: 'Asia/Jakarta', l: 'WIB (Jawa, Sumatra, Kalimantan Barat/Tengah)' },
+  { v: 'Asia/Makassar', l: 'WITA (Bali, NTB, NTT, Sulawesi, Kalimantan Selatan/Timur/Utara)' },
+  { v: 'Asia/Jayapura', l: 'WIT (Maluku, Papua)' },
+]
 const saving = ref(false)
 
 const pw = reactive({ current: '', next: '', confirm: '' })
@@ -20,7 +27,7 @@ const showPw = ref(false)
 async function save() {
   saving.value = true
   try {
-    await auth.updateStore({ name: name.value, buffer_percent: buffer.value })
+    await auth.updateStore({ name: name.value, buffer_percent: buffer.value, timezone: timezone.value })
     toast('Pengaturan disimpan.')
   } catch (e) {
     toast(errMsg(e), 'error')
@@ -76,6 +83,15 @@ async function logout() {
             <label for="buf">Buffer produksi</label>
             <div class="row"><input id="buf" v-model.number="buffer" type="range" min="0" max="30" class="range" /><span class="badge green num">{{ buffer }}%</span></div>
             <div class="example">Estimasi <b class="num">40</b> porsi <ArrowRight :size="14" /> disarankan <b class="num">{{ Math.ceil(40 * (1 + buffer / 100)) }}</b> porsi</div>
+            <span class="hint">Porsi tambahan di atas estimasi agar tidak cepat kehabisan. 0% = tanpa cadangan.</span>
+          </div>
+          <div class="field">
+            <label for="tz">Zona waktu toko</label>
+            <select id="tz" v-model="timezone" class="input">
+              <option v-for="z in zones" :key="z.v" :value="z.v">{{ z.l }}</option>
+              <option v-if="!zones.some((z) => z.v === timezone)" :value="timezone">{{ timezone }}</option>
+            </select>
+            <span class="hint">Menentukan pergantian tanggal untuk rekap harian & rencana produksi.</span>
           </div>
           <button class="btn btn-primary" :disabled="saving" @click="save"><Save :size="16" /> Simpan</button>
         </div>

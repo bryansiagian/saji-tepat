@@ -7,14 +7,16 @@ class SessionState {
   final User? user;
   final Store? store;
   final List<Menu> menus;
-  const SessionState({this.ready = false, this.user, this.store, this.menus = const []});
+  final List<MenuCategory> categories;
+  const SessionState({this.ready = false, this.user, this.store, this.menus = const [], this.categories = const []});
   bool get loggedIn => user != null;
   List<Menu> get activeMenus => menus.where((m) => m.active).toList();
-  SessionState copyWith({bool? ready, User? user, Store? store, List<Menu>? menus, bool clear = false}) => SessionState(
+  SessionState copyWith({bool? ready, User? user, Store? store, List<Menu>? menus, List<MenuCategory>? categories, bool clear = false}) => SessionState(
         ready: ready ?? this.ready,
         user: clear ? null : (user ?? this.user),
         store: clear ? null : (store ?? this.store),
         menus: clear ? const [] : (menus ?? this.menus),
+        categories: clear ? const [] : (categories ?? this.categories),
       );
 }
 
@@ -50,12 +52,21 @@ class Session extends StateNotifier<SessionState> {
   Future<void> login(String email, String password) async =>
       _apply(await Api.I.post('/api/v1/auth/login', {'email': email, 'password': password}));
 
-  Future<void> register(String name, String email, String password, String storeName) async => _apply(await Api.I.post(
-      '/api/v1/auth/register', {'name': name, 'email': email, 'password': password, 'store_name': storeName, 'timezone': 'Asia/Jakarta'}));
+  /// Minta kode OTP pendaftaran ke email. Mengembalikan jeda (detik) sebelum boleh kirim ulang.
+  Future<int> requestRegisterOtp(String email) async {
+    final r = await Api.I.post('/api/v1/auth/register/otp', {'email': email});
+    return (r['resend_after_seconds'] as num?)?.toInt() ?? 60;
+  }
+
+  Future<void> register(String name, String email, String password, String storeName, String otp) async => _apply(await Api.I.post(
+      '/api/v1/auth/register', {'name': name, 'email': email, 'password': password, 'store_name': storeName, 'otp': otp, 'timezone': 'Asia/Jakarta'}));
 
   Future<void> loadMenus() async {
-    final r = await Api.I.get('/api/v1/menus');
-    state = state.copyWith(menus: (r['menus'] as List).map((e) => Menu.fromJson(e)).toList());
+    final res = await Future.wait([Api.I.get('/api/v1/menus'), Api.I.get('/api/v1/menu-categories')]);
+    state = state.copyWith(
+      menus: (res[0]['menus'] as List).map((e) => Menu.fromJson(e)).toList(),
+      categories: (res[1]['categories'] as List).map((e) => MenuCategory.fromJson(e)).toList(),
+    );
   }
 
   Future<void> updateStore(Map<String, dynamic> patch) async {

@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Store, UtensilsCrossed, Database, FileSpreadsheet, Table2, BookOpenText, Sparkles, Plus, Trash2, ArrowRight, Check } from 'lucide-vue-next'
 import Logo from '../components/Logo.vue'
+import MoneyField from '../components/MoneyField.vue'
 import { useAuth } from '../stores/auth'
 import { api, ApiError, errMsg } from '../api/client'
 import { toast } from '../lib/toast'
@@ -12,8 +13,9 @@ const auth = useAuth()
 const router = useRouter()
 const step = ref(auth.menus.length ? 3 : 1)
 const storeName = ref(auth.store?.name || '')
-const buffer = ref(auth.store?.buffer_percent ?? 0)
-const drafts = reactive([{ name: '', price: '' }, { name: '', price: '' }])
+type Draft = { name: string; price: number | null }
+const blank = (): Draft => ({ name: '', price: null })
+const drafts = reactive<Draft[]>([blank(), blank()])
 const busy = ref(false)
 const error = ref('')
 
@@ -27,7 +29,7 @@ async function saveStore() {
   error.value = ''
   busy.value = true
   try {
-    await auth.updateStore({ name: storeName.value, buffer_percent: buffer.value })
+    await auth.updateStore({ name: storeName.value })
     step.value = 2
   } catch (e) {
     error.value = errMsg(e)
@@ -46,11 +48,10 @@ async function saveMenus() {
   busy.value = true
   try {
     for (const d of list) {
-      const price = d.price.replace(/\D/g, '')
-      await api.post<Menu>('/api/v1/menus', { name: d.name, price_idr: price ? Number(price) : null })
+      await api.post<Menu>('/api/v1/menus', { name: d.name, price_idr: d.price })
     }
     await auth.loadMenus()
-    drafts.splice(0, drafts.length, { name: '', price: '' })
+    drafts.splice(0, drafts.length, blank())
     step.value = 3
   } catch (e) {
     error.value = e instanceof ApiError && e.fields.name ? `${e.fields.name}` : errMsg(e)
@@ -98,20 +99,7 @@ const choices = [
         <div class="stack form">
           <div class="field">
             <label for="sn">Nama usaha</label>
-            <input id="sn" v-model="storeName" class="input" />
-          </div>
-          <div class="field">
-            <label for="buf">Cadangan produksi (buffer)</label>
-            <div class="row">
-              <input id="buf" v-model.number="buffer" type="range" min="0" max="30" step="1" class="range" />
-              <span class="badge green num">{{ buffer }}%</span>
-            </div>
-            <div class="example">Contoh: estimasi <b class="num">40</b> porsi → disarankan <b class="num">{{ Math.ceil(40 * (1 + buffer / 100)) }}</b> porsi</div>
-            <span class="hint">Tambahan di atas estimasi untuk mengurangi risiko kehabisan. 0% = tanpa cadangan. Bisa diubah kapan saja.</span>
-          </div>
-          <div class="field">
-            <label>Zona waktu</label>
-            <input class="input" value="Asia/Jakarta (WIB)" disabled />
+            <input id="sn" v-model="storeName" class="input" placeholder="Mis. Kantin Saji Tepat" @keyup.enter="storeName.trim() && saveStore()" />
           </div>
           <div v-if="error" class="alert danger">{{ error }}</div>
           <button class="btn btn-primary" :disabled="busy || !storeName.trim()" @click="saveStore">Lanjut <ArrowRight :size="17" /></button>
@@ -127,10 +115,10 @@ const choices = [
         <div class="stack form">
           <div v-for="(d, i) in drafts" :key="i" class="menu-row">
             <input v-model="d.name" class="input" :placeholder="['Mis. Nasi Goreng', 'Mis. Ayam Geprek', 'Mis. Es Teh'][i] || 'Nama menu'" />
-            <input v-model="d.price" class="input price" inputmode="numeric" placeholder="Harga (Rp)" />
+            <MoneyField v-model="d.price" class="price" placeholder="Harga" label="Harga" />
             <button v-if="drafts.length > 1" class="btn btn-ghost btn-icon" aria-label="Hapus baris" @click="drafts.splice(i, 1)"><Trash2 :size="16" /></button>
           </div>
-          <button v-if="drafts.length < 6" class="btn btn-soft btn-sm add" @click="drafts.push({ name: '', price: '' })"><Plus :size="16" /> Tambah baris</button>
+          <button v-if="drafts.length < 6" class="btn btn-soft btn-sm add" @click="drafts.push(blank())"><Plus :size="16" /> Tambah baris</button>
           <div v-if="error" class="alert danger">{{ error }}</div>
           <div class="row between">
             <button class="btn btn-ghost" @click="step = 1">Kembali</button>

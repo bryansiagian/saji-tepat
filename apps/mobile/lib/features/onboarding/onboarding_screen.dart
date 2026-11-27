@@ -18,7 +18,6 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   late int _step = ref.read(sessionProvider).menus.isNotEmpty ? 2 : 0;
   late final _storeName = TextEditingController(text: ref.read(sessionProvider).store?.name ?? '');
-  late double _buffer = (ref.read(sessionProvider).store?.bufferPercent ?? 0).toDouble();
   final List<TextEditingController> _menus = [TextEditingController(), TextEditingController()];
   bool _busy = false;
   String? _error;
@@ -85,27 +84,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         const Text('Data setiap toko terpisah dan hanya bisa dilihat pemiliknya.', style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 22),
         const FieldLabel('Nama usaha'),
-        TextField(controller: _storeName, decoration: const InputDecoration(hintText: 'Mis. Kantin Bu Sari')),
-        const SizedBox(height: 20),
-        Row(children: [
-          const Expanded(child: Text('Cadangan produksi (buffer)', style: TextStyle(fontWeight: FontWeight.w700))),
-          Pill.green('${_buffer.round()}%'),
-        ]),
-        Slider(value: _buffer, min: 0, max: 30, divisions: 30, onChanged: (v) => setState(() => _buffer = v)),
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: AppColors.accent50, borderRadius: BorderRadius.circular(12)),
-          child: Text('Contoh: estimasi 40 porsi → disarankan ${(40 * (1 + _buffer / 100)).ceil()} porsi',
-              style: const TextStyle(color: AppColors.accent700, fontSize: 12.5, fontWeight: FontWeight.w600)),
-        ),
-        const SizedBox(height: 8),
-        const Text('Tambahan di atas estimasi agar tidak cepat kehabisan. 0% = tanpa cadangan.', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+        TextField(controller: _storeName, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(hintText: 'Mis. Kantin Saji Tepat')),
         const SizedBox(height: 26),
         FilledButton(
           onPressed: _busy
               ? null
               : () => _run(() async {
-                    await ref.read(sessionProvider.notifier).updateStore({'name': _storeName.text.trim(), 'buffer_percent': _buffer.round()});
+                    await ref.read(sessionProvider.notifier).updateStore({'name': _storeName.text.trim()});
                     setState(() => _step = 1);
                   }),
           child: const Text('Lanjut'),

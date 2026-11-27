@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, CalendarDays, Info, UtensilsCrossed, Trophy 
 import RecommendationCard from '../components/RecommendationCard.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Modal from '../components/Modal.vue'
+import CategoryFilter from '../components/CategoryFilter.vue'
 import { api, errMsg } from '../api/client'
 import type { Backtest, Recommendation, RecommendationList } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -18,6 +19,14 @@ const bt = ref<Backtest | null>(null)
 const btLoading = ref(false)
 const btDays = ref(28)
 const btMenu = ref('')
+const cat = ref('')
+const shown = computed(() => {
+  const items = data.value?.items ?? []
+  if (!cat.value) return items
+  return items.filter((i) => (cat.value === 'none' ? i.category_id === null : i.category_id === cat.value))
+})
+// Kategori yang dipilih terhapus → kembali ke "Semua".
+watch(() => auth.categories, (cs) => { if (cat.value && cat.value !== 'none' && !cs.some((c) => c.id === cat.value)) cat.value = '' })
 
 async function load() {
   loading.value = true
@@ -108,9 +117,13 @@ watch(btDays, () => btMenu.value && openBacktest(btMenu.value))
     <EmptyState v-else-if="data && !data.items.length" class="card" :icon="UtensilsCrossed" title="Belum ada menu aktif" text="Tambahkan menu terlebih dahulu untuk membuat rencana produksi.">
       <RouterLink to="/menu" class="btn btn-primary">Kelola menu</RouterLink>
     </EmptyState>
-    <div v-else-if="data" class="grid grid-2">
-      <RecommendationCard v-for="it in data.items" :key="it.id + it.target_date" :item="it" @updated="onUpdated" @backtest="openBacktest" />
+    <template v-else-if="data">
+    <CategoryFilter v-model="cat" :categories="auth.categories" :items="data.items" />
+    <p v-if="!shown.length" class="muted">Tidak ada menu aktif di kategori ini.</p>
+    <div class="grid grid-2">
+      <RecommendationCard v-for="it in shown" :key="it.id + it.target_date" :item="it" @updated="onUpdated" @backtest="openBacktest" />
     </div>
+    </template>
 
     <Modal v-if="btMenu" :title="`Uji akurasi mundur${bt ? ' · ' + bt.menu_name : ''}`" subtitle="Setiap hari diprediksi hanya dari data sebelum hari itu, lalu dibandingkan dengan penjualan aktual." wide @close="btMenu = ''">
       <div class="row" style="margin-bottom: 14px">

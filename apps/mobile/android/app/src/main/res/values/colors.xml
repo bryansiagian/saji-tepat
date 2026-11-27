@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Hijau merek SajiTepat (AppColors.brand700) — latar splash bawaan agar menyatu dengan splash animasi -->
-    <color name="splash_bg">#0F5135</color>
+    <!-- Putih — latar splash bawaan agar menyatu dengan splash animasi Flutter (logo hijau tetap terlihat) -->
+    <color name="splash_bg">#FFFFFF</color>
 </resources>

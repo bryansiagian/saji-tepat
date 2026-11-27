@@ -288,6 +288,11 @@ AGY_PATH=agy
 VISION_TIMEOUT_SECONDS=180
 VISION_DAILY_LIMIT_PER_STORE=20
 VISION_IMAGE_RETENTION_DAYS=7
+# Email OTP pendaftaran via Gmail (App Password, bukan password Gmail). Kosong = kode dicetak di log (dev saja).
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USERNAME=akun-pengirim@gmail.com
+SMTP_PASSWORD=app-password-16-huruf
 ```
 
 `DATABASE_URL` di atas hanya contoh untuk pengembangan lokal. Vue memakai `VITE_API_BASE_URL` (bukan tempat menyimpan secret); Flutter memakai `--dart-define=API_BASE_URL`.
@@ -300,12 +305,16 @@ API + Postgres berjalan dengan Docker Compose di server Ubuntu dan dibuka lewat 
 
 | Method | Endpoint | Tujuan |
 |---|---|---|
-| POST | `/api/v1/auth/register` · `/auth/login` · `/auth/logout` | Akun & sesi |
+| POST | `/api/v1/auth/register/otp` | Kirim kode OTP verifikasi email pendaftaran |
+| POST | `/api/v1/auth/register` · `/auth/login` · `/auth/logout` | Akun & sesi (daftar wajib OTP) |
 | GET | `/api/v1/me` | Pengguna & toko saat ini |
 | GET / PATCH | `/api/v1/store` | Pengaturan toko (buffer, onboarding) |
 | GET / POST | `/api/v1/menus` | List / tambah menu |
 | PATCH / DELETE | `/api/v1/menus/:id` | Ubah / hapus (nonaktif bila punya riwayat) |
 | POST / DELETE | `/api/v1/menus/:id/aliases` · `/menu-aliases/:id` | Alias nama menu |
+| GET / POST | `/api/v1/menu-categories` | List / tambah kategori menu |
+| PATCH / DELETE | `/api/v1/menu-categories/:id` | Ganti nama / hapus kategori (menu tetap ada) |
+| PUT | `/api/v1/menu-categories/order` | Atur urutan kategori |
 | GET / PUT | `/api/v1/daily-records` | Riwayat dan upsert rekap |
 | DELETE | `/api/v1/daily-records/:id` | Hapus rekap |
 | GET | `/api/v1/imports/csv/template` | Template CSV |

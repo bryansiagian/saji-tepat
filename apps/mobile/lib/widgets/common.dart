@@ -132,6 +132,79 @@ class _NumFieldState extends State<NumField> {
   }
 }
 
+/// Format angka dengan titik ribuan saat diketik (120000 → 120.000), kursor tetap di posisi yang benar.
+class ThousandsFormatter extends TextInputFormatter {
+  static String format(int n) {
+    final s = n.toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+      b.write(s[i]);
+    }
+    return b.toString();
+  }
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+(?=\d)'), '');
+    if (digits.isEmpty) return const TextEditingValue();
+    final text = format(int.parse(digits));
+    // Pertahankan jumlah digit di kiri kursor.
+    final caret = newValue.selection.end.clamp(0, newValue.text.length);
+    final digitsLeft = newValue.text.substring(0, caret).replaceAll(RegExp(r'\D'), '').length;
+    var pos = 0, seen = 0;
+    while (pos < text.length && seen < digitsLeft) {
+      if (text[pos] != '.') seen++;
+      pos++;
+    }
+    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: pos));
+  }
+}
+
+/// Input Rupiah dengan titik ribuan otomatis. Kosong = null.
+class MoneyField extends StatefulWidget {
+  final String label;
+  final int? value;
+  final ValueChanged<int?> onChanged;
+  final String? errorText;
+  final String? hint;
+  const MoneyField({super.key, required this.label, required this.value, required this.onChanged, this.errorText, this.hint});
+  @override
+  State<MoneyField> createState() => _MoneyFieldState();
+}
+
+class _MoneyFieldState extends State<MoneyField> {
+  late final TextEditingController _c = TextEditingController(text: widget.value == null ? '' : ThousandsFormatter.format(widget.value!));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: _c,
+        keyboardType: TextInputType.number,
+        // Maks. 10 digit (≈ Rp 9,9 miliar) termasuk titik pemisah.
+        inputFormatters: [ThousandsFormatter(), LengthLimitingTextInputFormatter(13)],
+        textAlign: TextAlign.right,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+        decoration: InputDecoration(
+          labelText: widget.label,
+          prefixText: 'Rp ',
+          hintText: widget.hint ?? '—',
+          errorText: widget.errorText,
+          errorMaxLines: 2,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+        ),
+        onChanged: (v) {
+          final d = v.replaceAll('.', '');
+          widget.onChanged(d.isEmpty ? null : int.tryParse(d));
+        },
+      );
+}
+
 /// Stok habis: Habis / Tidak / ? (tidak diketahui = null) — segmen kecil.
 class TriStateChips extends StatelessWidget {
   final bool? value;
