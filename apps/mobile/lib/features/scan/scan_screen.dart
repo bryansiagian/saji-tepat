@@ -228,7 +228,22 @@ class _ScanScreenState extends State<ScanScreen> {
     final enabled = _config?['enabled'] == true;
     final pending = _recent.where((s) => s.status == 'needs_review').toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Scan buku catatan')),
+      appBar: AppBar(
+        title: const Text('Scan buku catatan'),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 16),
+            child: HelpTipButton(
+              title: 'Panduan Scan Buku',
+              items: [
+                HelpItem(label: 'Foto jelas', text: 'Pastikan cahaya cukup, tidak buram, dan tegak dari atas (maks. 10 halaman per scan).'),
+                HelpItem(label: 'Pembacaan AI', text: 'AI membaca menu, tanggal, jumlah porsi, serta menyarankan kategori untuk menu baru.'),
+                HelpItem(label: 'Tinjau sebelum simpan', text: 'Semua hasil tetap bisa diperiksa dan dikoreksi sebelum disimpan ke riwayat.'),
+              ],
+            ),
+          ),
+        ],
+      ),
       body: _phase != null
           ? _progress()
           : RefreshIndicator(

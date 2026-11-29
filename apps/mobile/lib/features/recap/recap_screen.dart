@@ -122,7 +122,18 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
         child: RefreshIndicator(
           onRefresh: _load,
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
-            const PageHeader('Rekap Harian', subtitle: 'Catat total per menu saat warung tutup'),
+            const PageHeader(
+              'Rekap Harian',
+              help: HelpTipButton(
+                title: 'Panduan Rekap Harian',
+                items: [
+                  HelpItem(label: 'Isi menu yang dijual saja', text: 'Menu yang dibiarkan kosong tidak dihitung dan tidak disimpan.'),
+                  HelpItem(label: 'Kosong ≠ 0', text: 'Kosongkan angka yang tidak diketahui agar tidak dianggap terjual nol.'),
+                  HelpItem(label: 'Terbuang', text: 'Hanya porsi yang benar-benar dibuang. Sisa yang masih layak bukan terbuang.'),
+                  HelpItem(label: 'Stok habis', text: 'Aktifkan jika menu habis sebelum jam jual selesai.'),
+                ],
+              ),
+            ),
             const SizedBox(height: 16),
             Row(children: [
               _DateChip(
@@ -168,15 +179,6 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
                     borderRadius: BorderRadius.circular(99),
                     child: LinearProgressIndicator(value: filled / _rows.length, minHeight: 8, backgroundColor: AppColors.brand100, color: AppColors.brand),
                   ),
-                  const SizedBox(height: 10),
-                  const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Icon(Icons.info_outline_rounded, size: 15, color: AppColors.brand700),
-                    SizedBox(width: 6),
-                    Expanded(
-                      child: Text('Isi hanya menu yang dijual hari ini. Menu yang dikosongkan tidak dihitung.',
-                          style: TextStyle(color: AppColors.brand700, fontSize: 12.5, height: 1.35)),
-                    ),
-                  ]),
                 ]),
               ),
               const SizedBox(height: 16),
@@ -202,7 +204,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
       context: context,
       builder: (d) => AlertDialog(
         title: const Text('Catatan'),
-        content: TextField(controller: c, autofocus: true, maxLength: 500, decoration: const InputDecoration(hintText: 'Mis. hujan seharian, ada acara')),
+        content: TextField(controller: c, autofocus: true, maxLength: 500, decoration: const InputDecoration(hintText: 'Catatan (opsional)')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d), child: const Text('Batal')),
           FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: const Text('Simpan')),

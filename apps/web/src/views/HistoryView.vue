@@ -6,6 +6,7 @@ import NumField from '../components/NumField.vue'
 import TriState from '../components/TriState.vue'
 import Modal from '../components/Modal.vue'
 import EmptyState from '../components/EmptyState.vue'
+import HelpTip from '../components/HelpTip.vue'
 import { api, ApiError, errMsg } from '../api/client'
 import type { DailyRecord, RecordInput } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -198,8 +199,17 @@ async function saveGrid() {
 <template>
   <div class="page">
     <div class="page-head">
-      <div>
+      <div class="title-help">
         <h1>Riwayat Penjualan</h1>
+        <HelpTip
+          title="Panduan Riwayat Penjualan"
+          :items="[
+            { label: 'Pengelompokan tanggal', text: 'Semua rekap per menu per hari dikelompokkan berdasarkan tanggal.' },
+            { label: 'Tanda —', text: 'Angka kosong berarti tidak diketahui (berbeda dari angka 0).' },
+            { label: 'Tanggal tanpa rekap', text: 'Hari tanpa catatan dianggap toko libur/tutup dan tidak menurunkan rata-rata rekomendasi.' },
+            { label: 'Tambah data cepat', text: 'Gunakan Isi manual untuk banyak hari sekaligus, Scan buku untuk foto catatan, atau Impor CSV dari spreadsheet.' },
+          ]"
+        />
       </div>
       <div class="row">
         <RouterLink to="/scan" class="btn btn-ghost"><Camera :size="17" /> Scan buku</RouterLink>

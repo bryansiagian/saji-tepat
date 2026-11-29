@@ -602,18 +602,22 @@ class MenuAvatar extends StatelessWidget {
 }
 
 
-/// Kepala halaman tab: judul (gaya sama di semua halaman) + subjudul + aksi opsional di kanan.
+/// Kepala halaman tab: judul (gaya sama di semua halaman) + ikon bantuan opsional + aksi di kanan.
 class PageHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
+  final Widget? help;
   final Widget? trailing;
-  const PageHeader(this.title, {super.key, this.subtitle, this.trailing});
+  const PageHeader(this.title, {super.key, this.subtitle, this.help, this.trailing});
 
   @override
   Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Semantics(header: true, child: Text(title, style: AppText.pageTitle, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Row(children: [
+              Flexible(child: Semantics(header: true, child: Text(title, style: AppText.pageTitle, maxLines: 1, overflow: TextOverflow.ellipsis))),
+              if (help != null) ...[const SizedBox(width: 8), help!],
+            ]),
             if (subtitle != null) ...[
               const SizedBox(height: 3),
               Text(subtitle!, style: AppText.pageSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -622,4 +626,91 @@ class PageHeader extends StatelessWidget {
         ),
         if (trailing != null) ...[const SizedBox(width: 12), trailing!],
       ]);
+}
+
+/// Satu poin penjelasan pada pop-up bantuan.
+class HelpItem {
+  final String? label;
+  final String text;
+  const HelpItem({this.label, required this.text});
+}
+
+/// Tombol tanda tanya (?) yang membuka pop-up informasi penjelasan.
+class HelpTipButton extends StatelessWidget {
+  final String title;
+  final List<HelpItem> items;
+  final bool small;
+  const HelpTipButton({super.key, required this.title, required this.items, this.small = false});
+
+  void _show(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: AppText.sheetTitle),
+              const SizedBox(height: 14),
+              for (final it in items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: Icon(Icons.circle, size: 6, color: AppColors.brand),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(children: [
+                            if (it.label != null) TextSpan(text: '${it.label}: ', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
+                            TextSpan(text: it.text, style: const TextStyle(color: AppColors.ink2)),
+                          ]),
+                          style: const TextStyle(fontSize: 13.5, height: 1.45),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 8),
+              FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Mengerti')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final boxSize = small ? 24.0 : 30.0;
+    final iconSize = small ? 16.0 : 19.0;
+    return Semantics(
+      button: true,
+      label: 'Informasi: $title',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(99),
+        onTap: () => _show(context),
+        child: Container(
+          width: boxSize,
+          height: boxSize,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.lineStrong),
+          ),
+          child: Icon(Icons.help_outline_rounded, size: iconSize, color: AppColors.muted),
+        ),
+      ),
+    );
+  }
 }

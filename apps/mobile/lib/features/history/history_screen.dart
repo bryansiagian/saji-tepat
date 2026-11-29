@@ -119,6 +119,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             PageHeader(
               'Riwayat',
               subtitle: 'Rekap penjualan per hari',
+              help: const HelpTipButton(
+                title: 'Panduan Riwayat Penjualan',
+                items: [
+                  HelpItem(label: 'Pengelompokan tanggal', text: 'Semua catatan dikelompokkan per hari dari terbaru ke terlama.'),
+                  HelpItem(label: 'Tanda —', text: 'Angka kosong berarti tidak diketahui, bukan nol.'),
+                  HelpItem(label: 'Tanggal tanpa rekap', text: 'Dianggap libur dan tidak menurunkan rata-rata rekomendasi.'),
+                ],
+              ),
               trailing: FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 42), padding: const EdgeInsets.symmetric(horizontal: 14)),
                 onPressed: () => _add(),

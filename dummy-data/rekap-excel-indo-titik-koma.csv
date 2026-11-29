@@ -1,0 +1,13 @@
+periode;sajian;stok_pagi;keluar;rusak;habis_duluan;catatan_toko
+24/11/2026;Bakso Malang;30;28;1;Tidak;Rame pas makan siang
+24/11/2026;Mie Yamin;25;25;0;Ya;Habis jam 12.30
+24/11/2026;Teh Tarik;40;36;0;Tidak;
+24/11/2026;Tempe Mendoan;50;44;2;Tidak;
+25/11/2026;Bakso Malang;35;32;0;Tidak;
+25/11/2026;Mie Yamin;30;29;0;Tidak;
+25/11/2026;Teh Tarik;;31;;;Tidak sempat hitung awal
+25/11/2026;Tempe Mendoan;50;50;0;Ya;
+26/11/2026;Bakso Malang;35;35;0;Ya;Tambah porsi besok
+26/11/2026;Mie Yamin;30;27;1;Tidak;
+26/11/2026;Teh Tarik;40;38;0;Tidak;
+26/11/2026;Tempe Mendoan;55;48;3;Tidak;Hujan sore

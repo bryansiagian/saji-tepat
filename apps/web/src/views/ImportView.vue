@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { UploadCloud, Download, FileSpreadsheet, CheckCircle2, AlertTriangle, Copy, RefreshCw, Plus, Link2, XCircle, Check, Table2, ChevronRight, Sparkles } from 'lucide-vue-next'
 import { api, errMsg } from '../api/client'
+import HelpTip from '../components/HelpTip.vue'
 import type { ImportItem, ImportSummary, Menu, Preview } from '../api/types'
 import { useAuth } from '../stores/auth'
 import { dateTime, num } from '../lib/format'
@@ -129,8 +130,28 @@ async function template() {
 <template>
   <div class="page">
     <div class="page-head">
-      <div>
+      <div class="title-help">
         <h1>Impor CSV</h1>
+        <HelpTip
+          title="Panduan Impor CSV"
+          :items="[
+            { label: 'Kolom wajib', text: 'Tanggal, nama menu (atau alias), dan terjual.' },
+            { label: 'Kolom opsional', text: 'Diproduksi, terbuang, stok habis, catatan, dan kategori menu.' },
+            { label: 'Pemetaan AI', text: 'Pemisah koma (,) atau titik koma (;). Jika judul kolom tidak standar, AI membaca isi tabel untuk memetakan kolom & menyarankan kategori menu baru.' },
+            { label: 'Kosong ≠ 0', text: 'Sel yang kosong dianggap tidak diketahui, bukan 0.' },
+          ]"
+        >
+          <div class="sample">
+            <table>
+              <thead><tr><th>tanggal</th><th>menu</th><th>terjual</th><th>terbuang</th></tr></thead>
+              <tbody>
+                <tr><td>24/11/2026</td><td>Nasi Goreng</td><td>52</td><td>2</td></tr>
+                <tr><td>24/11/2026</td><td>Soto Ayam</td><td>19</td><td>0</td></tr>
+                <tr><td>25/11/2026</td><td>NG</td><td>48</td><td class="e"></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </HelpTip>
       </div>
       <button class="btn btn-ghost" @click="template"><Download :size="17" /> Unduh template</button>
     </div>
@@ -323,6 +344,11 @@ a.alt svg:last-child { color: var(--muted); }
 .commit { display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 14px; position: sticky; bottom: 12px; border-color: var(--brand-100); }
 .dup-choice { display: flex; flex-direction: column; gap: 4px; }
 .hist { margin-top: 18px; }
+.sample { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.sample table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+.sample th { background: var(--brand-50); color: var(--brand-700); font-weight: 750; text-align: left; padding: 7px 10px; font-family: ui-monospace, monospace; }
+.sample td { white-space: nowrap; padding: 7px 10px; border-top: 1px solid var(--line-2); font-family: ui-monospace, monospace; color: var(--ink-2); }
+.sample td.e { background: repeating-linear-gradient(45deg, transparent, transparent 4px, var(--line-2) 4px, var(--line-2) 6px); }
 .new-title { display: flex; align-items: center; gap: 6px; color: var(--brand-700); margin-bottom: 4px; }
 .auto-ic { color: var(--accent); vertical-align: -1px; }
 .badge.blue { background: var(--info-50); color: var(--info); }

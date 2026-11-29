@@ -185,7 +185,23 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     final p = _p;
     final step = _result != null ? 3 : (p != null ? 2 : 1);
     return Scaffold(
-      appBar: AppBar(title: const Text('Impor CSV')),
+      appBar: AppBar(
+        title: const Text('Impor CSV'),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 16),
+            child: HelpTipButton(
+              title: 'Panduan Impor CSV',
+              items: [
+                HelpItem(label: 'Kolom wajib', text: 'Tanggal, nama menu (atau alias), dan terjual.'),
+                HelpItem(label: 'Kolom opsional', text: 'Diproduksi, terbuang, stok habis, catatan, dan kategori.'),
+                HelpItem(label: 'Pemetaan AI', text: 'Mendukung koma (,) dan titik koma (;). Judul kolom bebas akan dibaca AI otomatis.'),
+                HelpItem(label: 'Kosong ≠ 0', text: 'Sel kosong berarti tidak diketahui, bukan angka nol.'),
+              ],
+            ),
+          ),
+        ],
+      ),
       bottomNavigationBar: p != null && _result == null
           ? SafeArea(
               child: Container(

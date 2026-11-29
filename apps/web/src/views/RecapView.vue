@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Save, UtensilsCrossed, Check, AlertTriangle,
 import StepperField from '../components/StepperField.vue'
 import TriState from '../components/TriState.vue'
 import EmptyState from '../components/EmptyState.vue'
+import HelpTip from '../components/HelpTip.vue'
 import { api, ApiError, errMsg } from '../api/client'
 import type { DailyRecord, RecommendationList, RecordInput } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -130,8 +131,17 @@ async function save() {
 <template>
   <div class="page">
     <div class="page-head">
-      <div>
+      <div class="title-help">
         <h1>Rekap Harian</h1>
+        <HelpTip
+          title="Panduan Rekap Harian"
+          :items="[
+            { label: 'Isi menu yang dijual saja', text: 'Menu yang dibiarkan kosong tidak dihitung dan tidak disimpan.' },
+            { label: 'Kosong ≠ 0', text: 'Kosongkan angka yang tidak diketahui agar sistem tidak menganggap penjualanmu nol.' },
+            { label: 'Terbuang', text: 'Hanya porsi yang benar-benar dibuang. Sisa yang masih layak (dibawa pulang, dijual besok, dibagikan) bukan terbuang.' },
+            { label: 'Stok habis', text: 'Pilih Ya jika menu habis sebelum jam jual selesai.' },
+          ]"
+        />
       </div>
       <button class="btn btn-primary" :disabled="saving || loading" @click="save"><Save :size="17" /> {{ saving ? 'Menyimpan…' : 'Simpan rekap' }}</button>
     </div>
@@ -181,7 +191,16 @@ async function save() {
 
         <div class="so" :class="{ on: r.stockout === true }">
           <div>
-            <b>Stok habis sebelum tutup?</b>
+            <b class="label-help">Stok habis sebelum tutup?
+              <HelpTip
+                size="sm"
+                title="Tentang Stok Habis"
+                :items="[
+                  { label: 'Ya', text: 'Menu habis sebelum jam tutup, sehingga permintaan sebenarnya mungkin lebih tinggi dari jumlah terjual.' },
+                  { label: 'Tidak', text: 'Masih ada sisa hingga toko tutup.' },
+                ]"
+              />
+            </b>
             <small>{{ r.stockout === true ? 'Ya' : r.stockout === false ? 'Tidak' : 'Belum dipilih' }}</small>
           </div>
           <TriState v-model="r.stockout" small :disabled="r.is_closed" />

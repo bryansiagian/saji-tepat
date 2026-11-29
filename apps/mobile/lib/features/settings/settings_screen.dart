@@ -97,7 +97,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final s = ref.watch(sessionProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Pengaturan')),
+      appBar: AppBar(
+        title: const Text('Pengaturan'),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 16),
+            child: HelpTipButton(
+              title: 'Tentang Pengaturan',
+              items: [
+                HelpItem(label: 'Profil & Toko', text: 'Ubah foto toko, nama pemilik, nama usaha, buffer produksi, dan zona waktu.'),
+                HelpItem(label: 'Keamanan', text: 'Ubah kata sandi akun kapan saja; sesi lain akan otomatis keluar.'),
+              ],
+            ),
+          ),
+        ],
+      ),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 32), children: [
         // ---------- Profil ----------
         Panel(
@@ -148,16 +162,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const SizedBox(height: 16),
             Row(children: [
-              const Expanded(child: Text('Buffer produksi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.ink2))),
+              const Text('Buffer produksi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.ink2)),
+              const SizedBox(width: 6),
+              const HelpTipButton(
+                small: true,
+                title: 'Tentang Buffer Produksi',
+                items: [
+                  HelpItem(label: 'Fungsi', text: 'Menambahkan cadangan porsi di atas estimasi dasar agar tidak cepat kehabisan saat ramai.'),
+                  HelpItem(label: 'Nilai 0%', text: 'Berarti tanpa cadangan tambahan (rekomendasi sama persis dengan estimasi).'),
+                  HelpItem(label: 'Dampak', text: 'Perubahan langsung memengaruhi rekomendasi baru di Rencana Produksi tanpa mengubah riwayat.'),
+                ],
+              ),
+              const Spacer(),
               Pill.green('${_buffer.round()}%'),
             ]),
             Slider(value: _buffer, min: 0, max: 30, divisions: 30, onChanged: (v) => setState(() => _buffer = v)),
             Text('Estimasi 40 porsi → disarankan ${(40 * (1 + _buffer / 100)).ceil()} porsi',
                 style: const TextStyle(color: AppColors.accent700, fontSize: 12.5, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            const Text('Porsi tambahan di atas estimasi agar tidak cepat kehabisan. 0% = tanpa cadangan.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
             const SizedBox(height: 16),
-            const FieldLabel('Zona waktu toko'),
+            const Row(children: [
+              Text('Zona waktu toko', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.ink2)),
+              SizedBox(width: 6),
+              HelpTipButton(
+                small: true,
+                title: 'Tentang Zona Waktu Toko',
+                items: [
+                  HelpItem(text: 'Menentukan batas pergantian tanggal untuk hari ini pada Rekap Harian, Beranda, dan Rencana Produksi.'),
+                  HelpItem(text: 'Pilih WIB, WITA, atau WIT sesuai lokasi operasional tokomu.'),
+                ],
+              ),
+            ]),
+            const SizedBox(height: 6),
             DropdownButtonFormField<String>(
               initialValue: _tz,
               isExpanded: true,
@@ -167,8 +202,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
               onChanged: (v) => setState(() => _tz = v ?? _tz),
             ),
-            const SizedBox(height: 4),
-            const Text('Menentukan pergantian tanggal untuk rekap harian & rencana produksi.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
             const SizedBox(height: 14),
             FilledButton(onPressed: _busy ? null : _save, child: const Text('Simpan')),
           ]),

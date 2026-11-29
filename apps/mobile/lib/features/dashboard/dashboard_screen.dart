@@ -75,6 +75,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ]),
               ),
               const SizedBox(width: 8),
+              const HelpTipButton(
+                title: 'Tentang Beranda',
+                items: [
+                  HelpItem(label: 'Rencana hari ini', text: 'Total porsi yang disarankan atau sudah dikonfirmasi untuk hari ini.'),
+                  HelpItem(label: 'Terjual & Terbuang', text: 'Persentase terbuang dihitung dari porsi terbuang dibagi produksi pada catatan lengkap.'),
+                  HelpItem(label: 'Stok habis', text: 'Menu yang habis sebelum jam jual selesai; sudah diperhitungkan dalam rekomendasi.'),
+                  HelpItem(label: 'Tanda —', text: 'Berarti tidak tercatat atau belum diketahui, bukan angka nol.'),
+                ],
+              ),
+              const SizedBox(width: 8),
               _RoundButton(icon: Icons.settings_outlined, tooltip: 'Pengaturan', onTap: () => context.push('/pengaturan')),
             ]),
             const SizedBox(height: 20),

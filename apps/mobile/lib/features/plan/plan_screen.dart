@@ -121,6 +121,15 @@ class _PlanScreenState extends State<PlanScreen> {
             PageHeader(
               'Rencana Produksi',
               subtitle: '${items.length} menu · total ${num0(total)} porsi',
+              help: const HelpTipButton(
+                title: 'Cara Kerja Rencana Produksi',
+                items: [
+                  HelpItem(label: 'Estimasi statistik', text: 'Rekomendasi dihitung dari pola hari yang sama ditambah koreksi tren terbaru.'),
+                  HelpItem(label: 'Hari stok habis', text: 'Dianggap batas bawah permintaan karena permintaan sebenarnya bisa lebih tinggi.'),
+                  HelpItem(label: 'Hari libur & tanpa rekap', text: 'Dianggap toko tutup dan tidak menurunkan rata-rata.'),
+                  HelpItem(label: 'Ubah jumlah', text: 'Ketuk menu untuk menyetujui atau mengubah jumlah masak tanpa mengubah riwayat.'),
+                ],
+              ),
               trailing: _CalendarButton(date: _date, max: addDays(today, 14), onPicked: _setDate),
             ),
             const SizedBox(height: 16),

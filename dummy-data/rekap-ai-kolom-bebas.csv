@@ -1,0 +1,21 @@
+waktu_transaksi,nama_hidangan,jumlah_masak,porsi_keluar,basi_dibuang,ludes,info_harian
+24/11/2026,Nasi Goreng,50,46,2,Tidak,Normal
+24/11/2026,Ayam Geprek,40,40,0,Ya,Habis jam 1 siang
+24/11/2026,Bakso Urat,35,31,1,Tidak,Menu baru coba jual
+24/11/2026,Es Teh Manis,80,74,0,Tidak,
+24/11/2026,Es Jeruk Peras,30,28,0,Tidak,
+25/11/2026,Nasi Goreng,52,49,1,Tidak,
+25/11/2026,Ayam Geprek,45,45,0,Ya,Laris pas jam makan siang
+25/11/2026,Bakso Urat,35,33,0,Tidak,
+25/11/2026,Soto Betawi,25,22,2,Tidak,
+25/11/2026,Pisang Goreng Crispy,30,27,1,Tidak,Camilan sore
+26/11/2026,Bakso Urat,40,38,0,Tidak,
+26/11/2026,Soto Betawi,25,25,0,Ya,Habis cepat
+26/11/2026,Kopi Susu Gula Aren,,24,,,Lupa catat stok awal
+26/11/2026,Es Jeruk Peras,35,32,0,Tidak,
+27/11/2026,Nasi Goreng,55,51,2,Tidak,
+27/11/2026,Bakso Urat,40,40,0,Ya,
+27/11/2026,Pisang Goreng Crispy,35,30,2,Tidak,Hujan sore
+28/11/2026,Soto Betawi,30,28,1,Tidak,
+28/11/2026,Kopi Susu Gula Aren,30,29,0,Tidak,
+28/11/2026,Es Teh Manis,85,80,0,Tidak,

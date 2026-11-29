@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Save, LogOut, ArrowRight, Store, KeyRound, Eye, EyeOff, Camera, Trash2 } from 'lucide-vue-next'
 import PhotoPicker from '../components/PhotoPicker.vue'
+import HelpTip from '../components/HelpTip.vue'
 import { api, ApiError, errMsg, photoForm } from '../api/client'
 import type { Store as StoreT } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -114,7 +115,18 @@ async function logout() {
 
 <template>
   <div class="page narrow">
-    <div class="page-head"><div><h1>Pengaturan</h1></div></div>
+    <div class="page-head">
+      <div class="title-help">
+        <h1>Pengaturan</h1>
+        <HelpTip
+          title="Tentang Pengaturan"
+          :items="[
+            { label: 'Profil & Toko', text: 'Atur foto toko, nama pemilik, nama usaha, buffer produksi, dan zona waktu.' },
+            { label: 'Keamanan', text: 'Ubah kata sandi akun kapan saja; sesi lain akan otomatis keluar saat sandi diganti.' },
+          ]"
+        />
+      </div>
+    </div>
 
     <section class="card profile">
       <PhotoPicker ref="picker" :url="auth.store?.photo_url" :size="64" :radius="18" :busy="photoBusy" label="Foto profil toko" compact @pick="setPhoto" @remove="removePhoto">
@@ -146,12 +158,31 @@ async function logout() {
             <span v-if="fieldErr.name" class="err">{{ fieldErr.name }}</span>
           </div>
           <div class="field">
-            <label for="buf">Buffer produksi</label>
+            <label class="label-help" for="buf">Buffer produksi
+              <HelpTip
+                size="sm"
+                title="Tentang Buffer Produksi"
+                :items="[
+                  { label: 'Fungsi', text: 'Menambahkan cadangan porsi di atas estimasi dasar agar tidak cepat kehabisan saat ramai.' },
+                  { label: 'Nilai 0%', text: 'Berarti tanpa cadangan tambahan (rekomendasi sama persis dengan estimasi).' },
+                  { label: 'Dampak', text: 'Perubahan langsung memengaruhi rekomendasi baru di Rencana Produksi tanpa mengubah data riwayat.' },
+                ]"
+              />
+            </label>
             <div class="row"><input id="buf" v-model.number="buffer" type="range" min="0" max="30" class="range" /><span class="badge green num">{{ buffer }}%</span></div>
             <div class="example">Estimasi <b class="num">40</b> porsi <ArrowRight :size="14" /> disarankan <b class="num">{{ Math.ceil(40 * (1 + buffer / 100)) }}</b> porsi</div>
           </div>
           <div class="field">
-            <label for="tz">Zona waktu toko</label>
+            <label class="label-help" for="tz">Zona waktu toko
+              <HelpTip
+                size="sm"
+                title="Tentang Zona Waktu Toko"
+                :items="[
+                  { text: 'Menentukan batas pergantian tanggal untuk hari ini pada Rekap Harian, Dashboard, dan Rencana Produksi.' },
+                  { text: 'Pilih WIB, WITA, atau WIT sesuai lokasi operasional tokomu.' },
+                ]"
+              />
+            </label>
             <select id="tz" v-model="timezone" class="input">
               <option v-for="z in zones" :key="z.v" :value="z.v">{{ z.l }}</option>
               <option v-if="!zones.some((z) => z.v === timezone)" :value="timezone">{{ timezone }}</option>

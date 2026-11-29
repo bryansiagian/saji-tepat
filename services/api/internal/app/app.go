@@ -165,6 +165,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 
 	p.GET("/reports/summary", repH.Summary)
 	p.GET("/reports/export.csv", repH.ExportCSV)
+	p.GET("/reports/export.xlsx", repH.ExportXLSX)
 
 	p.GET("/ledger-scans/config", ledH.Config)
 	p.GET("/ledger-scans", ledH.List)

@@ -76,6 +76,8 @@ small, .small { font-size: 0.82rem; }
 .icon-box { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
 .page-head p { color: var(--muted); margin-top: 4px; }
+.title-help { display: inline-flex; align-items: center; gap: 10px; }
+.label-help { display: inline-flex; align-items: center; gap: 6px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .row.between { justify-content: space-between; }
 .stack { display: flex; flex-direction: column; gap: 12px; }

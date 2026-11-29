@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { Download, Plus, NotebookPen, ChevronRight, ChevronDown, ClipboardCheck, AlertTriangle, PackageX, Check } from 'lucide-vue-next'
 import TrendChart from '../components/TrendChart.vue'
 import EmptyState from '../components/EmptyState.vue'
+import HelpTip from '../components/HelpTip.vue'
 import { api, errMsg } from '../api/client'
 import type { RecommendationList, Summary } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -69,9 +70,9 @@ const attention = computed(() => {
   return out.slice(0, 3)
 })
 
-async function exportCsv() {
+async function exportExcel() {
   try {
-    await api.download(`/api/v1/reports/export.csv?from=${from.value}&to=${auth.today}`, 'rekap.csv')
+    await api.download(`/api/v1/reports/export.xlsx?from=${from.value}&to=${auth.today}`, 'rekap.xlsx')
   } catch (e) {
     toast(errMsg(e), 'error')
   }
@@ -82,14 +83,25 @@ async function exportCsv() {
   <div class="page">
     <div class="page-head">
       <div>
-        <h1>Dashboard</h1>
+        <div class="title-help">
+          <h1>Dashboard</h1>
+          <HelpTip
+            title="Tentang Dashboard"
+            :items="[
+              { label: 'Rencana hari ini', text: 'Total porsi yang disarankan atau sudah dikonfirmasi untuk hari ini.' },
+              { label: 'Terjual & Terbuang', text: 'Persentase terbuang dihitung dari porsi terbuang dibagi total diproduksi pada catatan yang lengkap.' },
+              { label: 'Stok habis', text: 'Jumlah kejadian menu habis sebelum jam jual selesai.' },
+              { label: 'Tanda —', text: 'Berarti data tidak tercatat atau belum diketahui, bukan angka nol.' },
+            ]"
+          />
+        </div>
         <p>{{ dayLong(auth.today) }}</p>
       </div>
       <div class="row">
         <div class="seg" role="group" aria-label="Rentang waktu">
           <button v-for="r in [7, 14, 30]" :key="r" :class="{ on: range === r }" @click="range = r">{{ r }} hari</button>
         </div>
-        <button class="btn btn-ghost btn-icon" title="Ekspor CSV" aria-label="Ekspor CSV" @click="exportCsv"><Download :size="18" /></button>
+        <button class="btn btn-ghost btn-icon" title="Ekspor Excel" aria-label="Ekspor Excel" @click="exportExcel"><Download :size="18" /></button>
         <RouterLink to="/rekap" class="btn btn-primary"><Plus :size="18" /> Isi rekap</RouterLink>
       </div>
     </div>

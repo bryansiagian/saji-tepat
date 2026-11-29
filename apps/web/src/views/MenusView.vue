@@ -7,6 +7,7 @@ import MoneyField from '../components/MoneyField.vue'
 import EmptyState from '../components/EmptyState.vue'
 import CategoryFilter from '../components/CategoryFilter.vue'
 import PhotoPicker from '../components/PhotoPicker.vue'
+import HelpTip from '../components/HelpTip.vue'
 import { api, ApiError, errMsg, mediaUrl, photoForm } from '../api/client'
 import type { Category, Menu } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -249,8 +250,17 @@ async function removeAlias(id: string) {
 <template>
   <div class="page">
     <div class="page-head">
-      <div>
+      <div class="title-help">
         <h1>Menu</h1>
+        <HelpTip
+          title="Panduan Menu"
+          :items="[
+            { label: 'Satuan porsi', text: 'Semua menu dihitung per porsi.' },
+            { label: 'Biaya bahan', text: 'Dipakai untuk menghitung margin kotor (Harga jual − Biaya bahan) dan perkiraan kerugian dari makanan terbuang.' },
+            { label: 'Alias di buku catatan', text: 'Tambahkan singkatan (mis. NG untuk Nasi Goreng) agar Scan Buku & Impor CSV otomatis mengenalinya.' },
+            { label: 'Kapasitas produksi', text: 'Batas maksimal porsi per hari; rekomendasi tidak akan melebihi kapasitas ini.' },
+          ]"
+        />
       </div>
       <div class="row head-actions">
         <button class="btn btn-ghost" @click="catOpen = true"><Layers :size="17" /> Kelola kategori</button>
@@ -348,7 +358,16 @@ async function removeAlias(id: string) {
           <div class="field"><label>Biaya bahan/porsi</label><MoneyField v-model="form.cost" placeholder="opsional" :invalid="!!fields.cost_per_portion_idr" /></div>
         </div>
         <div class="field">
-          <label>Kapasitas produksi per hari (porsi)</label>
+          <label class="label-help">Kapasitas produksi per hari (porsi)
+            <HelpTip
+              size="sm"
+              title="Kapasitas Produksi"
+              :items="[
+                { text: 'Rekomendasi produksi tidak akan melebihi kapasitas maksimal per hari yang diisi di sini.' },
+                { text: 'Kosongkan bila tidak ada batasan kapasitas.' },
+              ]"
+            />
+          </label>
           <NumField v-model="form.capacity" placeholder="opsional" :invalid="!!fields.capacity" />
         </div>
         <label class="check"><input v-model="form.active" type="checkbox" /> Menu aktif</label>

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { ChevronLeft, ChevronRight, CalendarDays, UtensilsCrossed, Trophy } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, CalendarDays, UtensilsCrossed, Trophy, Search, X, SlidersHorizontal, Tag } from 'lucide-vue-next'
 import RecommendationCard from '../components/RecommendationCard.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Modal from '../components/Modal.vue'
-import CategoryFilter from '../components/CategoryFilter.vue'
+import HelpTip from '../components/HelpTip.vue'
 import { api, errMsg } from '../api/client'
 import type { Backtest, Recommendation, RecommendationList } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -20,11 +20,21 @@ const btLoading = ref(false)
 const btDays = ref(28)
 const btMenu = ref('')
 const cat = ref('')
+const q = ref('')
+const statusFilter = ref<'all' | 'pending' | 'decided' | 'overridden'>('all')
 const shown = computed(() => {
   const items = data.value?.items ?? []
-  if (!cat.value) return items
-  return items.filter((i) => (cat.value === 'none' ? i.category_id === null : i.category_id === cat.value))
+  const term = q.value.trim().toLowerCase()
+  return items.filter((i) => {
+    if (cat.value && (cat.value === 'none' ? i.category_id !== null : i.category_id !== cat.value)) return false
+    if (term && !i.menu_name.toLowerCase().includes(term)) return false
+    if (statusFilter.value === 'pending' && i.final_quantity !== null) return false
+    if (statusFilter.value === 'decided' && i.final_quantity === null) return false
+    if (statusFilter.value === 'overridden' && !i.overridden) return false
+    return true
+  })
 })
+const hasUncategorized = computed(() => (data.value?.items ?? []).some((i) => i.category_id === null))
 // Kategori yang dipilih terhapus → kembali ke "Semua".
 watch(() => auth.categories, (cs) => { if (cat.value && cat.value !== 'none' && !cs.some((c) => c.id === cat.value)) cat.value = '' })
 
@@ -39,7 +49,10 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+onMounted(() => {
+  void auth.loadMenus()
+  void load()
+})
 watch(date, load)
 
 function onUpdated(r: Recommendation) {
@@ -81,8 +94,17 @@ watch(btDays, () => btMenu.value && openBacktest(btMenu.value))
 <template>
   <div class="page">
     <div class="page-head">
-      <div>
+      <div class="title-help">
         <h1>Rencana Produksi</h1>
+        <HelpTip
+          title="Cara Kerja Rencana Produksi"
+          :items="[
+            { label: 'Estimasi statistik', text: 'Rekomendasi dihitung dari pola penjualan hari yang sama ditambah koreksi tren terbaru (bukan jaminan pasti).' },
+            { label: 'Hari stok habis', text: 'Dianggap batas bawah permintaan karena penjualan bisa lebih tinggi bila stok tidak habis.' },
+            { label: 'Hari libur & tanpa rekap', text: 'Dianggap toko tutup dan tidak ikut menurunkan rata-rata.' },
+            { label: 'Ubah jumlah', text: 'Kamu bebas menyetujui atau mengubah angka rencana dengan alasan; data riwayat tidak ikut berubah.' },
+          ]"
+        />
       </div>
     </div>
 
@@ -115,8 +137,31 @@ watch(btDays, () => btMenu.value && openBacktest(btMenu.value))
       <RouterLink to="/menu" class="btn btn-primary">Kelola menu</RouterLink>
     </EmptyState>
     <template v-else-if="data">
-    <CategoryFilter v-model="cat" :categories="auth.categories" :items="data.items" />
-    <p v-if="!shown.length" class="muted">Tidak ada menu aktif di kategori ini.</p>
+    <div class="toolbar">
+      <div class="search card">
+        <Search :size="18" />
+        <input v-model="q" class="search-in" placeholder="Cari menu…" aria-label="Cari menu" />
+        <button v-if="q" class="clear" aria-label="Hapus pencarian" @click="q = ''"><X :size="16" /></button>
+      </div>
+      <div class="filter-box card">
+        <Tag :size="16" />
+        <select v-model="cat" class="filter-sel" aria-label="Filter kategori">
+          <option value="">Semua kategori</option>
+          <option v-for="c in auth.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+          <option v-if="hasUncategorized && auth.categories.length" value="none">Tanpa kategori</option>
+        </select>
+      </div>
+      <div class="filter-box card">
+        <SlidersHorizontal :size="16" />
+        <select v-model="statusFilter" class="filter-sel" aria-label="Filter status">
+          <option value="all">Semua status</option>
+          <option value="pending">Menunggu</option>
+          <option value="decided">Dikonfirmasi</option>
+          <option value="overridden">Diubah</option>
+        </select>
+      </div>
+    </div>
+    <p v-if="!shown.length" class="muted">Tidak ada menu yang cocok.</p>
     <div class="grid grid-2">
       <RecommendationCard v-for="it in shown" :key="it.id + it.target_date" :item="it" @updated="onUpdated" @backtest="openBacktest" />
     </div>
@@ -173,7 +218,16 @@ watch(btDays, () => btMenu.value && openBacktest(btMenu.value))
 .pg { height: 6px; border-radius: 99px; background: var(--brand-100); overflow: hidden; }
 .pg div { height: 100%; background: var(--brand); border-radius: 99px; transition: width 0.3s; }
 .note { margin-bottom: 16px; }
+.toolbar { display: flex; gap: 12px; margin-bottom: 14px; align-items: stretch; }
+.search { flex: 1; display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 48px; color: var(--muted); }
+.search:focus-within { border-color: var(--brand); box-shadow: var(--focus); }
+.search-in { flex: 1; border: 0; outline: none; background: transparent; font: inherit; font-size: 0.94rem; color: var(--ink); min-width: 0; }
+.clear { border: 0; background: var(--surface-2); border-radius: 50%; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; color: var(--muted); flex: none; }
+.filter-box { display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 48px; color: var(--muted); }
+.filter-box:focus-within { border-color: var(--brand); box-shadow: var(--focus); }
+.filter-sel { border: 0; outline: none; background: transparent; font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--ink); cursor: pointer; }
 .hl { background: var(--brand-50); }
 .bt-note { margin-top: 12px; }
 @media (max-width: 1100px) { .plan-top { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .toolbar { flex-direction: column; } }
 </style>

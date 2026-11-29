@@ -7,6 +7,7 @@ import {
 import NumField from '../components/NumField.vue'
 import TriState from '../components/TriState.vue'
 import Modal from '../components/Modal.vue'
+import HelpTip from '../components/HelpTip.vue'
 import { api, ApiError, errMsg } from '../api/client'
 import type { DraftRow, LedgerScan, ScanConfig } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -342,8 +343,16 @@ async function confirmScan() {
 <template>
   <div class="page">
     <div class="page-head">
-      <div>
+      <div class="title-help">
         <h1>Scan Buku</h1>
+        <HelpTip
+          title="Panduan Scan Buku"
+          :items="[
+            { label: 'Foto jelas', text: 'Pastikan tulisan terbaca, cukup cahaya, tidak buram, dan tegak dari atas (bisa unggah hingga 10 halaman sekaligus).' },
+            { label: 'Pembacaan AI', text: 'AI membaca tanggal, nama menu, diproduksi, terjual, terbuang, stok habis, serta menyarankan kategori untuk menu baru.' },
+            { label: 'Tinjau sebelum simpan', text: 'Semua hasil AI berbentuk draf dan selalu bisa Anda periksa atau koreksi sebelum masuk ke riwayat.' },
+          ]"
+        />
       </div>
       <div v-if="config" class="quota badge" :class="quotaLeft > 0 ? 'green' : 'red'">
         <Sparkles :size="13" /> Sisa kuota {{ quotaLeft }}/{{ config.daily_limit }} halaman

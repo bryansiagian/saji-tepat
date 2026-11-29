@@ -108,6 +108,17 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
       appBar: AppBar(
         title: const Text('Menu'),
         actions: [
+          const Padding(
+            padding: EdgeInsets.only(right: 4),
+            child: HelpTipButton(
+              title: 'Panduan Menu',
+              items: [
+                HelpItem(label: 'Satuan porsi', text: 'Semua menu dihitung per porsi.'),
+                HelpItem(label: 'Biaya bahan', text: 'Dipakai untuk menghitung margin kotor dan nilai kerugian makanan terbuang.'),
+                HelpItem(label: 'Alias', text: 'Singkatan di buku catatan (mis. NG) agar Scan AI & Impor CSV otomatis mengenali menu.'),
+              ],
+            ),
+          ),
           IconButton(tooltip: 'Kelola kategori', icon: const Icon(Icons.category_outlined), onPressed: () => _categories(context)),
           Padding(
             padding: const EdgeInsets.only(right: 12),

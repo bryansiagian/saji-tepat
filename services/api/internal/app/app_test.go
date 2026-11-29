@@ -718,3 +718,32 @@ func TestUpdateProfileAndStore(t *testing.T) {
 		t.Fatalf("perubahan /me tidak tersimpan: %v", me)
 	}
 }
+
+func TestExportXLSX(t *testing.T) {
+	h := setup(t)
+	a := register(t, h, "xlsx@contoh.id")
+
+	code, body := a.do("POST", "/api/v1/menus", map[string]any{"name": "Nasi Goreng", "price_idr": 15000, "cost_per_portion_idr": 8000})
+	expect(t, code, 201, body, "buat menu xlsx")
+	menuID := body["id"].(string)
+
+	today := time.Now().UTC().Format("2006-01-02")
+	code, body = a.do("PUT", "/api/v1/daily-records", map[string]any{
+		"records": []any{map[string]any{"menu_id": menuID, "business_date": today, "produced": 40, "sold": 35, "wasted": 2, "stockout": false}},
+	})
+	expect(t, code, 200, body, "simpan rekap xlsx")
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/reports/export.xlsx?from="+today+"&to="+today, nil)
+	req.Header.Set("Authorization", "Bearer "+a.token)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != 200 {
+		t.Fatalf("export xlsx status %d: %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Header().Get("Content-Type"), "spreadsheetml.sheet") {
+		t.Fatalf("content-type bukan xlsx: %s", w.Header().Get("Content-Type"))
+	}
+	if !bytes.HasPrefix(w.Body.Bytes(), []byte("PK")) {
+		t.Fatal("isi file xlsx harus berupa zip workbook (PK)")
+	}
+}
