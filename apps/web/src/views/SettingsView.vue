@@ -10,9 +10,11 @@ import { toast } from '../lib/toast'
 
 const auth = useAuth()
 const router = useRouter()
+const ownerName = ref(auth.user?.name || '')
 const name = ref(auth.store?.name || '')
 const buffer = ref(auth.store?.buffer_percent ?? 5)
 const timezone = ref(auth.store?.timezone || 'Asia/Jakarta')
+const fieldErr = ref<Record<string, string>>({})
 /** Zona waktu menentukan tanggal "hari ini" untuk rekap & rencana (bukan untuk menampilkan jam). */
 const zones = [
   { v: 'Asia/Jakarta', l: 'WIB (Jawa, Sumatra, Kalimantan Barat/Tengah)' },
@@ -56,11 +58,29 @@ async function removePhoto() {
 }
 
 async function save() {
+  fieldErr.value = {}
+  const nextOwner = ownerName.value.trim()
+  const nextStore = name.value.trim()
+  if (!nextOwner) fieldErr.value.owner_name = 'Nama pemilik wajib diisi.'
+  if (!nextStore) fieldErr.value.name = 'Nama usaha wajib diisi.'
+  if (Object.keys(fieldErr.value).length) return
+
   saving.value = true
+  let updatingOwner = false
   try {
-    await auth.updateStore({ name: name.value, buffer_percent: buffer.value, timezone: timezone.value })
+    if (nextOwner !== (auth.user?.name || '')) {
+      updatingOwner = true
+      await auth.updateMe({ name: nextOwner })
+      updatingOwner = false
+    }
+    await auth.updateStore({ name: nextStore, buffer_percent: buffer.value, timezone: timezone.value })
+    ownerName.value = nextOwner
+    name.value = nextStore
     toast('Pengaturan disimpan.')
   } catch (e) {
+    if (e instanceof ApiError && Object.keys(e.fields).length) {
+      fieldErr.value = updatingOwner && e.fields.name ? { owner_name: e.fields.name } : e.fields
+    }
     toast(errMsg(e), 'error')
   } finally {
     saving.value = false
@@ -113,9 +133,18 @@ async function logout() {
 
     <div class="grid grid-2">
       <section class="card">
-        <div class="card-head"><h2>Toko</h2></div>
+        <div class="card-head"><h2>Profil & Toko</h2></div>
         <div class="stack">
-          <div class="field"><label for="sn">Nama usaha</label><input id="sn" v-model="name" class="input" /></div>
+          <div class="field">
+            <label for="un">Nama pemilik</label>
+            <input id="un" v-model="ownerName" class="input" :class="{ invalid: fieldErr.owner_name }" @input="delete fieldErr.owner_name" />
+            <span v-if="fieldErr.owner_name" class="err">{{ fieldErr.owner_name }}</span>
+          </div>
+          <div class="field">
+            <label for="sn">Nama usaha</label>
+            <input id="sn" v-model="name" class="input" :class="{ invalid: fieldErr.name }" @input="delete fieldErr.name" />
+            <span v-if="fieldErr.name" class="err">{{ fieldErr.name }}</span>
+          </div>
           <div class="field">
             <label for="buf">Buffer produksi</label>
             <div class="row"><input id="buf" v-model.number="buffer" type="range" min="0" max="30" class="range" /><span class="badge green num">{{ buffer }}%</span></div>

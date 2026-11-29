@@ -689,3 +689,32 @@ func TestPhotos(t *testing.T) {
 		t.Fatal("nama file media harus divalidasi")
 	}
 }
+
+func TestUpdateProfileAndStore(t *testing.T) {
+	h := setup(t)
+	a := register(t, h, "profil@contoh.id")
+
+	// Nama pemilik kosong ditolak
+	code, body := a.do("PATCH", "/api/v1/me", map[string]any{"name": "   "})
+	expect(t, code, 422, body, "nama pemilik kosong ditolak")
+
+	// Ubah nama pemilik berhasil & tersimpan di /me
+	code, body = a.do("PATCH", "/api/v1/me", map[string]any{"name": "  Bu Sari Baru  "})
+	expect(t, code, 200, body, "ubah nama pemilik")
+	if body["name"] != "Bu Sari Baru" {
+		t.Fatalf("nama pemilik harus diperbarui: %v", body["name"])
+	}
+
+	// Ubah nama toko berhasil & tersimpan di /me
+	code, body = a.do("PATCH", "/api/v1/store", map[string]any{"name": "  Warung Bu Sari  "})
+	expect(t, code, 200, body, "ubah nama toko")
+	if body["name"] != "Warung Bu Sari" {
+		t.Fatalf("nama toko harus diperbarui: %v", body["name"])
+	}
+
+	code, me := a.do("GET", "/api/v1/me", nil)
+	expect(t, code, 200, me, "get me setelah update")
+	if me["user"].(map[string]any)["name"] != "Bu Sari Baru" || me["store"].(map[string]any)["name"] != "Warung Bu Sari" {
+		t.Fatalf("perubahan /me tidak tersimpan: %v", me)
+	}
+}

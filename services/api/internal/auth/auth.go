@@ -283,6 +283,45 @@ func (s *Service) Me(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"user": u, "store": st})
 }
 
+type mePatchReq struct {
+	Name *string `json:"name"`
+}
+
+// UpdateMe memperbarui nama pemilik akun yang sedang masuk.
+func (s *Service) UpdateMe(c *gin.Context) {
+	t := tenant.From(c)
+	var req mePatchReq
+	if err := httpx.BindJSON(c, &req); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	fields := map[string]string{}
+	if req.Name != nil {
+		n := strings.TrimSpace(*req.Name)
+		req.Name = &n
+		if n == "" {
+			fields["name"] = "Nama wajib diisi."
+		} else if utf8.RuneCountInString(n) > 80 {
+			fields["name"] = "Nama maksimal 80 karakter."
+		}
+	}
+	if len(fields) > 0 {
+		httpx.Fail(c, httpx.Validation("Periksa kembali profil Anda.", fields))
+		return
+	}
+	var u User
+	if err := s.Pool.QueryRow(c, `UPDATE users SET name = COALESCE($2, name) WHERE id=$1
+		RETURNING id, email, name, created_at`, t.UserID, req.Name).
+		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	if req.Name != nil {
+		_ = audit.Log(c, s.Pool, t.StoreID, t.UserID, "user.update", nil)
+	}
+	c.JSON(http.StatusOK, u)
+}
+
 func (s *Service) storeOf(c *gin.Context, userID string) (Store, error) {
 	var st Store
 	var photo *string

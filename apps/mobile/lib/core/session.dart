@@ -72,6 +72,11 @@ class Session extends StateNotifier<SessionState> {
   /// Perbarui data toko di sesi (mis. setelah foto profil diganti).
   void setStore(Store s) => state = state.copyWith(store: s);
 
+  Future<void> updateMe(Map<String, dynamic> patch) async {
+    final r = await Api.I.patch('/api/v1/me', patch);
+    state = state.copyWith(user: User.fromJson(r));
+  }
+
   Future<void> updateStore(Map<String, dynamic> patch) async {
     final r = await Api.I.patch('/api/v1/store', patch);
     state = state.copyWith(store: Store.fromJson(r));

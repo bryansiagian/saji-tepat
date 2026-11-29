@@ -16,10 +16,19 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  late final _ownerName = TextEditingController(text: ref.read(sessionProvider).user?.name ?? '');
   late final _name = TextEditingController(text: ref.read(sessionProvider).store?.name ?? '');
   late double _buffer = (ref.read(sessionProvider).store?.bufferPercent ?? 5).toDouble();
   late String _tz = ref.read(sessionProvider).store?.timezone ?? 'Asia/Jakarta';
+  String? _ownerErr, _nameErr;
   bool _photoBusy = false;
+
+  @override
+  void dispose() {
+    _ownerName.dispose();
+    _name.dispose();
+    super.dispose();
+  }
 
   /// Tambah / ganti / hapus foto profil toko.
   Future<void> _storePhoto() async {
@@ -47,11 +56,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _busy = false;
 
   Future<void> _save() async {
+    final owner = _ownerName.text.trim();
+    final storeName = _name.text.trim();
+    setState(() {
+      _ownerErr = owner.isEmpty ? 'Nama pemilik wajib diisi.' : null;
+      _nameErr = storeName.isEmpty ? 'Nama usaha wajib diisi.' : null;
+    });
+    if (_ownerErr != null || _nameErr != null) return;
+
     setState(() => _busy = true);
+    var updatingOwner = false;
     try {
-      await ref.read(sessionProvider.notifier).updateStore({'name': _name.text.trim(), 'buffer_percent': _buffer.round(), 'timezone': _tz});
+      final session = ref.read(sessionProvider);
+      if (owner != (session.user?.name ?? '')) {
+        updatingOwner = true;
+        await ref.read(sessionProvider.notifier).updateMe({'name': owner});
+        updatingOwner = false;
+      }
+      await ref.read(sessionProvider.notifier).updateStore({'name': storeName, 'buffer_percent': _buffer.round(), 'timezone': _tz});
+      _ownerName.text = owner;
+      _name.text = storeName;
       if (mounted) showSnack(context, 'Pengaturan disimpan.');
     } catch (e) {
+      if (e is ApiException && e.fields['name'] != null && mounted) {
+        setState(() {
+          if (updatingOwner) {
+            _ownerErr = e.fields['name'];
+          } else {
+            _nameErr = e.fields['name'];
+          }
+        });
+      }
       if (mounted) showSnack(context, errMsg(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -86,14 +121,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ]),
         ),
         const SizedBox(height: 14),
-        // ---------- Toko ----------
+        // ---------- Toko & Profil ----------
         Panel(
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Toko', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            const Text('Profil & Toko', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            const SizedBox(height: 14),
+            const FieldLabel('Nama pemilik'),
+            TextField(
+              controller: _ownerName,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(errorText: _ownerErr),
+              onChanged: (_) {
+                if (_ownerErr != null) setState(() => _ownerErr = null);
+              },
+            ),
             const SizedBox(height: 14),
             const FieldLabel('Nama usaha'),
-            TextField(controller: _name),
+            TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(errorText: _nameErr),
+              onChanged: (_) {
+                if (_nameErr != null) setState(() => _nameErr = null);
+              },
+            ),
             const SizedBox(height: 16),
             Row(children: [
               const Expanded(child: Text('Buffer produksi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.ink2))),
