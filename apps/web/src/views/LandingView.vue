@@ -1422,10 +1422,31 @@ function go(id: string) {
 }
 @media (max-width: 640px) {
   .hero {
-    padding: 36px 0 60px;
+    padding: 16px 0 40px;
+  }
+  .hero-in {
+    gap: 18px;
+  }
+  .hero h1 {
+    font-size: 2rem;
+    margin: 10px 0;
+  }
+  .lead {
+    font-size: 0.94rem;
+    line-height: 1.5;
+  }
+  .hero-cta {
+    margin-top: 16px;
+  }
+  .ticks {
+    margin-top: 14px;
+    gap: 8px 14px;
+    font-size: 0.82rem;
   }
   .hero-art {
-    height: 600px;
+    height: 430px;
+    place-items: start center;
+    padding-top: 4px;
     perspective: 1100px;
   }
   /* Di ponsel: tampilkan HP 3D berlayar Scan (bukan HP 2D) yang berputar pelan. */
@@ -1437,10 +1458,12 @@ function go(id: string) {
     position: relative;
     left: auto;
     top: auto;
+    zoom: 0.78;
     animation: turn-m 6s ease-in-out infinite;
   }
   .float.f3 {
     display: flex;
+    bottom: 4px;
   }
   .f2 {
     display: none;

@@ -5,7 +5,9 @@ import Logo from './Logo.vue'
 
 <template>
   <div class="auth">
-    <!-- ================= Panel merek (desktop) ================= -->
+    <RouterLink to="/" class="back"><ArrowLeft :size="16" aria-hidden="true" /> Beranda</RouterLink>
+
+    <!-- ================= Panel merek (desktop & header mobile) ================= -->
     <section class="brand" aria-label="Tentang SajiTepat">
       <div class="grid-bg" aria-hidden="true" />
       <div class="orb o1" aria-hidden="true" /><div class="orb o2" aria-hidden="true" />
@@ -24,17 +26,18 @@ import Logo from './Logo.vue'
 
       <p class="foot">© 2026 Opsionalll x Piforrr</p>
 
-      <!-- Pemisah gelombang vertikal antara panel hijau dan sisi form -->
+      <!-- Pemisah gelombang vertikal (desktop) & horizontal (mobile) -->
       <svg class="wave" viewBox="0 0 120 1000" preserveAspectRatio="none" aria-hidden="true">
         <path d="M120,0 L120,1000 L42,1000 C88,780 0,620 52,380 C92,190 24,80 68,0 Z" />
+      </svg>
+      <svg class="wave-h" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0,100 L1000,100 L1000,20 C750,95 300,-10 0,60 Z" />
       </svg>
     </section>
 
     <!-- ================= Form ================= -->
     <section class="form-side">
-      <RouterLink to="/" class="back"><ArrowLeft :size="16" aria-hidden="true" /> Beranda</RouterLink>
       <div class="form-box">
-        <div class="mobile-logo"><RouterLink to="/" aria-label="Beranda SajiTepat"><Logo stacked :size="64" /></RouterLink></div>
         <div class="card"><slot /></div>
       </div>
     </section>
@@ -42,7 +45,7 @@ import Logo from './Logo.vue'
 </template>
 
 <style scoped>
-.auth { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); }
+.auth { position: relative; min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); }
 
 /* ---------- panel merek ---------- */
 .brand {
@@ -89,7 +92,11 @@ import Logo from './Logo.vue'
 .foot { margin: 0; text-align: center; font-size: 0.8rem; color: rgba(255, 255, 255, 0.52); }
 
 .wave {
-  position: absolute; top: 0; right: -1px; height: 100%; width: clamp(56px, 6vw, 96px);
+  position: absolute; top: 0; right: -2px; height: 100%; width: clamp(56px, 6vw, 96px);
+  fill: var(--bg); pointer-events: none; z-index: 1;
+}
+.wave-h {
+  display: none; position: absolute; left: 0; bottom: -2px; width: 100%; height: 56px;
   fill: var(--bg); pointer-events: none; z-index: 1;
 }
 
@@ -99,7 +106,7 @@ import Logo from './Logo.vue'
   background: radial-gradient(50% 45% at 100% 0%, var(--brand-50) 0%, transparent 70%), radial-gradient(45% 35% at 100% 100%, var(--accent-50) 0%, transparent 70%), var(--bg);
 }
 .back {
-  position: absolute; top: 22px; left: 24px; display: inline-flex; align-items: center; gap: 6px;
+  position: absolute; top: 22px; left: calc(50% + 24px); z-index: 3; display: inline-flex; align-items: center; gap: 6px;
   padding: 8px 12px; border-radius: 10px; color: var(--ink-2); font-weight: 600; font-size: 0.88rem;
 }
 .back:hover { background: rgba(0, 0, 0, 0.04); text-decoration: none; color: var(--ink); }
@@ -109,15 +116,24 @@ import Logo from './Logo.vue'
   background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 36px 34px 30px;
   box-shadow: 0 1px 2px rgba(23, 33, 29, 0.04), 0 30px 60px -32px rgba(15, 51, 35, 0.28);
 }
-.mobile-logo { display: none; margin-bottom: 24px; text-align: center; }
-.mobile-logo a:hover { text-decoration: none; }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
 @media (max-width: 960px) {
-  .auth { grid-template-columns: 1fr; }
-  .brand { display: none; }
-  .mobile-logo { display: block; }
-  .form-side { padding-top: 64px; }
+  .auth { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .back { top: 14px; left: 16px; color: rgba(255, 255, 255, 0.9); }
+  .back:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+  .brand { padding: 54px 24px 72px; }
+  .brand-center { gap: 0; }
+  .hero-brand { gap: 14px; }
+  .logo-box { width: 92px; height: 92px; border-radius: 24px; }
+  .logo-box :deep(.mark) { width: 68px !important; height: 68px !important; }
+  .big-word { font-size: 1.55rem; }
+  .pitch, .foot, .wave { display: none; }
+  .wave-h { display: block; }
+  .form-side {
+    margin-top: -18px; z-index: 2; padding: 0 20px 36px; place-items: start center;
+    background: transparent;
+  }
 }
 @media (max-width: 480px) {
   .card { padding: 26px 20px 22px; border-radius: 20px; }
