@@ -6,6 +6,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// Emulator Android memakai 10.0.2.2 untuk mengakses localhost laptop.
 const String kDefaultApiBase = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:8080');
 
+/// Alamat dashboard web (dibuka di browser dari menu Lainnya).
+/// Bisa diganti saat build: --dart-define=WEB_URL=https://domain-lain
+const String kWebUrl = String.fromEnvironment('WEB_URL', defaultValue: 'https://sajitepat.web.id');
+
 class ApiException implements Exception {
   final int status;
   final String code;

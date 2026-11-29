@@ -19,6 +19,17 @@ class _PlanScreenState extends State<PlanScreen> {
   List<Recommendation>? _items;
   String? _selected;
   String _cat = '';
+  String _q = '';
+  final _search = TextEditingController();
+
+  /// Nilai _selected untuk tampilan "Semua menu" (daftar + total).
+  static const _all = '__semua__';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
   String? _error;
   bool _loading = true;
 
@@ -48,15 +59,22 @@ class _PlanScreenState extends State<PlanScreen> {
     }
   }
 
-  List<Recommendation> get _shown => (_items ?? []).where((i) => matchesCategory(_cat, i.categoryId)).toList();
-
-  /// Pastikan menu terpilih ada di filter aktif; utamakan yang belum diputuskan.
-  void _ensureSelection() {
-    final shown = _shown;
-    if (_selected == null || !shown.any((i) => i.id == _selected)) {
-      _selected = shown.isEmpty ? null : (shown.firstWhere((i) => !i.decided, orElse: () => shown.first)).id;
-    }
+  List<Recommendation> get _shown {
+    final q = _q.trim().toLowerCase();
+    return (_items ?? [])
+        .where((i) => matchesCategory(_cat, i.categoryId) && (q.isEmpty || i.menuName.toLowerCase().contains(q)))
+        .toList();
   }
+
+  /// Default ke tampilan "Semua"; menu terpilih yang tersaring keluar → kembali ke "Semua".
+  void _ensureSelection() {
+    if (_selected == null || (_selected != _all && !_shown.any((i) => i.id == _selected))) _selected = _all;
+  }
+
+  void _setQuery(String v) => setState(() {
+        _q = v;
+        _ensureSelection();
+      });
 
   void _setCat(String c) => setState(() {
         _cat = c;
@@ -66,7 +84,7 @@ class _PlanScreenState extends State<PlanScreen> {
   void _setDate(String d) {
     setState(() {
       _date = d;
-      _selected = null;
+      _selected = _all;
     });
     _load();
   }
@@ -74,9 +92,9 @@ class _PlanScreenState extends State<PlanScreen> {
   void _onChanged(Recommendation r) {
     setState(() {
       _items = [for (final x in _items!) x.id == r.id ? r : x];
-      // Lanjut otomatis ke menu berikutnya yang belum diputuskan.
+      // Lanjut otomatis ke menu berikutnya yang belum diputuskan; bila semua beres, tampilkan "Semua".
       final next = _shown.where((i) => !i.decided).toList();
-      if (next.isNotEmpty) _selected = next.first.id;
+      _selected = next.isNotEmpty ? next.first.id : _all;
     });
   }
 
@@ -87,7 +105,7 @@ class _PlanScreenState extends State<PlanScreen> {
     final total = items.fold<int>(0, (a, i) => a + (i.finalQuantity ?? i.recommended ?? 0));
     final decided = items.where((i) => i.decided).length;
     final shown = _shown;
-    final sel = shown.where((i) => i.id == _selected).firstOrNull;
+    final sel = _selected == _all ? null : shown.where((i) => i.id == _selected).firstOrNull;
     // Item dari API sudah urut per kategori, jadi urutan kemunculan = urutan kategori.
     final cats = <(String, String)>[];
     for (final i in items) {
@@ -99,28 +117,50 @@ class _PlanScreenState extends State<PlanScreen> {
         bottom: false,
         child: RefreshIndicator(
           onRefresh: _load,
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Rencana Produksi', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
-                  const SizedBox(height: 2),
-                  Text('${items.length} menu · total ${num0(total)} porsi', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
-                ]),
-              ),
-              _CalendarButton(date: _date, max: addDays(today, 14), onPicked: _setDate),
-            ]),
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 64), children: [
+            PageHeader(
+              'Rencana Produksi',
+              subtitle: '${items.length} menu · total ${num0(total)} porsi',
+              trailing: _CalendarButton(date: _date, max: addDays(today, 14), onPicked: _setDate),
+            ),
             const SizedBox(height: 16),
             _DateStrip(date: _date, today: today, onPick: _setDate),
             const SizedBox(height: 14),
             if (items.isNotEmpty) ...[
               _Progress(decided: decided, total: items.length),
               const SizedBox(height: 14),
+              // ---------- Cari + filter kategori ----------
+              TextField(
+                controller: _search,
+                onChanged: _setQuery,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Cari',
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  suffixIcon: _q.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Hapus pencarian',
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () {
+                            _search.clear();
+                            _setQuery('');
+                          },
+                        ),
+                ),
+              ),
+              const SizedBox(height: 10),
               if (catOpts.isNotEmpty) ...[
                 CategoryChips(options: catOpts, selected: _cat, onPick: _setCat),
                 const SizedBox(height: 10),
               ],
-              _MenuChips(items: shown, selected: _selected, onPick: (id) => setState(() => _selected = id)),
+              _MenuChips(
+                items: shown,
+                selected: _selected,
+                allKey: _all,
+                onPick: (id) => setState(() => _selected = id),
+              ),
               const SizedBox(height: 16),
             ],
             if (_loading && _items == null)
@@ -129,6 +169,16 @@ class _PlanScreenState extends State<PlanScreen> {
               ErrorView(message: _error!, onRetry: _load)
             else if (items.isEmpty)
               const Panel(child: EmptyView(icon: Icons.restaurant_menu, title: 'Belum ada menu aktif', text: 'Tambahkan menu di Lainnya → Menu.'))
+            else if (shown.isEmpty)
+              Panel(
+                child: EmptyView(
+                  icon: Icons.search_off_rounded,
+                  title: 'Menu tidak ditemukan',
+                  text: _q.isNotEmpty ? 'Tidak ada menu yang cocok dengan “$_q”.' : 'Belum ada menu di kategori ini.',
+                ),
+              )
+            else if (_selected == _all)
+              _AllMenus(items: shown, onPick: (id) => setState(() => _selected = id))
             else if (sel != null)
               _RecDetail(key: ValueKey(sel.id + sel.targetDate + (sel.finalQuantity?.toString() ?? '')), item: sel, onChanged: _onChanged, onReload: _load),
           ]),
@@ -227,36 +277,116 @@ class _Progress extends StatelessWidget {
 class _MenuChips extends StatelessWidget {
   final List<Recommendation> items;
   final String? selected;
+  final String allKey;
   final ValueChanged<String> onPick;
-  const _MenuChips({required this.items, required this.selected, required this.onPick});
+  const _MenuChips({required this.items, required this.selected, required this.allKey, required this.onPick});
+
+  Widget _chip(String label, bool on, VoidCallback tap, {bool done = false, bool all = false}) => Material(
+        color: on ? AppColors.ink : AppColors.surface,
+        shape: StadiumBorder(side: on ? BorderSide.none : const BorderSide(color: AppColors.lineStrong)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: tap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (all) ...[Icon(Icons.view_list_rounded, size: 15, color: on ? Colors.white : AppColors.brand), const SizedBox(width: 6)],
+              if (done) ...[Icon(Icons.check_circle_rounded, size: 15, color: on ? Colors.white : AppColors.brand), const SizedBox(width: 6)],
+              Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: on ? Colors.white : AppColors.ink2)),
+            ]),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => SizedBox(
         height: 40,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          itemCount: items.length,
+          itemCount: items.length + 1,
           separatorBuilder: (_, _) => const SizedBox(width: 8),
           itemBuilder: (context, i) {
-            final it = items[i];
-            final on = it.id == selected;
-            return Material(
-              color: on ? AppColors.ink : AppColors.surface,
-              shape: StadiumBorder(side: on ? BorderSide.none : const BorderSide(color: AppColors.lineStrong)),
-              child: InkWell(
-                customBorder: const StadiumBorder(),
-                onTap: () => onPick(it.id),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (it.decided) ...[Icon(Icons.check_circle_rounded, size: 15, color: on ? Colors.white : AppColors.brand), const SizedBox(width: 6)],
-                    Text(it.menuName, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: on ? Colors.white : AppColors.ink2)),
-                  ]),
-                ),
-              ),
-            );
+            if (i == 0) return _chip('Semua (${items.length})', selected == allKey, () => onPick(allKey), all: true);
+            final it = items[i - 1];
+            return _chip(it.menuName, it.id == selected, () => onPick(it.id), done: it.decided);
           },
         ),
       );
+}
+
+/// Tampilan "Semua": total porsi menu yang tersaring + daftar menu (ketuk untuk membuka detail).
+class _AllMenus extends StatelessWidget {
+  final List<Recommendation> items;
+  final ValueChanged<String> onPick;
+  const _AllMenus({required this.items, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final total = items.fold<int>(0, (a, i) => a + (i.finalQuantity ?? i.recommended ?? 0));
+    final decided = items.where((i) => i.decided).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.brand700, borderRadius: BorderRadius.circular(18)),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Total rencana', style: TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 2),
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Text(num0(total), style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+                const SizedBox(width: 6),
+                const Text('porsi', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
+              ]),
+            ]),
+          ),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('${items.length} menu', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text('$decided dikonfirmasi', style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+          ]),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      Panel(
+        padding: EdgeInsets.zero,
+        child: Column(children: [
+          for (final (k, it) in items.indexed) ...[
+            if (k > 0) const Divider(height: 1),
+            InkWell(
+              onTap: () => onPick(it.id),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                child: Row(children: [
+                  MenuAvatar(it.menuName, green: it.decided),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(it.menuName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                      const SizedBox(height: 2),
+                      Text(
+                        [if (it.categoryName != null) it.categoryName!, it.decided ? (it.overridden ? 'Diubah' : 'Disetujui') : 'Menunggu'].join(' · '),
+                        style: TextStyle(fontSize: 12, color: it.decided ? AppColors.brand700 : AppColors.muted, fontWeight: FontWeight.w600),
+                      ),
+                    ]),
+                  ),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text(
+                      (it.finalQuantity ?? it.recommended)?.toString() ?? '—',
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                    ),
+                    const Text('porsi', style: TextStyle(color: AppColors.muted, fontSize: 11)),
+                  ]),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                ]),
+              ),
+            ),
+          ],
+        ]),
+      ),
+    ]);
+  }
 }
 
 // =====================================================================
@@ -409,9 +539,15 @@ class _RecDetailState extends State<_RecDetail> {
 
   Widget _histBar(String label, double frac, String date, Color c, {bool rec = false}) => Expanded(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 1.5),
           child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: rec ? AppColors.accent700 : AppColors.ink)),
+            SizedBox(
+              height: 14,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: rec ? AppColors.accent700 : AppColors.ink)),
+              ),
+            ),
             const SizedBox(height: 3),
             Container(
               height: 58 * frac.clamp(0.08, 1.0),
@@ -422,7 +558,13 @@ class _RecDetailState extends State<_RecDetail> {
               ),
             ),
             const SizedBox(height: 4),
-            Text(date, maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontSize: 9.5, color: rec ? AppColors.accent700 : AppColors.muted, fontWeight: rec ? FontWeight.w700 : FontWeight.w500)),
+            SizedBox(
+              height: 13,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(date, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 9.5, color: rec ? AppColors.accent700 : AppColors.muted, fontWeight: rec ? FontWeight.w700 : FontWeight.w500)),
+              ),
+            ),
           ]),
         ),
       );
@@ -559,7 +701,7 @@ class _RecDetailState extends State<_RecDetail> {
             maxLength: 300,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: it.isCold ? 'Mis. perkiraan sendiri' : 'Atau tulis alasanmu, mis. pesanan 20 nasi kotak',
+              hintText: it.isCold ? 'Mis. perkiraan sendiri' : 'Atau tulis alasanmu',
               prefixIcon: const Icon(Icons.edit_outlined, size: 18),
               counterText: '',
             ),

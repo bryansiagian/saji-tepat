@@ -164,7 +164,7 @@ class _ScanScreenState extends State<ScanScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Sebelum memotret', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+            const Text('Sebelum memotret', style: AppText.sheetTitle),
             const SizedBox(height: 16),
             for (final t in const [
               (Icons.wb_sunny_outlined, 'Cahaya terang, tanpa bayangan'),

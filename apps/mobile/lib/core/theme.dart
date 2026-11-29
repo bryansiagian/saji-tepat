@@ -1,7 +1,25 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Warna SajiTepat — sama dengan web agar produk terasa satu.
+/// Plus Jakarta Sans dibundel di assets/fonts (400–800). Satu keluarga untuk semua ketebalan,
+/// jadi `fontWeight: w800` benar-benar memakai file ExtraBold (bukan regular yang ditebalkan palsu).
+const String kFont = 'PlusJakartaSans';
+
+/// Tipografi bersama: judul halaman & judul lembar bawah (bottom sheet).
+abstract final class AppText {
+  /// Judul utama setiap halaman tab (Rencana, Riwayat, Lainnya, …).
+  static const pageTitle = TextStyle(fontFamily: kFont, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6, height: 1.15, color: AppColors.ink);
+
+  /// Subjudul kecil di bawah judul halaman.
+  static const pageSubtitle = TextStyle(fontFamily: kFont, fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.muted, height: 1.3);
+
+  /// Judul AppBar halaman turunan (dengan tombol kembali).
+  static const appBarTitle = TextStyle(fontFamily: kFont, fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: AppColors.ink);
+
+  /// Judul lembar bawah / dialog.
+  static const sheetTitle = TextStyle(fontFamily: kFont, fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: AppColors.ink);
+}
+
 class AppColors {
   static const bg = Color(0xFFF7F4EE);
   static const surface = Colors.white;
@@ -39,6 +57,7 @@ class AppColors {
 ThemeData buildTheme() {
   final base = ThemeData(
     useMaterial3: true,
+    fontFamily: kFont,
     colorScheme: ColorScheme.fromSeed(
       seedColor: AppColors.brand,
       primary: AppColors.brand,
@@ -48,7 +67,7 @@ ThemeData buildTheme() {
     ),
     scaffoldBackgroundColor: AppColors.bg,
   );
-  final text = GoogleFonts.plusJakartaSansTextTheme(base.textTheme).apply(bodyColor: AppColors.ink, displayColor: AppColors.ink);
+  final text = base.textTheme.apply(fontFamily: kFont).apply(bodyColor: AppColors.ink, displayColor: AppColors.ink);
   final border = OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.lineStrong));
   return base.copyWith(
     textTheme: text.copyWith(
@@ -61,7 +80,7 @@ ThemeData buildTheme() {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: false,
-      titleTextStyle: GoogleFonts.plusJakartaSans(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.ink),
+      titleTextStyle: AppText.appBarTitle,
       iconTheme: const IconThemeData(color: AppColors.ink),
     ),
     cardTheme: CardThemeData(
@@ -84,7 +103,7 @@ ThemeData buildTheme() {
       style: FilledButton.styleFrom(
         minimumSize: const Size(48, 50),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 15),
+        textStyle: const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w700, fontSize: 15),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -93,7 +112,7 @@ ThemeData buildTheme() {
         foregroundColor: AppColors.ink2,
         side: const BorderSide(color: AppColors.line),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 14),
+        textStyle: const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w700, fontSize: 14),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
@@ -102,7 +121,7 @@ ThemeData buildTheme() {
       elevation: 0,
       indicatorColor: AppColors.brand50,
       surfaceTintColor: Colors.transparent,
-      labelTextStyle: WidgetStateProperty.resolveWith((s) => GoogleFonts.plusJakartaSans(
+      labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(fontFamily: kFont, 
           fontSize: 12,
           fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w600,
           color: s.contains(WidgetState.selected) ? AppColors.brand : AppColors.muted)),
@@ -112,13 +131,13 @@ ThemeData buildTheme() {
     chipTheme: base.chipTheme.copyWith(
       side: const BorderSide(color: AppColors.line),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      labelStyle: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.ink2),
+      labelStyle: const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.ink2),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.ink,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      contentTextStyle: GoogleFonts.plusJakartaSans(color: Colors.white, fontWeight: FontWeight.w600),
+      contentTextStyle: const TextStyle(fontFamily: kFont, color: Colors.white, fontWeight: FontWeight.w600),
     ),
     dividerTheme: const DividerThemeData(color: AppColors.line2, space: 1),
   );

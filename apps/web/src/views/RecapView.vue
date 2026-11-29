@@ -71,7 +71,7 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2
 /** Status kartu: periksa (error) / tersimpan / terisi (belum disimpan) / belum diisi. */
 function status(r: (typeof rows.value)[number]) {
   if (errors.value[r.menu_id]) return { cls: 'red', text: 'Periksa', icon: AlertTriangle }
-  if (r.is_closed) return { cls: '', text: 'Tutup', icon: null }
+  if (r.is_closed) return { cls: '', text: 'Tidak dijual', icon: null }
   if (isBlank(r)) return { cls: 'amber', text: 'Belum diisi', icon: null }
   if (r.source) return { cls: 'green', text: 'Tersimpan', icon: Check }
   return { cls: 'blue', text: 'Terisi', icon: Check }
@@ -145,8 +145,9 @@ async function save() {
         <input v-model="date" type="date" class="input sm" :max="auth.today" style="width: 160px; margin-left: auto" aria-label="Pilih tanggal" />
       </div>
       <div class="progress card">
-        <div class="pg-top"><b>{{ filled.length }} dari {{ rows.length }} menu terisi</b><span>{{ progress }}%</span></div>
+        <div class="pg-top"><b>{{ filled.length }} menu diisi</b><span>dari {{ rows.length }} menu</span></div>
         <div class="pg-track"><div class="pg-bar" :style="{ width: progress + '%' }" /></div>
+        <p class="pg-hint">Isi hanya menu yang dijual hari ini. Menu yang dikosongkan tidak dihitung.</p>
       </div>
     </div>
 
@@ -197,7 +198,7 @@ async function save() {
 
         <div class="foot">
           <input v-model="r.note" class="input sm note" placeholder="Catatan (opsional), mis. hujan seharian" maxlength="500" />
-          <label class="check"><input v-model="r.is_closed" type="checkbox" /> Tutup / tidak jual</label>
+          <label class="check"><input v-model="r.is_closed" type="checkbox" /> Tidak dijual hari ini</label>
         </div>
       </article>
     </div>
@@ -249,4 +250,5 @@ async function save() {
 .tip { margin-right: auto; display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 12px; background: var(--accent-50); border: 1px solid var(--accent-100); color: var(--accent-700); font-size: 0.82rem; font-weight: 600; }
 @media (max-width: 1100px) { .top-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .inputs { grid-template-columns: 1fr; } }
+.pg-hint { margin: 8px 0 0; font-size: 0.8rem; color: var(--muted); }
 </style>

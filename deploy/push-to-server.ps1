@@ -59,7 +59,7 @@ if [ ! -f .env ]; then
   cat > .env <<EOF
 POSTGRES_PASSWORD=`$(openssl rand -hex 24)
 JWT_SECRET=`$(openssl rand -hex 32)
-TOKEN_TTL_HOURS=168
+TOKEN_TTL_HOURS=720
 CORS_ALLOWED_ORIGINS=*
 VISION_ENABLED=true
 VISION_PROVIDER=agy

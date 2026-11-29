@@ -107,7 +107,8 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
       bottomNavigationBar: _rows.isEmpty
           ? null
           : Container(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              // Ruang bawah ekstra: tombol "+" taskbar menonjol ±14px ke atas, jangan sampai menutupi tombol Simpan.
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
               decoration: const BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.line))),
               child: FilledButton(
                 onPressed: _saving ? null : _save,
@@ -121,10 +122,8 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
         child: RefreshIndicator(
           onRefresh: _load,
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
-            const Text('Rekap Harian', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
-            const SizedBox(height: 2),
-            const Text('Catat total per menu saat warung tutup', style: TextStyle(color: AppColors.muted, fontSize: 13)),
-            const SizedBox(height: 14),
+            const PageHeader('Rekap Harian', subtitle: 'Catat total per menu saat warung tutup'),
+            const SizedBox(height: 16),
             Row(children: [
               _DateChip(
                 date: _date,
@@ -159,16 +158,25 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(color: AppColors.brand50, borderRadius: BorderRadius.circular(16)),
-                child: Column(children: [
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Expanded(child: Text('$filled dari ${_rows.length} menu terisi', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.brand700, fontSize: 13.5))),
-                    Text(filled == _rows.length ? 'Lengkap' : 'Sisa ${_rows.length - filled}', style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.brand, fontSize: 12.5)),
+                    Expanded(child: Text('$filled menu diisi', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.brand700, fontSize: 13.5))),
+                    Text('dari ${_rows.length} menu', style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.brand, fontSize: 12.5)),
                   ]),
                   const SizedBox(height: 10),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(99),
                     child: LinearProgressIndicator(value: filled / _rows.length, minHeight: 8, backgroundColor: AppColors.brand100, color: AppColors.brand),
                   ),
+                  const SizedBox(height: 10),
+                  const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(Icons.info_outline_rounded, size: 15, color: AppColors.brand700),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text('Isi hanya menu yang dijual hari ini. Menu yang dikosongkan tidak dihitung.',
+                          style: TextStyle(color: AppColors.brand700, fontSize: 12.5, height: 1.35)),
+                    ),
+                  ]),
                 ]),
               ),
               const SizedBox(height: 16),
@@ -206,8 +214,8 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
 
   Widget _status(_Row r, Map<String, String> e) {
     if (e.isNotEmpty) return const Pill.red('Periksa', icon: Icons.warning_amber_rounded);
-    if (r.input.isClosed) return const Pill('Tutup');
-    if (r.input.isBlank) return const Pill.amber('Belum diisi');
+    if (r.input.isClosed) return const Pill('Tidak dijual');
+    if (r.input.isBlank) return const Pill('Kosong');
     if (r.source != null) return const Pill.green('Tersimpan', icon: Icons.check_rounded);
     return const Pill.blue('Terisi', icon: Icons.check_rounded);
   }
@@ -290,7 +298,8 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
                 label: Text((i.note ?? '').isEmpty ? 'Catatan' : i.note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
               ),
               const Spacer(),
-              const Text('Tutup', style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+              Text('Tidak dijual hari ini',
+                  style: TextStyle(fontSize: 12.5, color: i.isClosed ? AppColors.ink : AppColors.muted, fontWeight: i.isClosed ? FontWeight.w700 : FontWeight.w500)),
               Transform.scale(scale: 0.8, child: Switch(value: i.isClosed, onChanged: (v) => setState(() => i.isClosed = v))),
             ]),
             if (e['is_closed'] != null) Text(e['is_closed']!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),

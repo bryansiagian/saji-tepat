@@ -144,7 +144,7 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
             TextField(
               onChanged: (v) => setState(() => _q = v),
               decoration: InputDecoration(
-                hintText: 'Cari menu atau alias',
+                hintText: 'Cari',
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 suffixIcon: _q.isEmpty ? null : IconButton(icon: const Icon(Icons.close_rounded, size: 18), onPressed: () => setState(() => _q = '')),
               ),
@@ -153,20 +153,6 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
             if (catOpts.isNotEmpty) ...[
               CategoryChips(options: catOpts, selected: _cat, onPick: (c) => setState(() => _cat = c)),
               const SizedBox(height: 14),
-            ] else ...[
-              InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => _categories(context),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 6),
-                  child: Row(children: [
-                    Icon(Icons.category_outlined, size: 16, color: AppColors.brand),
-                    SizedBox(width: 6),
-                    Expanded(child: Text('Kelompokkan menu (mis. Makanan, Minuman). Ketuk untuk buat kategori.', style: TextStyle(color: AppColors.muted, fontSize: 12.5))),
-                  ]),
-                ),
-              ),
-              const SizedBox(height: 10),
             ],
             if (menus.isEmpty)
               Padding(
@@ -365,7 +351,7 @@ class _MenuSheetState extends State<_MenuSheet> {
   Widget build(BuildContext context) => Padding(
         padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(widget.menu == null ? 'Tambah menu' : 'Ubah menu', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+          Text(widget.menu == null ? 'Tambah menu' : 'Ubah menu', style: AppText.sheetTitle),
           const SizedBox(height: 14),
           TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: 'Nama menu', errorText: _f['name'])),
           const SizedBox(height: 12),

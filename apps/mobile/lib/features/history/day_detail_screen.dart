@@ -245,7 +245,7 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
                     Text(sourceLabel[r.source] ?? r.source, style: const TextStyle(color: AppColors.accent700, fontSize: 11.5, fontWeight: FontWeight.w700)),
                 ]),
               ),
-              if (r.isClosed) const Pill('Tutup') else _status(r),
+              if (r.isClosed) const Pill('Tidak dijual') else _status(r),
               const SizedBox(width: 2),
               const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.lineStrong),
             ]),

@@ -72,7 +72,7 @@ class _MenuSearchSheetState extends State<_MenuSearchSheet> {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: TextField(
               autofocus: true,
-              decoration: const InputDecoration(hintText: 'Cari menu…', prefixIcon: Icon(Icons.search_rounded)),
+              decoration: const InputDecoration(hintText: 'Cari', prefixIcon: Icon(Icons.search_rounded)),
               onChanged: (v) => setState(() => _q = v),
             ),
           ),
@@ -156,7 +156,7 @@ class _RecordSheetState extends State<RecordSheet> {
       padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(editing ? 'Ubah rekap' : 'Tambah rekap', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+          Text(editing ? 'Ubah rekap' : 'Tambah rekap', style: AppText.sheetTitle),
           const SizedBox(height: 14),
           if (!editing) ...[
             MenuPickerField(
@@ -173,7 +173,7 @@ class _RecordSheetState extends State<RecordSheet> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _i.isClosed,
-            title: const Text('Tutup / tidak jual'),
+            title: const Text('Tidak dijual hari itu'),
             onChanged: (v) => setState(() => _i.isClosed = v),
           ),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

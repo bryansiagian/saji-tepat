@@ -167,7 +167,7 @@ class _PasswordSheetState extends State<_PasswordSheet> {
   Widget build(BuildContext context) => Padding(
         padding: EdgeInsets.fromLTRB(24, 0, 24, MediaQuery.of(context).viewInsets.bottom + 24),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Ubah kata sandi', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+          const Text('Ubah kata sandi', style: AppText.sheetTitle),
           const SizedBox(height: 18),
           _field('Kata sandi saat ini', _cur, 'current_password'),
           _field('Kata sandi baru', _new, 'new_password', hint: 'Minimal 8 karakter'),

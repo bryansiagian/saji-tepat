@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../core/theme.dart';
 
 /// Logo SajiTepat (tangan menjaga piring) — aset `assets/images/logo.png`.
@@ -548,7 +547,7 @@ class _PortionStepperState extends State<PortionStepper> {
             textAlign: TextAlign.center,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-            style: GoogleFonts.plusJakartaSans(fontSize: big ? 26 : 17, fontWeight: FontWeight.w800, letterSpacing: big ? -0.8 : -0.2, color: widget.error ? AppColors.danger : AppColors.ink),
+            style: TextStyle(fontFamily: kFont, fontSize: big ? 26 : 17, fontWeight: FontWeight.w800, letterSpacing: big ? -0.8 : -0.2, color: widget.error ? AppColors.danger : AppColors.ink),
             decoration: const InputDecoration(
               hintText: '—',
               filled: false,
@@ -595,4 +594,27 @@ class MenuAvatar extends StatelessWidget {
       child: Text(ini, style: TextStyle(color: green ? AppColors.brand : AppColors.accent700, fontWeight: FontWeight.w800, fontSize: size * 0.31)),
     );
   }
+}
+
+
+/// Kepala halaman tab: judul (gaya sama di semua halaman) + subjudul + aksi opsional di kanan.
+class PageHeader extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  const PageHeader(this.title, {super.key, this.subtitle, this.trailing});
+
+  @override
+  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Semantics(header: true, child: Text(title, style: AppText.pageTitle, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            if (subtitle != null) ...[
+              const SizedBox(height: 3),
+              Text(subtitle!, style: AppText.pageSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ],
+          ]),
+        ),
+        if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+      ]);
 }

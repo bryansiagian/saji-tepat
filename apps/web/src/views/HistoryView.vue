@@ -306,7 +306,7 @@ const SCAN_STATUS: Record<string, [string, string]> = {
                 </div>
               </td>
               <template v-if="r.is_closed">
-                <td colspan="5" class="closed-cell">Tutup / tidak jual</td>
+                <td colspan="5" class="closed-cell">Tidak dijual</td>
               </template>
               <template v-else>
                 <td class="r num" :class="{ null: r.produced === null }">{{ num(r.produced) }}</td>
@@ -330,7 +330,7 @@ const SCAN_STATUS: Record<string, [string, string]> = {
     <!-- Edit -->
     <Modal v-if="edit" :title="`Ubah rekap · ${edit.menu_name}`" :subtitle="dayShort(edit.business_date)" @close="edit = null">
       <div class="stack">
-        <label class="check"><input v-model="edit.is_closed" type="checkbox" /> Tutup / tidak jual</label>
+        <label class="check"><input v-model="edit.is_closed" type="checkbox" /> Tidak dijual hari itu</label>
         <div class="grid grid-3">
           <div class="field"><label>Diproduksi</label><NumField v-model="edit.produced" :disabled="edit.is_closed" :invalid="!!editErr.produced" /></div>
           <div class="field"><label>Terjual</label><NumField v-model="edit.sold" :disabled="edit.is_closed" :invalid="!!editErr.sold" /></div>
@@ -368,12 +368,12 @@ const SCAN_STATUS: Record<string, [string, string]> = {
       </div>
       <div class="table-wrap gtable">
         <table class="table">
-          <thead><tr><th>Tanggal</th><th>Tutup</th><th class="r">Diproduksi</th><th class="r">Terjual</th><th class="r">Terbuang</th><th>Stok habis</th></tr></thead>
+          <thead><tr><th>Tanggal</th><th>Tidak dijual</th><th class="r">Diproduksi</th><th class="r">Terjual</th><th class="r">Terbuang</th><th>Stok habis</th></tr></thead>
           <tbody>
             <tr v-for="r in gRows" :key="r.business_date" :class="{ bad: gErr[r.business_date] }">
               <td class="nowrap"><b>{{ dayShort(r.business_date) }}</b> <span class="muted small">{{ weekdayName(r.business_date).slice(0, 3) }}</span>
                 <div v-if="gErr[r.business_date]" class="err-text">{{ Object.values(gErr[r.business_date])[0] }}</div></td>
-              <td><input v-model="r.is_closed" type="checkbox" class="cb" aria-label="Tutup" /></td>
+              <td><input v-model="r.is_closed" type="checkbox" class="cb" aria-label="Tidak dijual" /></td>
               <td><NumField v-model="r.produced" small :disabled="r.is_closed" /></td>
               <td><NumField v-model="r.sold" small :disabled="r.is_closed" /></td>
               <td><NumField v-model="r.wasted" small :disabled="r.is_closed" /></td>

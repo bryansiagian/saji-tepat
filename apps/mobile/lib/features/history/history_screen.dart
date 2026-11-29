@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
+import 'history_search.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
@@ -70,7 +71,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final q = _q.trim().toLowerCase();
-    final shown = (_records ?? <DailyRecord>[]).where((r) => q.isEmpty || r.menuName.toLowerCase().contains(q)).toList();
+    final query = HistoryQuery.parse(q);
+    final shown = (_records ?? <DailyRecord>[]).where((r) => query.isEmpty || query.matches(r)).toList();
     final byDate = <String, List<DailyRecord>>{};
     for (final r in shown) {
       (byDate[r.businessDate] ??= []).add(r);
@@ -113,22 +115,23 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         bottom: false,
         child: RefreshIndicator(
           onRefresh: _load,
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
-            Row(children: [
-              const Expanded(child: Text('Riwayat', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6))),
-              FilledButton.icon(
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 64), children: [
+            PageHeader(
+              'Riwayat',
+              subtitle: 'Rekap penjualan per hari',
+              trailing: FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 42), padding: const EdgeInsets.symmetric(horizontal: 14)),
                 onPressed: () => _add(),
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text('Tambah'),
               ),
-            ]),
-            const SizedBox(height: 14),
+            ),
+            const SizedBox(height: 16),
             TextField(
               controller: _search,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Cari menu…',
+                hintText: 'Cari',
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _q.isEmpty
                     ? null
@@ -154,7 +157,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 padding: const EdgeInsets.only(top: 16),
                 child: Panel(
                   child: q.isNotEmpty
-                      ? EmptyView(icon: Icons.search_off_rounded, title: 'Tidak ada "${_q.trim()}"', text: 'Belum ada rekap menu itu dalam $_days hari terakhir.')
+                      ? EmptyView(
+                          icon: Icons.search_off_rounded,
+                          title: 'Tidak ada "${_q.trim()}"',
+                          text: 'Tidak ada rekap yang cocok dalam $_days hari terakhir. Coba muat lebih banyak hari atau ubah kata kunci.',
+                          action: _days < 365
+                              ? OutlinedButton(
+                                  onPressed: () {
+                                    setState(() => _days += 30);
+                                    _load();
+                                  },
+                                  child: Text('Cari di ${_days + 30} hari'),
+                                )
+                              : null,
+                        )
                       : EmptyView(
                           icon: Icons.history,
                           title: 'Belum ada rekap $_days hari terakhir',
@@ -188,7 +204,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Widget _periodCard(DaySummary s, String q) => Panel(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(q.isEmpty ? '$_days hari terakhir' : 'Menu berisi "${_q.trim()}" · $_days hari',
+          Text(q.isEmpty ? '$_days hari terakhir' : 'Hasil pencarian · ${s.records.length} rekap · $_days hari',
               style: const TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           Row(children: [
@@ -238,7 +254,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             const SizedBox(width: 14),
             Expanded(
               child: s.closed
-                  ? const Text('Tutup / tidak jual', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700))
+                  ? const Text('Tidak dijual', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700))
                   : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
                         Text('${num0(s.sold)} terjual', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -0.2)),

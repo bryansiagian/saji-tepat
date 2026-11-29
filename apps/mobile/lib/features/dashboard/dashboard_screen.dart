@@ -61,7 +61,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         bottom: false,
         child: RefreshIndicator(
           onRefresh: _load,
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 64), children: [
             // ---------- Header ----------
             Row(children: [
               const IconBox(Icons.storefront_rounded, bg: AppColors.brand50, fg: AppColors.brand, size: 44, iconSize: 22, radius: 14),
@@ -87,7 +87,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   icon: Icons.edit_note_rounded,
                   title: 'Belum ada data penjualan',
                   text: 'Masukkan riwayat penjualan agar SajiTepat bisa memberi rekomendasi produksi.',
-                  action: FilledButton.icon(onPressed: () => homeTab.value = 3, icon: const Icon(Icons.add), label: const Text('Tambah data')),
+                  action: FilledButton.icon(onPressed: () => showInputSheet(context), icon: const Icon(Icons.add), label: const Text('Tambah data')),
                 ),
               )
             else if (_sum != null)

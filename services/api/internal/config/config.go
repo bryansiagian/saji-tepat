@@ -74,7 +74,7 @@ func Load() (Config, error) {
 		HTTPPort:             get("HTTP_PORT", "8080"),
 		DatabaseURL:          os.Getenv("DATABASE_URL"),
 		JWTSecret:            os.Getenv("JWT_SECRET"),
-		TokenTTL:             time.Duration(getInt("TOKEN_TTL_HOURS", 24*7)) * time.Hour,
+		TokenTTL:             time.Duration(getInt("TOKEN_TTL_HOURS", 24*30)) * time.Hour, // sesi login berlaku 30 hari
 		CORSAllowedOrigins:   splitList(get("CORS_ALLOWED_ORIGINS", "http://localhost:5173")),
 		UploadDir:            get("UPLOAD_DIR", "./data/uploads"),
 		MaxUploadBytes:       int64(getInt("MAX_UPLOAD_MB", 10)) << 20,

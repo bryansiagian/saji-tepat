@@ -96,7 +96,7 @@ class _CategorySheetState extends ConsumerState<CategorySheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Kelola kategori', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+        const Text('Kelola kategori', style: AppText.sheetTitle),
         const SizedBox(height: 4),
         const Text('Seret untuk mengatur urutan. Urutan ini dipakai di daftar menu dan rencana produksi.', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
         const SizedBox(height: 14),

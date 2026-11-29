@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:sajitepat/core/models.dart';
 import 'package:sajitepat/features/onboarding/onboarding_screen.dart';
 import 'package:sajitepat/features/scan/scan_review_screen.dart';
@@ -25,7 +24,6 @@ LedgerScan _scan() => LedgerScan.fromJson({
     });
 
 void main() {
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   testWidgets('Tinjau hasil scan tidak overflow di layar 360px', (tester) async {
     tester.view.physicalSize = const Size(360 * 3, 800 * 3);
