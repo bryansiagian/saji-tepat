@@ -509,22 +509,23 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                         ),
                       ),
                     ],
-                    Padding(
-                      padding: const EdgeInsets.only(left: 40, top: 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(review ? Icons.edit_outlined : Icons.notes_rounded, size: 13, color: review ? AppColors.accent700 : AppColors.muted),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              ['Teks asli: “${r.rawText}”', for (final is_ in r.issues) issueLabel[is_] ?? is_].join(' · '),
-                              style: TextStyle(fontSize: 12, color: review ? AppColors.accent700 : AppColors.muted, height: 1.35),
+                    if (r.issues.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 40, top: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(review ? Icons.edit_outlined : Icons.info_outline_rounded, size: 13, color: review ? AppColors.accent700 : AppColors.muted),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                [for (final is_ in r.issues) issueLabel[is_] ?? is_].join(' · '),
+                                style: TextStyle(fontSize: 12, color: review ? AppColors.accent700 : AppColors.muted, height: 1.35),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),

@@ -9,6 +9,7 @@ import '../../core/api.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import 'live_camera.dart';
 import 'scan_review_screen.dart';
 
 /// Smart Ledger Scan: foto beberapa halaman buku → Proses → AI membaca semua halaman (draft)
@@ -203,6 +204,25 @@ class _ScanScreenState extends State<ScanScreen> {
     await _add(src);
   }
 
+  final _cam = GlobalKey<LiveCameraState>();
+
+  /// Potret dari kamera live di kotak bidik. Bila kamera live tidak tersedia, pakai kamera bawaan HP.
+  Future<void> _shoot() async {
+    if (!await _askConsent()) return;
+    if (_canAdd <= 0) {
+      if (mounted) showSnack(context, 'Maksimal $_maxPages halaman per scan, atau kuota hari ini habis.', error: true);
+      return;
+    }
+    final cam = _cam.currentState;
+    if (cam == null || !cam.ready) return _add(ImageSource.camera);
+    final x = await cam.capture();
+    if (x == null || !mounted) return;
+    setState(() {
+      _pages.add(x);
+      _error = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final enabled = _config?['enabled'] == true;
@@ -251,110 +271,78 @@ class _ScanScreenState extends State<ScanScreen> {
                     const SizedBox(height: 16),
                   ],
                   if (_error != null) ...[AlertBox.danger(_error!), const SizedBox(height: 16)],
-                  if (_pages.isEmpty) ...[
-                    // ---------- Bingkai foto ----------
-                    GestureDetector(
-                      onTap: enabled ? () => _start(ImageSource.camera) : null,
-                      child: AspectRatio(
-                        aspectRatio: 4 / 4.4,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: AppColors.line),
-                          ),
-                          child: Stack(
-                            children: [
-                              const Positioned.fill(
-                                child: Padding(
-                                  padding: EdgeInsets.all(28),
-                                  child: CustomPaint(painter: _CornersPainter()),
+                  // ---------- Kamera live di kotak bidik ----------
+                  AspectRatio(
+                    aspectRatio: 3 / 4,
+                    child: enabled
+                        ? LiveCamera(key: _cam, badge: _canAdd > 0 ? 'Hal. ${_pages.length + 1}' : null)
+                        : Container(
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(color: AppColors.line),
+                            ),
+                            child: const Stack(
+                              children: [
+                                Positioned.fill(child: Padding(padding: EdgeInsets.all(28), child: CustomPaint(painter: _CornersPainter()))),
+                                Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.menu_book_rounded, color: AppColors.accent, size: 40),
+                                      SizedBox(height: 12),
+                                      Text('Scan sedang tidak aktif', style: TextStyle(fontWeight: FontWeight.w800)),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 72,
-                                      height: 72,
-                                      decoration: const BoxDecoration(color: AppColors.accent50, shape: BoxShape.circle),
-                                      child: const Icon(Icons.menu_book_rounded, color: AppColors.accent, size: 34),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    const Text('Foto halaman buku', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
-                                    const SizedBox(height: 4),
-                                    const Text('Bisa beberapa halaman sekaligus', style: TextStyle(color: AppColors.muted, fontSize: 13.5)),
-                                  ],
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(minimumSize: const Size(48, 54)),
-                      onPressed: enabled ? () => _start(ImageSource.camera) : null,
-                      icon: const Icon(Icons.photo_camera_rounded),
-                      label: const Text('Ambil foto'),
-                    ),
-                    const SizedBox(height: 6),
-                    TextButton(
-                      onPressed: enabled ? () => _start(ImageSource.gallery) : null,
-                      child: const Text('atau pilih dari galeri (bisa banyak)', style: TextStyle(fontWeight: FontWeight.w700)),
-                    ),
-                  ] else ...[
-                    // ---------- Halaman yang sudah difoto ----------
+                  ),
+                  // ---------- Halaman yang sudah difoto ----------
+                  if (_pages.isNotEmpty) ...[
+                    const SizedBox(height: 14),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             '${_pages.length} halaman siap diproses',
-                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, letterSpacing: -0.2),
                           ),
                         ),
                         TextButton(onPressed: () => setState(_pages.clear), child: const Text('Hapus semua')),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    const Text('Foto halaman berikutnya, atau tekan Proses bila sudah semua.', style: TextStyle(color: AppColors.muted, fontSize: 13)),
-                    const SizedBox(height: 12),
-                    GridView.count(
-                      crossAxisCount: 3,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      childAspectRatio: 3 / 4,
-                      children: [
-                        for (final (i, x) in _pages.indexed)
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
+                    SizedBox(
+                      height: 104,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _pages.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (_, i) => ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: SizedBox(
+                            width: 78,
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
-                                Image.file(File(x.path), fit: BoxFit.cover, cacheWidth: 300),
+                                Image.file(File(_pages[i].path), fit: BoxFit.cover, cacheWidth: 240),
                                 Positioned(
-                                  left: 6,
-                                  top: 6,
+                                  left: 4,
+                                  bottom: 4,
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                     decoration: BoxDecoration(color: AppColors.brand, borderRadius: BorderRadius.circular(99)),
-                                    child: Text(
-                                      'Hal. ${i + 1}',
-                                      style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
-                                    ),
+                                    child: Text('Hal. ${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
                                   ),
                                 ),
                                 Positioned(
-                                  right: 2,
-                                  top: 2,
+                                  right: 0,
+                                  top: 0,
                                   child: IconButton.filled(
                                     tooltip: 'Hapus halaman ${i + 1}',
-                                    style: IconButton.styleFrom(backgroundColor: Colors.black54, minimumSize: const Size(30, 30), padding: EdgeInsets.zero),
-                                    iconSize: 16,
+                                    style: IconButton.styleFrom(backgroundColor: Colors.black54, minimumSize: const Size(28, 28), padding: EdgeInsets.zero),
+                                    iconSize: 15,
                                     onPressed: () => setState(() => _pages.removeAt(i)),
                                     icon: const Icon(Icons.close_rounded, color: Colors.white),
                                   ),
@@ -362,54 +350,39 @@ class _ScanScreenState extends State<ScanScreen> {
                               ],
                             ),
                           ),
-                        if (_canAdd > 0)
-                          Material(
-                            color: AppColors.accent50,
-                            borderRadius: BorderRadius.circular(14),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(14),
-                              onTap: () => _add(ImageSource.camera),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(color: AppColors.accent100, width: 1.5),
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const Icon(Icons.add_a_photo_outlined, color: AppColors.accent700),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      'Hal. ${_pages.length + 1}',
-                                      style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.accent700, fontSize: 12.5),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _canAdd > 0 ? () => _add(ImageSource.camera) : null,
-                            icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                            label: const Text('Foto lagi'),
-                          ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _canAdd > 0 ? () => _add(ImageSource.gallery) : null,
-                            icon: const Icon(Icons.photo_library_outlined, size: 18),
-                            label: const Text('Galeri'),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
+                  ],
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 54)),
+                          onPressed: enabled && _canAdd > 0 ? () => _start(ImageSource.gallery) : null,
+                          icon: const Icon(Icons.photo_library_outlined, size: 18),
+                          label: const Text('Galeri'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(48, 54),
+                            backgroundColor: _pages.isEmpty ? null : AppColors.surface,
+                            foregroundColor: _pages.isEmpty ? null : AppColors.brand,
+                            side: _pages.isEmpty ? null : const BorderSide(color: AppColors.brand, width: 1.5),
+                          ),
+                          onPressed: enabled && _canAdd > 0 ? _shoot : null,
+                          icon: const Icon(Icons.photo_camera_rounded),
+                          label: Text(_pages.isEmpty ? 'Ambil foto' : 'Foto hal. ${_pages.length + 1}'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_pages.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     FilledButton.icon(
                       style: FilledButton.styleFrom(minimumSize: const Size(48, 54)),

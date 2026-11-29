@@ -16,7 +16,8 @@ import (
 )
 
 // Field target yang dikenali sistem.
-var Fields = []string{"business_date", "menu_name", "sold", "produced", "wasted", "stockout", "note"}
+// "category" bukan data rekap: dipakai sebagai kategori untuk menu baru yang dibuat dari file.
+var Fields = []string{"business_date", "menu_name", "sold", "produced", "wasted", "stockout", "note", "category"}
 
 var Required = []string{"business_date", "menu_name", "sold"}
 
@@ -29,6 +30,7 @@ var headerAliases = map[string][]string{
 	"wasted":        {"wasted", "terbuang", "buang", "dibuang", "waste"},
 	"stockout":      {"stockout", "stok_habis", "habis", "sold_out"},
 	"note":          {"note", "catatan", "keterangan", "ket"},
+	"category":      {"category", "kategori", "jenis_menu", "kelompok_menu", "golongan"},
 }
 
 func normHeader(s string) string {
@@ -148,10 +150,11 @@ func ParseBool(s string) (*bool, error) {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "":
 		return nil, nil
-	case "true", "ya", "y", "yes", "1", "habis":
+	case "true", "ya", "y", "yes", "1", "habis", "stok habis", "sold out", "soldout", "habis terjual":
 		b := true
 		return &b, nil
-	case "false", "tidak", "t", "no", "n", "0":
+	// Kolom "Status" dari file penjual: kata-kata ini berarti stok TIDAK habis.
+	case "false", "tidak", "t", "no", "n", "0", "tidak habis", "belum habis", "terjual", "ada", "tersedia", "sisa", "masih ada", "normal":
 		b := false
 		return &b, nil
 	}

@@ -61,6 +61,22 @@ func (s colStats) frac(n int) float64 {
 	return float64(n) / float64(s.filled)
 }
 
+// isSequence: kolom nomor urut/ID (001, 002, 003, …) — bukan jumlah porsi.
+func (s colStats) isSequence() bool {
+	var prev, n int
+	for _, v := range s.vals {
+		if v < 0 {
+			continue
+		}
+		if n > 0 && v != prev+1 {
+			return false
+		}
+		prev = v
+		n++
+	}
+	return n >= 3
+}
+
 func (s colStats) mean() float64 {
 	if s.nums == 0 {
 		return 0
@@ -105,14 +121,21 @@ func InferMapping(t Table, mapping map[string]string) map[string]string {
 	// Nama menu: teks pendek yang berulang (bukan catatan panjang yang hampir selalu unik).
 	take("menu_name", func(c colStats) (float64, bool) {
 		f := c.frac(c.tx)
-		return f - c.avgLen/200, f >= 0.8 && c.avgLen <= 40 && len(c.distinct) >= 1
+		// Nama menu lebih bervariasi daripada kolom kategori (Makanan/Minuman).
+		return float64(len(c.distinct)) + f, f >= 0.8 && c.avgLen <= 40 && len(c.distinct) >= 1
+	})
+	take("category", func(c colStats) (float64, bool) {
+		f := c.frac(c.tx)
+		// Harus terisi di hampir semua baris (kolom catatan biasanya banyak kosong).
+		full := len(c.vals) > 0 && float64(c.filled) >= 0.9*float64(len(c.vals))
+		return f, full && f >= 0.8 && c.avgLen <= 25 && len(c.distinct) >= 1 && len(c.distinct) <= 8
 	})
 	take("stockout", func(c colStats) (float64, bool) { return c.frac(c.bools), c.frac(c.bools) >= 0.8 })
 
 	// Kolom angka porsi (abaikan yang tampak seperti rupiah: rata-rata > 5.000).
 	var nums []colStats
 	for _, c := range cols {
-		if !used[c.header] && c.frac(c.nums) >= 0.8 && c.mean() <= 5000 {
+		if !used[c.header] && c.frac(c.nums) >= 0.8 && c.mean() <= 5000 && !c.isSequence() {
 			nums = append(nums, c)
 		}
 	}

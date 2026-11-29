@@ -21,7 +21,7 @@ const onlyProblems = ref(false)
 const aliasTarget = ref<Record<string, string>>({})
 
 const FIELD_LABEL: Record<string, string> = {
-  business_date: 'Tanggal *', menu_name: 'Nama menu *', sold: 'Terjual *', produced: 'Diproduksi', wasted: 'Terbuang', stockout: 'Stok habis', note: 'Catatan',
+  business_date: 'Tanggal *', menu_name: 'Nama menu *', sold: 'Terjual *', produced: 'Diproduksi', wasted: 'Terbuang', stockout: 'Stok habis', note: 'Catatan', category: 'Kategori menu',
 }
 
 async function loadHistory() {

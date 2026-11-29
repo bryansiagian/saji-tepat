@@ -62,3 +62,15 @@ func TestParseBool(t *testing.T) {
 		t.Fatal("nilai asing harus error")
 	}
 }
+
+func TestParseBoolStatusWords(t *testing.T) {
+	for in, want := range map[string]bool{"Habis": true, "Sold Out": true, "Terjual": false, "Tersedia": false, "Sisa": false} {
+		v, err := ParseBool(in)
+		if err != nil || v == nil || *v != want {
+			t.Errorf("%q: %v %v, harap %v", in, v, err, want)
+		}
+	}
+	if _, err := ParseBool("mungkin"); err == nil {
+		t.Error("kata tak dikenal harus tetap error")
+	}
+}

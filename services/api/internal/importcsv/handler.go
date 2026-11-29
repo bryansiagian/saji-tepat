@@ -154,13 +154,19 @@ func (h *Handler) Preview(c *gin.Context) {
 			before[k] = true
 		}
 		// Judul kolom tidak standar: minta AI dulu (bila aktif), lalu tebak dari isi kolom.
-		missingReq := false
-		for _, f := range Required {
-			if _, ok := mapping[f]; !ok {
-				missingReq = true
+		// AI membaca file bila ada kolom yang judulnya tidak dikenali alias standar
+		// (CSV tiap penjual berbeda). Template standar tidak perlu AI agar tetap cepat.
+		known := map[string]bool{}
+		for _, v := range mapping {
+			known[v] = true
+		}
+		unknownCols := false
+		for _, hd := range table.Headers {
+			if strings.TrimSpace(hd) != "" && !known[hd] {
+				unknownCols = true
 			}
 		}
-		if missingReq && h.AI != nil && h.AI.Provider != nil {
+		if unknownCols && h.AI != nil && h.AI.Provider != nil {
 			sample := table.Rows[:min(len(table.Rows), 8)]
 			if got, src := h.AI.MapColumns(c, table.Headers, sample); got != nil {
 				used := map[string]bool{}
@@ -222,6 +228,7 @@ func (h *Handler) Preview(c *gin.Context) {
 	newMenus := map[string]string{} // Key -> nama (ejaan pertama yang ditemui)
 	var newOrder []string
 	newMenuOf := map[int]string{} // nomor baris -> nama menu baru
+	fileCats := map[string]map[string]int{} // Key menu baru -> kategori di file -> jumlah
 	seen := map[string]int{}
 	for i, rec := range table.Rows {
 		row := PreviewRow{RowNumber: i + 2, Raw: map[string]string{}, Errors: []RowError{}}
@@ -257,6 +264,12 @@ func (h *Handler) Preview(c *gin.Context) {
 			if _, ok := newMenus[k]; !ok {
 				newMenus[k] = name
 				newOrder = append(newOrder, k)
+			}
+			if cat := strings.TrimSpace(cell(rec, "category")); cat != "" {
+				if fileCats[k] == nil {
+					fileCats[k] = map[string]int{}
+				}
+				fileCats[k][strings.Join(strings.Fields(cat), " ")]++
 			}
 			row.MenuName = newMenus[k]
 			row.NewMenu = true
@@ -340,9 +353,30 @@ func (h *Handler) Preview(c *gin.Context) {
 			httpx.Fail(c, err)
 			return
 		}
-		cats, src := h.AI.Categorize(c, names, existingCats)
-		if aiSource == "" || src != ai.SourceRules {
-			aiSource = src
+		// Kategori dari kolom file (mis. "Makanan"/"Minuman") diutamakan; sisanya ditebak AI.
+		cats := map[string]string{}
+		var guess []string
+		for _, n := range names {
+			best, bestN := "", 0
+			for v, cnt := range fileCats[menu.Key(n)] {
+				if cnt > bestN || cnt == bestN && v < best {
+					best, bestN = v, cnt
+				}
+			}
+			if cat := ai.CleanCategory(best, existingCats); cat != "" {
+				cats[n] = cat
+			} else {
+				guess = append(guess, n)
+			}
+		}
+		if len(guess) > 0 {
+			got, src := h.AI.Categorize(c, guess, existingCats)
+			for n, cat := range got {
+				cats[n] = cat
+			}
+			if aiSource == "" || src != ai.SourceRules {
+				aiSource = src
+			}
 		}
 		for _, n := range names {
 			cat := cats[n]

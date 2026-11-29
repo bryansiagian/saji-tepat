@@ -579,3 +579,41 @@ func TestScanMultiPage(t *testing.T) {
 		t.Fatalf("kuota harus dihitung per halaman: %v", cfg["used_last_24h"])
 	}
 }
+
+// CSV ala tabel penjual: kolom tidak standar, ada no. transaksi, harga, total, status, dan kategori.
+// Tanpa AI (tes): kolom inti dikenali dari judul/isi, kategori diambil dari kolom file.
+func TestImportCategoryFromFile(t *testing.T) {
+	h := setup(t)
+	a := register(t, h, "katfile@contoh.id")
+	tz := tenant.Tenant{StoreTZ: "Asia/Jakarta"}
+	d := tz.Today().AddDate(0, 0, -1).Format("02/01/2006")
+	csv := "Tgl;No Transaksi;Jenis;Nama Menu;Kategori;Terjual;Produksi;Harga;Total;Status\n" +
+		d + ";003;Penjualan;Nasi Goreng;Makanan;15;20;15000;225000;Terjual\n" +
+		d + ";004;Penjualan;Es Teh;Minuman;20;30;5000;100000;Terjual\n" +
+		d + ";005;Penjualan;Kerupuk Udang;Makanan;8;10;2000;16000;Terjual\n"
+	code, body := a.upload("/api/v1/imports/csv/preview", "file", "toko.csv", []byte(csv), nil)
+	expect(t, code, 200, body, "preview csv kategori")
+	m := body["mapping"].(map[string]any)
+	for k, v := range map[string]string{"business_date": "Tgl", "menu_name": "Nama Menu", "category": "Kategori", "sold": "Terjual", "produced": "Produksi"} {
+		if m[k] != v {
+			t.Fatalf("mapping %s = %v, harap %s (semua: %v)", k, m[k], v, m)
+		}
+	}
+	for k, v := range m {
+		if v == "No Transaksi" || v == "Harga" || v == "Total" {
+			t.Fatalf("kolom %v tidak boleh dipakai sebagai %s", v, k)
+		}
+	}
+	if s := body["summary"].(map[string]any); s["valid"].(float64) != 3 {
+		t.Fatalf("summary: %v", s)
+	}
+	cats := map[string]string{}
+	for _, x := range body["new_menus"].([]any) {
+		mm := x.(map[string]any)
+		cats[mm["name"].(string)] = mm["category"].(string)
+	}
+	// Kerupuk Udang menurut aturan kata kunci = Camilan, tapi file bilang Makanan → file diutamakan.
+	if cats["Nasi Goreng"] != "Makanan" || cats["Es Teh"] != "Minuman" || cats["Kerupuk Udang"] != "Makanan" {
+		t.Fatalf("kategori harus dari file: %v", cats)
+	}
+}

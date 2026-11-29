@@ -122,6 +122,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     'wasted': 'Terbuang',
     'stockout': 'Stok habis',
     'note': 'Catatan',
+    'category': 'Kategori',
   };
 
   Future<void> _addMenu(String name) async {
@@ -332,13 +333,17 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
             const SizedBox(height: 10),
             Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Row(children: [
-                  Icon(Icons.view_column_outlined, size: 18, color: AppColors.brand),
-                  SizedBox(width: 6),
-                  Expanded(child: Text('Kolom dikenali otomatis', style: TextStyle(fontWeight: FontWeight.w800))),
+                Row(children: [
+                  Icon(p.aiSource.isNotEmpty && p.aiSource != 'aturan' ? Icons.auto_awesome_rounded : Icons.view_column_outlined,
+                      size: 18, color: AppColors.brand),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(p.aiSource.isNotEmpty && p.aiSource != 'aturan' ? 'Kolom dibaca AI' : 'Kolom dikenali otomatis',
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                  ),
                 ]),
                 const SizedBox(height: 4),
-                const Text('Judul kolom di file tidak standar, jadi isinya yang dibaca. Cek sekilas apakah sudah benar.',
+                const Text('Nama kolom di file berbeda-beda, jadi judul & isinya dibaca untuk menentukan tiap kolom. Cek sekilas apakah sudah benar.',
                     style: TextStyle(fontSize: 12, color: AppColors.muted)),
                 const SizedBox(height: 8),
                 Wrap(spacing: 6, runSpacing: 6, children: [
