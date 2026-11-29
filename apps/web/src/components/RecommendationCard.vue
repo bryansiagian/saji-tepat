@@ -454,9 +454,7 @@ async function reset() {
             v-model="reason"
             class="input"
             :class="{ invalid: fields.reason }"
-            :placeholder="
-              cold ? 'Mis. perkiraan sendiri' : 'Atau tulis alasanmu'
-            "
+            :placeholder="cold ? 'Catatan' : 'Alasan perubahan'"
             maxlength="300"
           />
         </template>

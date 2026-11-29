@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { Download, Plus, Info, NotebookPen, ChevronRight, ChevronDown, ClipboardCheck, AlertTriangle, PackageX, Check } from 'lucide-vue-next'
+import { Download, Plus, NotebookPen, ChevronRight, ChevronDown, ClipboardCheck, AlertTriangle, PackageX, Check } from 'lucide-vue-next'
 import TrendChart from '../components/TrendChart.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { api, errMsg } from '../api/client'
 import type { RecommendationList, Summary } from '../api/types'
 import { useAuth } from '../stores/auth'
-import { addDays, dayLong, dayShort, idr, num, pct } from '../lib/format'
+import { addDays, dayLong, idr, num, pct } from '../lib/format'
 import { toast } from '../lib/toast'
 
 const auth = useAuth()
@@ -212,7 +212,6 @@ async function exportCsv() {
               </tbody>
             </table>
           </div>
-          <div class="foot-note"><Info :size="14" /> “—” berarti tidak tercatat (bukan nol). {{ dayShort(summary.from) }} – {{ dayShort(summary.to) }}.</div>
         </section>
       </template>
     </template>

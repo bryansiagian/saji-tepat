@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Plus, Pencil, Trash2, X, Tag, UtensilsCrossed, Save, Power, Wallet, Gauge, Info, Search, Layers, ArrowUp, ArrowDown, Check } from 'lucide-vue-next'
+import { Plus, Pencil, Trash2, X, Tag, UtensilsCrossed, Save, Power, Wallet, Gauge, Search, Layers, ArrowUp, ArrowDown, Check } from 'lucide-vue-next'
 import Modal from '../components/Modal.vue'
 import NumField from '../components/NumField.vue'
 import MoneyField from '../components/MoneyField.vue'
@@ -44,7 +44,6 @@ const avgMargin = computed(() => {
   const ms = auth.menus.filter((m) => m.active).map(margin).filter((x): x is NonNullable<ReturnType<typeof margin>> => x !== null)
   return ms.length ? ms.reduce((a, x) => a + x.pct, 0) / ms.length : null
 })
-const missingCost = computed(() => auth.menus.filter((m) => m.active && m.cost_per_portion_idr === null).length)
 
 // ---------- Foto menu ----------
 const photoUrl = ref<string | null>(null) // foto tersimpan di server
@@ -252,7 +251,6 @@ async function removeAlias(id: string) {
     <div class="page-head">
       <div>
         <h1>Menu</h1>
-        <p>Satuan dihitung per porsi. Biaya bahan dipakai untuk memperkirakan kerugian dari makanan terbuang.</p>
       </div>
       <div class="row head-actions">
         <button class="btn btn-ghost" @click="catOpen = true"><Layers :size="17" /> Kelola kategori</button>
@@ -268,11 +266,6 @@ async function removeAlias(id: string) {
       <div class="summary">
         <div class="sum card"><span class="icon-box" style="background: var(--brand-50); color: var(--brand)"><UtensilsCrossed :size="18" /></span><div><small>Menu aktif</small><b class="num">{{ activeCount }}<em> / {{ auth.menus.length }}</em></b></div></div>
         <div class="sum card"><span class="icon-box" style="background: var(--accent-50); color: var(--accent-700)"><Wallet :size="18" /></span><div><small>Rata-rata margin bahan</small><b class="num">{{ avgMargin === null ? '—' : Math.round(avgMargin) + '%' }}</b></div></div>
-        <div class="sum card tip" :class="{ ok: !missingCost }">
-          <Info :size="16" />
-          <span v-if="missingCost">{{ missingCost }} menu belum punya biaya bahan — isi agar nilai makanan terbuang bisa dihitung.</span>
-          <span v-else>Semua menu aktif punya biaya bahan, nilai makanan terbuang bisa dihitung.</span>
-        </div>
       </div>
 
       <div class="search card">
@@ -307,7 +300,6 @@ async function removeAlias(id: string) {
             <div class="mtrack"><div class="mcost" :style="{ width: margin(m)!.costPct + '%' }" /></div>
             <div class="mlabel"><span><i class="c" />Bahan</span><span class="mv">Margin {{ idr(margin(m)!.value) }} · {{ Math.round(margin(m)!.pct) }}%</span></div>
           </div>
-          <p v-else class="muted small nomargin">Isi harga & biaya bahan untuk melihat margin.</p>
 
           <div class="cap"><Gauge :size="15" /> Kapasitas <b class="num">{{ m.capacity === null ? 'tidak dibatasi' : m.capacity + ' porsi/hari' }}</b></div>
 
@@ -328,7 +320,6 @@ async function removeAlias(id: string) {
         <button v-if="!q" class="menu add card" type="button" @click="openNew">
           <span class="icon-box"><Plus :size="20" /></span>
           <b>Tambah menu</b>
-          <small>Nama, harga, dan biaya bahan per porsi</small>
         </button>
       </div>
     </template>
@@ -351,7 +342,6 @@ async function removeAlias(id: string) {
             <option v-for="c in auth.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
           <span v-if="fields.category_id" class="err">{{ fields.category_id }}</span>
-          <span v-else-if="!auth.categories.length" class="hint">Belum ada kategori. Buat lewat tombol “Kelola kategori”.</span>
         </div>
         <div class="grid grid-2">
           <div class="field"><label>Harga jual</label><MoneyField v-model="form.price" placeholder="opsional" :invalid="!!fields.price_idr" /></div>
@@ -360,9 +350,8 @@ async function removeAlias(id: string) {
         <div class="field">
           <label>Kapasitas produksi per hari (porsi)</label>
           <NumField v-model="form.capacity" placeholder="opsional" :invalid="!!fields.capacity" />
-          <span class="hint">Rekomendasi tidak akan melebihi kapasitas ini.</span>
         </div>
-        <label class="check"><input v-model="form.active" type="checkbox" /> Menu aktif (muncul di rencana & rekap)</label>
+        <label class="check"><input v-model="form.active" type="checkbox" /> Menu aktif</label>
       </form>
       <template #footer>
         <button class="btn btn-ghost" @click="formOpen = false">Batal</button>
@@ -370,9 +359,9 @@ async function removeAlias(id: string) {
       </template>
     </Modal>
 
-    <Modal v-if="catOpen && !catToDelete" title="Kelola kategori" subtitle="Urutan di sini dipakai di daftar menu dan rencana produksi." @close="closeCats">
+    <Modal v-if="catOpen && !catToDelete" title="Kelola kategori" @close="closeCats">
       <form class="cat-add" @submit.prevent="addCategory">
-        <input v-model="newCat" class="input" placeholder="Nama kategori baru, mis. Minuman" maxlength="40" aria-label="Nama kategori baru" />
+        <input v-model="newCat" class="input" placeholder="Nama kategori baru" maxlength="40" aria-label="Nama kategori baru" />
         <button class="btn btn-primary" type="submit" :disabled="!newCat.trim()"><Plus :size="16" /> Tambah</button>
       </form>
       <p v-if="catErr" class="err">{{ catErr }}</p>
@@ -434,15 +423,12 @@ async function removeAlias(id: string) {
 .search-in { flex: 1; border: 0; outline: none; background: transparent; font: inherit; font-size: 0.95rem; color: var(--ink); }
 .clear { border: 0; background: var(--surface-2); border-radius: 50%; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; color: var(--muted); }
 .none { margin: 0 0 16px; }
-.summary { display: grid; grid-template-columns: 220px 240px 1fr; gap: 14px; margin-bottom: 16px; }
+.summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
 .sum { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
 .sum div { display: flex; flex-direction: column; }
 .sum small { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
 .sum b { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
 .sum em { font-style: normal; font-size: 0.85rem; color: var(--muted); }
-.sum.tip { background: var(--warn-50); border-color: #efdcb4; color: #7a520f; font-size: 0.84rem; font-weight: 600; box-shadow: none; }
-.sum.tip.ok { background: var(--brand-50); border-color: var(--brand-100); color: var(--brand-700); }
-.sum.tip svg { flex: none; }
 .price { display: flex; justify-content: space-between; align-items: flex-end; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
 .price div { display: flex; flex-direction: column; }
 .price .r { text-align: right; }
@@ -464,7 +450,7 @@ async function removeAlias(id: string) {
 .menu.add:hover { border-color: var(--brand); color: var(--brand); }
 .menu.add .icon-box { background: var(--brand-50); color: var(--brand); width: 44px; height: 44px; }
 .menu.add small { color: var(--muted); }
-@media (max-width: 1100px) { .summary { grid-template-columns: 1fr 1fr; } .sum.tip { grid-column: span 2; } }
+@media (max-width: 640px) { .summary { grid-template-columns: 1fr; } }
 .mt { flex: 1; min-width: 0; }
 .mt h3 { margin-bottom: 4px; }
 dl { margin: 0; display: grid; gap: 6px; }

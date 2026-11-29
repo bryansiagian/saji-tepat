@@ -40,7 +40,7 @@ function onFile(e: Event) {
       <img v-if="url" :src="mediaUrl(url) ?? ''" :alt="label" />
       <span v-else class="fallback"><slot><ImagePlus :size="Math.round(size * 0.34)" aria-hidden="true" /></slot></span>
       <span v-if="busy" class="busy" aria-hidden="true"><span class="spin" /></span>
-      <span v-else class="badge" aria-hidden="true"><Camera :size="12" /></span>
+      <span v-else class="cam-badge" aria-hidden="true"><Camera :size="12" /></span>
     </button>
     <div v-if="!compact" class="acts">
       <button type="button" class="link" :disabled="busy" @click="open">{{ url ? 'Ganti foto' : 'Tambah foto' }}</button>
@@ -58,7 +58,7 @@ function onFile(e: Event) {
 .fallback { display: grid; place-items: center; }
 .box:focus-visible { outline: none; box-shadow: var(--focus); }
 .box:disabled { cursor: progress; }
-.badge { position: absolute; right: -5px; bottom: -5px; width: 24px; height: 24px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; border: 2px solid var(--surface); }
+.cam-badge { position: absolute; right: -5px; bottom: -5px; width: 24px; height: 24px; padding: 0; line-height: 0; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; border: 2px solid var(--surface); }
 .busy { position: absolute; inset: 0; border-radius: inherit; background: rgba(0, 0, 0, 0.35); display: grid; place-items: center; }
 .spin { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, 0.4); border-top-color: #fff; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { ChevronLeft, ChevronRight, CalendarDays, Info, UtensilsCrossed, Trophy } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, CalendarDays, UtensilsCrossed, Trophy } from 'lucide-vue-next'
 import RecommendationCard from '../components/RecommendationCard.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Modal from '../components/Modal.vue'
@@ -8,7 +8,7 @@ import CategoryFilter from '../components/CategoryFilter.vue'
 import { api, errMsg } from '../api/client'
 import type { Backtest, Recommendation, RecommendationList } from '../api/types'
 import { useAuth } from '../stores/auth'
-import { addDays, dayLong, dayShort, num, pct, parseDay } from '../lib/format'
+import { addDays, dayLong, num, pct, parseDay } from '../lib/format'
 
 const auth = useAuth()
 const date = ref(auth.today)
@@ -83,7 +83,6 @@ watch(btDays, () => btMenu.value && openBacktest(btMenu.value))
     <div class="page-head">
       <div>
         <h1>Rencana Produksi</h1>
-        <p>Rekomendasi dari riwayat penjualan Anda. Setujui, atau ubah dengan alasan. Data riwayat tidak ikut berubah.</p>
       </div>
     </div>
 
@@ -109,8 +108,6 @@ watch(btDays, () => btMenu.value && openBacktest(btMenu.value))
       </div>
     </div>
 
-    <div class="alert info note"><Info :size="16" /> Rekomendasi adalah estimasi statistik (pola hari yang sama + koreksi tren penjualan terbaru), bukan jaminan. Hari stok habis dianggap batas bawah permintaan; hari tutup dan hari tanpa rekap dianggap libur dan tidak dihitung.</div>
-
     <div v-if="error" class="alert danger">{{ error }}</div>
 
     <div v-if="loading && !data" class="grid grid-2"><div v-for="i in 4" :key="i" class="skeleton" style="height: 260px" /></div>
@@ -125,7 +122,7 @@ watch(btDays, () => btMenu.value && openBacktest(btMenu.value))
     </div>
     </template>
 
-    <Modal v-if="btMenu" :title="`Uji akurasi mundur${bt ? ' · ' + bt.menu_name : ''}`" subtitle="Setiap hari diprediksi hanya dari data sebelum hari itu, lalu dibandingkan dengan penjualan aktual." wide @close="btMenu = ''">
+    <Modal v-if="btMenu" :title="`Uji akurasi mundur${bt ? ' · ' + bt.menu_name : ''}`" wide @close="btMenu = ''">
       <div class="row" style="margin-bottom: 14px">
         <span class="label">Periode uji</span>
         <select v-model.number="btDays" class="input sm" style="width: auto">
@@ -146,7 +143,6 @@ watch(btDays, () => btMenu.value && openBacktest(btMenu.value))
             </tr>
           </tbody>
         </table>
-        <p class="muted small bt-note">{{ bt.result.note }} MAE = rata-rata selisih absolut; bias positif = cenderung kelebihan. Periode {{ dayShort(bt.result.from) }} – {{ dayShort(bt.result.to) }}; hari stok habis tidak dinilai.</p>
       </template>
     </Modal>
   </div>

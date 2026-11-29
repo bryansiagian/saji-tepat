@@ -26,6 +26,7 @@ const groups = [
     title: 'Data',
     items: [
       { to: '/menu', label: 'Menu', icon: UtensilsCrossed, short: 'Menu' },
+      { to: '/scan', label: 'Scan Buku', icon: Camera, short: 'Scan' },
       { to: '/impor', label: 'Impor CSV', icon: Upload, short: 'Impor' },
     ],
   },
@@ -62,11 +63,6 @@ async function logout() {
           </RouterLink>
         </div>
       </nav>
-      <div class="promo">
-        <span class="icon-box promo-ic"><Camera :size="18" /></span>
-        <b>Punya buku catatan?</b>
-        <p>Foto halaman buku lewat aplikasi Android. Datanya masuk ke riwayat setelah kamu periksa.</p>
-      </div>
       <div class="side-foot">
         <RouterLink to="/pengaturan" class="nav-item" active-class="active" @click="open = false"><Settings :size="20" /><span>Pengaturan</span></RouterLink>
         <button class="nav-item as-btn" @click="logout"><LogOut :size="20" /><span>Keluar</span></button>
@@ -124,11 +120,7 @@ nav { display: flex; flex-direction: column; gap: 14px; }
 .nav-item:hover { background: var(--surface-2); color: var(--ink); }
 .nav-item.active { background: var(--brand-50); color: var(--brand-700); font-weight: 700; }
 .nav-item.active svg { color: var(--brand); }
-.promo { margin-top: auto; padding: 16px; border-radius: 16px; background: var(--accent-50); border: 1px solid var(--accent-100); display: flex; flex-direction: column; gap: 8px; }
-.promo-ic { background: var(--accent-100); color: var(--accent-700); }
-.promo b { font-size: 0.88rem; }
-.promo p { font-size: 0.78rem; color: var(--ink-2); line-height: 1.45; }
-.side-foot { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid var(--line); }
+.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid var(--line); }
 .main { flex: 1; min-width: 0; }
 .topbar { display: none; }
 .bottom { display: none; }

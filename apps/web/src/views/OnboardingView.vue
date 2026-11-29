@@ -99,7 +99,7 @@ const choices = [
         <div class="stack form">
           <div class="field">
             <label for="sn">Nama usaha</label>
-            <input id="sn" v-model="storeName" class="input" placeholder="Mis. Kantin Saji Tepat" @keyup.enter="storeName.trim() && saveStore()" />
+            <input id="sn" v-model="storeName" class="input" placeholder="Nama usaha" @keyup.enter="storeName.trim() && saveStore()" />
           </div>
           <div v-if="error" class="alert danger">{{ error }}</div>
           <button class="btn btn-primary" :disabled="busy || !storeName.trim()" @click="saveStore">Lanjut <ArrowRight :size="17" /></button>
@@ -114,7 +114,7 @@ const choices = [
         </div>
         <div class="stack form">
           <div v-for="(d, i) in drafts" :key="i" class="menu-row">
-            <input v-model="d.name" class="input" :placeholder="['Mis. Nasi Goreng', 'Mis. Ayam Geprek', 'Mis. Es Teh'][i] || 'Nama menu'" />
+            <input v-model="d.name" class="input" placeholder="Nama menu" />
             <MoneyField v-model="d.price" class="price" placeholder="Harga" label="Harga" />
             <button v-if="drafts.length > 1" class="btn btn-ghost btn-icon" aria-label="Hapus baris" @click="drafts.splice(i, 1)"><Trash2 :size="16" /></button>
           </div>

@@ -111,7 +111,7 @@ function back() {
             class="input"
             :class="{ invalid: fields.name }"
             autocomplete="name"
-            placeholder="Mis. Saji Tepat"
+            placeholder="Nama lengkap"
           />
           <span v-if="fields.name" class="err">{{ fields.name }}</span>
         </div>
@@ -122,7 +122,7 @@ function back() {
             v-model="form.store_name"
             class="input"
             :class="{ invalid: fields.store_name }"
-            placeholder="Mis. Kantin Saji Tepat"
+            placeholder="Nama usaha"
           />
           <span v-if="fields.store_name" class="err">{{
             fields.store_name

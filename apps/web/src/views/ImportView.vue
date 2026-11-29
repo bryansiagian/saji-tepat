@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { UploadCloud, Download, FileSpreadsheet, CheckCircle2, AlertTriangle, Copy, RefreshCw, Plus, Link2, XCircle, Check, Table2, Camera, ChevronRight, Sparkles } from 'lucide-vue-next'
+import { UploadCloud, Download, FileSpreadsheet, CheckCircle2, AlertTriangle, Copy, RefreshCw, Plus, Link2, XCircle, Check, Table2, ChevronRight, Sparkles } from 'lucide-vue-next'
 import { api, errMsg } from '../api/client'
 import type { ImportItem, ImportSummary, Menu, Preview } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -71,7 +71,6 @@ const catOptions = computed(() => {
   const names = [...auth.categories.map((c) => c.name), 'Makanan', 'Minuman', 'Camilan']
   return names.filter((n, i) => names.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i)
 })
-const aiUsed = computed(() => !!preview.value?.ai_source && preview.value.ai_source !== 'aturan')
 
 async function commit() {
   if (!preview.value) return
@@ -132,7 +131,6 @@ async function template() {
     <div class="page-head">
       <div>
         <h1>Impor CSV</h1>
-        <p>Unggah riwayat dari Excel/Google Sheets. Data baru disimpan setelah Anda memeriksa pratinjau dan menekan konfirmasi.</p>
       </div>
       <button class="btn btn-ghost" @click="template"><Download :size="17" /> Unduh template</button>
     </div>
@@ -146,42 +144,18 @@ async function template() {
     </ol>
 
     <!-- 1. Upload -->
-    <section v-if="!preview" class="grid grid-3">
-      <label class="drop card span-2" :class="{ drag }" @dragover.prevent="drag = true" @dragleave="drag = false" @drop.prevent="drop">
+    <section v-if="!preview" class="stack">
+      <label class="drop card" :class="{ drag }" @dragover.prevent="drag = true" @dragleave="drag = false" @drop.prevent="drop">
         <input type="file" accept=".csv,text/csv" class="sr-only" @change="pick" />
         <span class="drop-ic"><UploadCloud :size="30" /></span>
         <b>{{ loading ? 'Membaca file…' : 'Tarik file CSV ke sini atau klik untuk memilih' }}</b>
-        <span class="muted small">Pemisah koma (,) atau titik koma (;) · maks. 3.000 baris · 5 MB</span>
+        <span class="muted small">Maks. 3.000 baris · 5 MB</span>
       </label>
-      <div class="card help">
-        <h3><FileSpreadsheet :size="17" style="vertical-align: -3px" /> Contoh isi file</h3>
-        <div class="sample">
-          <table>
-            <thead><tr><th>tanggal</th><th>menu</th><th>terjual</th><th>terbuang</th></tr></thead>
-            <tbody>
-              <tr><td>24/11/2026</td><td>Nasi Goreng</td><td>52</td><td>2</td></tr>
-              <tr><td>24/11/2026</td><td>Soto Ayam</td><td>19</td><td>0</td></tr>
-              <tr><td>25/11/2026</td><td>NG</td><td>48</td><td class="e"></td></tr>
-            </tbody>
-          </table>
-        </div>
-        <ul>
-          <li><b>Wajib:</b> tanggal, menu (nama atau alias), terjual.</li>
-          <li><b>Opsional:</b> diproduksi, terbuang, stok habis — boleh kosong.</li>
-          <li>Kosong berarti <b>tidak diketahui</b>, bukan 0. Nominal rupiah tidak dianggap porsi.</li>
-        </ul>
-      </div>
-      <div class="other span-3">
-        <RouterLink to="/riwayat?isi=1" class="alt card">
-          <span class="icon-box" style="background: var(--brand-50); color: var(--brand)"><Table2 :size="18" /></span>
-          <span><b>Isi tabel manual</b><small>Ketik per tanggal untuk satu menu, cocok untuk 1–2 minggu data.</small></span>
-          <ChevronRight :size="18" />
-        </RouterLink>
-        <div class="alt card">
-          <span class="icon-box" style="background: var(--accent-50); color: var(--accent-700)"><Camera :size="18" /></span>
-          <span><b>Foto buku catatan</b><small>Lewat aplikasi Android SajiTepat — AI membaca, kamu periksa.</small></span>
-        </div>
-      </div>
+      <RouterLink to="/riwayat?isi=1" class="alt card">
+        <span class="icon-box" style="background: var(--brand-50); color: var(--brand)"><Table2 :size="18" /></span>
+        <span><b>Isi tabel manual</b></span>
+        <ChevronRight :size="18" />
+      </RouterLink>
     </section>
 
     <!-- 2. Preview -->
@@ -207,7 +181,7 @@ async function template() {
 
       <div class="grid grid-3 prev-grid">
         <section class="card">
-          <div class="card-head"><div><h2>Pemetaan kolom</h2><p>Dideteksi otomatis dari judul{{ preview.auto_mapped.length ? ' & isi kolom' : '' }}; sesuaikan bila perlu.</p></div></div>
+          <div class="card-head"><div><h2>Pemetaan kolom</h2></div></div>
           <div class="stack">
             <div v-for="(label, f) in FIELD_LABEL" :key="f" class="map-row">
               <span class="label">{{ label }} <Sparkles v-if="preview.auto_mapped.includes(f)" :size="12" class="auto-ic" aria-label="dikenali dari isi kolom" /></span>
@@ -221,8 +195,7 @@ async function template() {
 
           <template v-if="preview.new_menus.length">
             <hr class="divider" />
-            <h3 class="new-title"><Sparkles :size="16" /> {{ preview.new_menus.length }} menu baru ditambahkan otomatis</h3>
-            <p class="muted small">Kategori ditebak {{ aiUsed ? 'AI' : 'dari nama menu' }}. Ubah bila perlu; menu dibuat saat kamu menyimpan.</p>
+            <h3 class="new-title"><Sparkles :size="16" /> {{ preview.new_menus.length }} menu baru</h3>
             <datalist id="cat-options"><option v-for="c in catOptions" :key="c" :value="c" /></datalist>
             <div v-for="m in preview.new_menus" :key="m.name" class="unk">
               <b>{{ m.name }}</b>
@@ -233,7 +206,6 @@ async function template() {
           <template v-if="preview.unknown_menus.length && !result">
             <hr class="divider" />
             <h3 class="warn-title"><AlertTriangle :size="16" /> Menu belum terdaftar</h3>
-            <p class="muted small">Tambahkan sebagai menu baru, atau jadikan alias dari menu yang ada (mis. "NG" → Nasi Goreng).</p>
             <div v-for="n in preview.unknown_menus" :key="n" class="unk">
               <b>{{ n }}</b>
               <div class="row">
@@ -322,7 +294,6 @@ async function template() {
 }
 .drop:hover, .drop.drag { border-color: var(--brand); background: var(--brand-50); }
 .drop-ic { width: 64px; height: 64px; border-radius: 20px; background: var(--surface); display: grid; place-items: center; color: var(--brand); box-shadow: var(--shadow); margin-bottom: 6px; }
-.help h3 { margin-bottom: 12px; }
 .steps { list-style: none; margin: 0 0 16px; padding: 12px 18px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .steps li { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.88rem; font-weight: 650; }
 .sn { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--line); color: var(--muted); font-weight: 800; font-size: 0.8rem; }
@@ -331,22 +302,12 @@ async function template() {
 .steps li.done { color: var(--brand-700); }
 .steps li.done .sn { background: var(--brand-50); color: var(--brand); }
 .sc { color: var(--line-strong); margin: 0 6px; }
-.sample { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
-.sample table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
-.sample th { background: var(--brand-50); color: var(--brand-700); font-weight: 750; text-align: left; padding: 6px 8px; font-family: ui-monospace, monospace; }
-.sample td { white-space: nowrap; padding: 6px 8px; border-top: 1px solid var(--line-2); font-family: ui-monospace, monospace; color: var(--ink-2); }
-.sample td.e { background: repeating-linear-gradient(45deg, transparent, transparent 4px, var(--line-2) 4px, var(--line-2) 6px); }
-.span-3 { grid-column: 1 / -1; }
-.other { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .alt { display: flex; align-items: center; gap: 14px; padding: 16px 18px; text-decoration: none !important; color: inherit; }
 .alt span:not(.icon-box) { display: flex; flex-direction: column; flex: 1; }
 .alt b { font-size: 0.92rem; }
-.alt small { color: var(--muted); font-size: 0.8rem; }
 a.alt:hover { border-color: var(--line-strong); }
 a.alt svg:last-child { color: var(--muted); }
-@media (max-width: 860px) { .other { grid-template-columns: 1fr; } .sc { display: none; } }
-.help ul { margin: 0 0 12px; padding-left: 18px; font-size: 0.86rem; display: grid; gap: 4px; }
-code { background: var(--line-2); padding: 1px 5px; border-radius: 5px; font-size: 0.8rem; }
+@media (max-width: 860px) { .sc { display: none; } }
 .file-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; margin-bottom: 14px; flex-wrap: wrap; }
 .result { margin-bottom: 14px; }
 .prev-grid { margin-bottom: 14px; align-items: start; }

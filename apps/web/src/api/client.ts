@@ -83,6 +83,11 @@ export const api = {
     a.click()
     URL.revokeObjectURL(url)
   },
+  /** Ambil gambar terproteksi (dengan header Authorization) sebagai Object URL. */
+  async fetchImageUrl(p: string): Promise<string> {
+    const res = await request<Response>('GET', p, undefined, true)
+    return URL.createObjectURL(await res.blob())
+  },
 }
 
 /** URL lengkap foto: path server "/media/…" digabung alamat API; URL "blob:" dipakai apa adanya. */

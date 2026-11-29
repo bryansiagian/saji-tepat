@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ChevronLeft, ChevronRight, Save, Info, UtensilsCrossed, Check, AlertTriangle, Leaf, Camera, CalendarDays } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Save, UtensilsCrossed, Check, AlertTriangle, Leaf, CalendarDays } from 'lucide-vue-next'
 import StepperField from '../components/StepperField.vue'
 import TriState from '../components/TriState.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -132,7 +132,6 @@ async function save() {
     <div class="page-head">
       <div>
         <h1>Rekap Harian</h1>
-        <p>Catat total per menu saat warung tutup. Kosongkan angka yang tidak diketahui (bukan 0).</p>
       </div>
       <button class="btn btn-primary" :disabled="saving || loading" @click="save"><Save :size="17" /> {{ saving ? 'Menyimpan…' : 'Simpan rekap' }}</button>
     </div>
@@ -147,13 +146,7 @@ async function save() {
       <div class="progress card">
         <div class="pg-top"><b>{{ filled.length }} menu diisi</b><span>dari {{ rows.length }} menu</span></div>
         <div class="pg-track"><div class="pg-bar" :style="{ width: progress + '%' }" /></div>
-        <p class="pg-hint">Isi hanya menu yang dijual hari ini. Menu yang dikosongkan tidak dihitung.</p>
       </div>
-    </div>
-
-    <div class="alert info legend">
-      <Info :size="16" />
-      <div><b>Terbuang</b> = porsi yang benar-benar dibuang. Sisa yang masih layak (dibawa pulang, dijual besok, dibagikan) <b>bukan</b> terbuang. <b>Stok habis</b> = menu habis sebelum jam jual selesai.</div>
     </div>
 
     <div v-if="loading" class="stack"><div v-for="i in 3" :key="i" class="skeleton" style="height: 160px" /></div>
@@ -189,7 +182,7 @@ async function save() {
         <div class="so" :class="{ on: r.stockout === true }">
           <div>
             <b>Stok habis sebelum tutup?</b>
-            <small>{{ r.stockout === true ? 'Ya — permintaan mungkin lebih tinggi dari yang terjual' : r.stockout === false ? 'Tidak, masih ada sisa' : 'Belum diketahui' }}</small>
+            <small>{{ r.stockout === true ? 'Ya' : r.stockout === false ? 'Tidak' : 'Belum dipilih' }}</small>
           </div>
           <TriState v-model="r.stockout" small :disabled="r.is_closed" />
         </div>
@@ -197,14 +190,13 @@ async function save() {
         <div v-if="!errors[r.menu_id] && summaryLine(r)" class="sum-line"><Leaf :size="15" /> {{ summaryLine(r) }}</div>
 
         <div class="foot">
-          <input v-model="r.note" class="input sm note" placeholder="Catatan (opsional), mis. hujan seharian" maxlength="500" />
+          <input v-model="r.note" class="input sm note" placeholder="Catatan (opsional)" maxlength="500" />
           <label class="check"><input v-model="r.is_closed" type="checkbox" /> Tidak dijual hari ini</label>
         </div>
       </article>
     </div>
 
     <div v-if="rows.length" class="bottom-bar">
-      <div class="tip"><Camera :size="16" /> Masih di buku catatan? Foto halamannya lewat aplikasi Android, kami isi otomatis.</div>
       <span v-if="dirty" class="muted small">Ada perubahan yang belum disimpan</span>
       <button class="btn btn-primary" :disabled="saving" @click="save"><Save :size="17" /> Simpan rekap ({{ filled.length }} menu)</button>
     </div>
@@ -247,8 +239,6 @@ async function save() {
 .foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line-2); }
 .note { flex: 1; min-width: 200px; }
 .bottom-bar { display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin-top: 18px; flex-wrap: wrap; }
-.tip { margin-right: auto; display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 12px; background: var(--accent-50); border: 1px solid var(--accent-100); color: var(--accent-700); font-size: 0.82rem; font-weight: 600; }
 @media (max-width: 1100px) { .top-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .inputs { grid-template-columns: 1fr; } }
-.pg-hint { margin: 8px 0 0; font-size: 0.8rem; color: var(--muted); }
 </style>

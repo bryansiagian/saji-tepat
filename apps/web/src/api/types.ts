@@ -105,9 +105,16 @@ export interface DraftRow {
   index: number; raw_text: string; business_date: string | null; menu_text: string | null
   menu_id: string | null; menu_name: string | null; sold: number | null; produced: number | null
   wasted: number | null; stockout: boolean | null; needs_review: boolean; issues: string[]; duplicate: boolean
+  page?: number
+  new_menu?: NewMenu | null
 }
 export interface LedgerScan {
   id: string; status: 'processing' | 'needs_review' | 'failed' | 'confirmed' | 'discarded'; provider: string
   error_message: string | null; rows: DraftRow[]; duration_ms: number | null; has_image: boolean
+  page_count?: number; pages_done?: number; page_errors?: string[]
   created_at: string; finished_at: string | null; confirmed_at: string | null; expires_at: string
+}
+export interface ScanConfig {
+  enabled: boolean; provider: string; daily_limit: number; used_last_24h: number
+  max_upload_mb: number; retention_days: number; max_pages: number
 }

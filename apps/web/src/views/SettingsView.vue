@@ -114,7 +114,7 @@ async function logout() {
 
 <template>
   <div class="page narrow">
-    <div class="page-head"><div><h1>Pengaturan</h1><p>Profil toko dan keamanan akun.</p></div></div>
+    <div class="page-head"><div><h1>Pengaturan</h1></div></div>
 
     <section class="card profile">
       <PhotoPicker ref="picker" :url="auth.store?.photo_url" :size="64" :radius="18" :busy="photoBusy" label="Foto profil toko" compact @pick="setPhoto" @remove="removePhoto">
@@ -149,7 +149,6 @@ async function logout() {
             <label for="buf">Buffer produksi</label>
             <div class="row"><input id="buf" v-model.number="buffer" type="range" min="0" max="30" class="range" /><span class="badge green num">{{ buffer }}%</span></div>
             <div class="example">Estimasi <b class="num">40</b> porsi <ArrowRight :size="14" /> disarankan <b class="num">{{ Math.ceil(40 * (1 + buffer / 100)) }}</b> porsi</div>
-            <span class="hint">Porsi tambahan di atas estimasi agar tidak cepat kehabisan. 0% = tanpa cadangan.</span>
           </div>
           <div class="field">
             <label for="tz">Zona waktu toko</label>
@@ -157,7 +156,6 @@ async function logout() {
               <option v-for="z in zones" :key="z.v" :value="z.v">{{ z.l }}</option>
               <option v-if="!zones.some((z) => z.v === timezone)" :value="timezone">{{ timezone }}</option>
             </select>
-            <span class="hint">Menentukan pergantian tanggal untuk rekap harian & rencana produksi.</span>
           </div>
           <button class="btn btn-primary" :disabled="saving" @click="save"><Save :size="16" /> Simpan</button>
         </div>

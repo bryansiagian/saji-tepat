@@ -18,6 +18,7 @@ const router = createRouter({
         { path: 'rencana', name: 'plan', component: () => import('./views/PlanView.vue'), meta: { title: 'Rencana Produksi' } },
         { path: 'rekap', name: 'recap', component: () => import('./views/RecapView.vue'), meta: { title: 'Rekap Harian' } },
         { path: 'riwayat', name: 'history', component: () => import('./views/HistoryView.vue'), meta: { title: 'Riwayat' } },
+        { path: 'scan', name: 'scan', component: () => import('./views/ScanView.vue'), meta: { title: 'Scan Buku' } },
         { path: 'impor', name: 'import', component: () => import('./views/ImportView.vue'), meta: { title: 'Impor CSV' } },
         { path: 'menu', name: 'menus', component: () => import('./views/MenusView.vue'), meta: { title: 'Menu' } },
         { path: 'pengaturan', name: 'settings', component: () => import('./views/SettingsView.vue'), meta: { title: 'Pengaturan' } },

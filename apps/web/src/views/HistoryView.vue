@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Table2, Pencil, Trash2, Save, Smartphone, History as HistoryIcon, Search, Upload, ShoppingBag, Trash, PackageX, CalendarCheck } from 'lucide-vue-next'
+import { Table2, Pencil, Trash2, Save, Camera, History as HistoryIcon, Search, Upload, ShoppingBag, Trash, PackageX, CalendarCheck } from 'lucide-vue-next'
 import NumField from '../components/NumField.vue'
 import TriState from '../components/TriState.vue'
 import Modal from '../components/Modal.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { api, ApiError, errMsg } from '../api/client'
-import type { DailyRecord, LedgerScan, RecordInput } from '../api/types'
+import type { DailyRecord, RecordInput } from '../api/types'
 import { useAuth } from '../stores/auth'
-import { addDays, dayShort, num, pct, weekdayName, SOURCE_LABEL, dateTime } from '../lib/format'
+import { addDays, dayShort, num, pct, weekdayName, SOURCE_LABEL } from '../lib/format'
 import { isBlank, validateRecord } from '../lib/validate'
 import { toast } from '../lib/toast'
 
@@ -39,7 +39,7 @@ onMounted(async () => {
   if (!auth.menus.length) await auth.loadMenus()
   load()
   if (route.query.isi) openGrid()
-  if (route.query.scan) loadScans()
+  if (route.query.scan) router.replace('/scan')
 })
 watch([from, to, menuFilter], load)
 
@@ -193,19 +193,6 @@ async function saveGrid() {
   }
 }
 
-// ---------- Scan buku (dari aplikasi Android) ----------
-const scans = ref<LedgerScan[] | null>(null)
-async function loadScans() {
-  try {
-    scans.value = (await api.get<{ scans: LedgerScan[] }>('/api/v1/ledger-scans')).scans
-  } catch {
-    scans.value = []
-  }
-}
-const SCAN_STATUS: Record<string, [string, string]> = {
-  processing: ['Diproses AI', 'blue'], needs_review: ['Menunggu tinjauan', 'amber'], failed: ['Gagal', 'red'],
-  confirmed: ['Tersimpan', 'green'], discarded: ['Dibuang', ''],
-}
 </script>
 
 <template>
@@ -213,39 +200,13 @@ const SCAN_STATUS: Record<string, [string, string]> = {
     <div class="page-head">
       <div>
         <h1>Riwayat Penjualan</h1>
-        <p>Semua rekap per menu per hari, dikelompokkan per tanggal. Angka kosong (—) berarti tidak diketahui.</p>
       </div>
       <div class="row">
-        <button class="btn btn-ghost" @click="loadScans"><Smartphone :size="17" /> Scan buku</button>
+        <RouterLink to="/scan" class="btn btn-ghost"><Camera :size="17" /> Scan buku</RouterLink>
         <RouterLink to="/impor" class="btn btn-ghost"><Upload :size="17" /> Impor CSV</RouterLink>
         <button class="btn btn-primary" @click="openGrid"><Table2 :size="17" /> Isi manual</button>
       </div>
     </div>
-
-    <section v-if="scans" class="card scan-card">
-      <div class="card-head">
-        <div>
-          <h2><Smartphone :size="18" style="vertical-align: -3px" /> Smart Ledger Scan</h2>
-          <p>Foto halaman buku catatan dengan aplikasi Android SajiTepat. AI membaca isinya, Anda meninjau & mengonfirmasi sebelum data tersimpan.</p>
-        </div>
-        <button class="btn btn-ghost btn-sm" @click="scans = null">Tutup</button>
-      </div>
-      <p v-if="!scans.length" class="muted small">Belum ada scan. Buka aplikasi Android → Riwayat → Scan buku.</p>
-      <div v-else class="table-wrap">
-        <table class="table">
-          <thead><tr><th>Waktu</th><th>Status</th><th class="r">Baris terbaca</th><th class="r">Durasi</th></tr></thead>
-          <tbody>
-            <tr v-for="s in scans" :key="s.id">
-              <td>{{ dateTime(s.created_at) }}</td>
-              <td><span class="badge" :class="SCAN_STATUS[s.status]?.[1]">{{ SCAN_STATUS[s.status]?.[0] }}</span>
-                <span v-if="s.error_message" class="muted small"> {{ s.error_message }}</span></td>
-              <td class="r num">{{ s.rows.length }}</td>
-              <td class="r num">{{ s.duration_ms ? Math.round(s.duration_ms / 1000) + ' dtk' : '—' }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
 
     <div class="kpis">
       <div class="kpi card"><span class="icon-box" style="background: var(--brand-50); color: var(--brand)"><CalendarCheck :size="18" /></span><div><small>Hari tercatat</small><b class="num">{{ totals.days }}<em> / {{ rangeDays }} hari</em></b></div></div>
@@ -289,7 +250,7 @@ const SCAN_STATUS: Record<string, [string, string]> = {
           <tbody v-for="g in timeline" :key="g.date" class="grp">
             <tr v-if="g.noInput" class="first closed libur">
               <td class="date-cell"><b>{{ weekdayName(g.date) }}</b><span>{{ dayShort(g.date) }}</span></td>
-              <td colspan="8" class="closed-cell">{{ g.date === auth.today ? 'Belum ada rekap hari ini' : 'Tidak ada rekap' }} · dianggap libur</td>
+              <td colspan="8" class="closed-cell">{{ g.date === auth.today ? 'Belum ada rekap' : 'Tidak ada rekap' }}</td>
               <td class="r nowrap"><RouterLink class="btn btn-ghost btn-sm" :to="{ name: 'recap', query: { date: g.date } }">Isi rekap</RouterLink></td>
             </tr>
             <tr v-for="(r, idx) in g.items" :key="r.id" :class="{ first: idx === 0, closed: r.is_closed }">
@@ -356,7 +317,7 @@ const SCAN_STATUS: Record<string, [string, string]> = {
     </Modal>
 
     <!-- Grid isi manual -->
-    <Modal v-if="grid" title="Isi riwayat manual" subtitle="Isi per tanggal. Baris yang dibiarkan kosong tidak disimpan; angka kosong = tidak diketahui." wide @close="grid = false; router.replace({ query: {} })">
+    <Modal v-if="grid" title="Isi riwayat manual" wide @close="grid = false; router.replace({ query: {} })">
       <div class="row grid-ctl">
         <div class="field"><label>Menu</label>
           <select v-model="gMenu" class="input sm"><option v-for="m in auth.activeMenus" :key="m.id" :value="m.id">{{ m.name }}</option></select>
