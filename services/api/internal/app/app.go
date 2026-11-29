@@ -19,6 +19,7 @@ import (
 	"github.com/sajitepat/api/internal/ledger"
 	"github.com/sajitepat/api/internal/ledger/vision"
 	"github.com/sajitepat/api/internal/mailer"
+	"github.com/sajitepat/api/internal/media"
 	"github.com/sajitepat/api/internal/menu"
 	"github.com/sajitepat/api/internal/recommendation"
 	"github.com/sajitepat/api/internal/report"
@@ -85,8 +86,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 	_ = r.SetTrustedProxies([]string{"127.0.0.1", "::1", "172.16.0.0/12", "10.0.0.0/8"})
 
 	authSvc := &auth.Service{Pool: pool, Secret: []byte(cfg.JWTSecret), TokenTTL: cfg.TokenTTL, Mailer: NewMailer(cfg), OTPTTL: cfg.OTPTTL}
-	storeH := &store.Handler{Pool: pool}
-	menuH := &menu.Handler{Pool: pool}
+	photos := &media.Store{Dir: cfg.UploadDir, MaxBytes: cfg.MaxUploadBytes}
+	storeH := &store.Handler{Pool: pool, Media: photos}
+	menuH := &menu.Handler{Pool: pool, Media: photos}
 	catH := &category.Handler{Pool: pool}
 	histH := &history.Handler{Pool: pool}
 	assistant := NewAssistant(cfg)
@@ -112,6 +114,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 		c.JSON(http.StatusOK, gin.H{"status": "ok", "database": "up", "vision": extractor != nil, "time": time.Now().UTC()})
 	})
 
+	// Foto profil toko & menu (publik, nama acak; lihat paket media).
+	r.GET("/media/:name", photos.Serve)
+
 	v1 := r.Group("/api/v1")
 	v1.POST("/auth/register/otp", otpLimit.Middleware("otp"), authSvc.RequestRegisterOTP)
 	v1.POST("/auth/register", loginLimit.Middleware("register"), authSvc.Register)
@@ -124,11 +129,15 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 
 	p.GET("/store", storeH.Get)
 	p.PATCH("/store", storeH.Patch)
+	p.PUT("/store/photo", scanLimit.Middleware("photo"), storeH.PutPhoto)
+	p.DELETE("/store/photo", storeH.DeletePhoto)
 
 	p.GET("/menus", menuH.List)
 	p.POST("/menus", menuH.Create)
 	p.PATCH("/menus/:id", menuH.Patch)
 	p.DELETE("/menus/:id", menuH.Delete)
+	p.PUT("/menus/:id/photo", menuH.PutPhoto)
+	p.DELETE("/menus/:id/photo", menuH.DeletePhoto)
 	p.POST("/menus/:id/aliases", menuH.AddAlias)
 	p.DELETE("/menu-aliases/:id", menuH.DeleteAlias)
 

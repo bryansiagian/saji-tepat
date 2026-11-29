@@ -7,6 +7,7 @@ import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/photo.dart';
 import '../../widgets/common.dart';
 import '../home/home_shell.dart';
 
@@ -64,7 +65,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 64), children: [
             // ---------- Header ----------
             Row(children: [
-              const IconBox(Icons.storefront_rounded, bg: AppColors.brand50, fg: AppColors.brand, size: 44, iconSize: 22, radius: 14),
+              PhotoBox(url: s.store?.photoUrl, size: 44, radius: 14, semanticLabel: 'Foto toko', fallback: const IconBox(Icons.storefront_rounded, bg: AppColors.brand50, fg: AppColors.brand, size: 44, iconSize: 22, radius: 14)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

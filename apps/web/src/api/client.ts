@@ -69,6 +69,7 @@ export const api = {
   patch: <T>(p: string, b?: unknown) => request<T>('PATCH', p, b),
   del: <T>(p: string) => request<T>('DELETE', p),
   upload: <T>(p: string, fd: FormData) => request<T>('POST', p, fd),
+  uploadPut: <T>(p: string, fd: FormData) => request<T>('PUT', p, fd),
   /** Unduh file (CSV) dengan header Authorization. */
   async download(p: string, fallbackName: string) {
     const res = await request<Response>('GET', p, undefined, true)
@@ -82,6 +83,19 @@ export const api = {
     a.click()
     URL.revokeObjectURL(url)
   },
+}
+
+/** URL lengkap foto: path server "/media/…" digabung alamat API; URL "blob:" dipakai apa adanya. */
+export function mediaUrl(path: string | null | undefined): string | null {
+  if (!path) return null
+  return path.startsWith('blob:') || path.startsWith('http') ? path : API_BASE + path
+}
+
+/** FormData berisi satu foto pada field "photo". */
+export function photoForm(file: File): FormData {
+  const fd = new FormData()
+  fd.append('photo', file)
+  return fd
 }
 
 /** Pesan error ramah untuk ditampilkan. */

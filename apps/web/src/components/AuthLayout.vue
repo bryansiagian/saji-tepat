@@ -1,13 +1,6 @@
 <script setup lang="ts">
-import { ArrowLeft, Sparkles, ScanLine, ShieldCheck } from 'lucide-vue-next'
+import { ArrowLeft } from 'lucide-vue-next'
 import Logo from './Logo.vue'
-
-const points = [
-  { i: Sparkles, t: 'Rekomendasi porsi harian', d: 'Dari pola penjualanmu sendiri, lengkap dengan alasannya.' },
-  { i: ScanLine, t: 'Scan buku catatan', d: 'Foto halaman buku, AI membaca, kamu periksa.' },
-  { i: ShieldCheck, t: 'Data tokomu aman', d: 'Hanya bisa diakses pemilik toko.' },
-]
-const bars = [62, 74, 58, 80, 70, 88, 76]
 </script>
 
 <template>
@@ -17,33 +10,24 @@ const bars = [62, 74, 58, 80, 70, 88, 76]
       <div class="grid-bg" aria-hidden="true" />
       <div class="orb o1" aria-hidden="true" /><div class="orb o2" aria-hidden="true" />
 
-      <RouterLink to="/" class="brand-logo" aria-label="Beranda SajiTepat"><Logo light :size="40" /></RouterLink>
+      <div class="brand-center">
+        <RouterLink to="/" class="hero-brand" aria-label="Beranda SajiTepat">
+          <div class="logo-box" aria-hidden="true"><Logo mark animated :size="108" /></div>
+          <span class="big-word">Saji<b>Tepat</b></span>
+        </RouterLink>
 
-      <div class="pitch">
-        <span class="kicker"><span class="dot" /> Untuk kantin &amp; katering kecil</span>
-        <h1>Masak secukupnya,<br /><span>laku semuanya.</span></h1>
-        <ul class="points">
-          <li v-for="p in points" :key="p.t">
-            <span class="pi"><component :is="p.i" :size="18" aria-hidden="true" /></span>
-            <span><b>{{ p.t }}</b><small>{{ p.d }}</small></span>
-          </li>
-        </ul>
-      </div>
-
-      <!-- Kartu contoh rencana (ilustrasi) -->
-      <div class="preview" aria-hidden="true">
-        <div class="pv-head">
-          <span class="pv-av">AG</span>
-          <div><b>Ayam Geprek</b><small>Rencana besok (contoh)</small></div>
-          <span class="pv-pill">Disarankan</span>
-        </div>
-        <div class="pv-num"><b>39</b> porsi</div>
-        <div class="pv-bars">
-          <i v-for="(h, k) in bars" :key="k" :style="{ height: h + '%' }" :class="{ last: k === bars.length - 1 }" />
+        <div class="pitch">
+          <h1>Masak secukupnya,<br /><span>laku semuanya.</span></h1>
+          <p class="tagline">Rencana porsi harian berbasis pola penjualan tokomu.</p>
         </div>
       </div>
 
       <p class="foot">© 2026 Opsionalll x Piforrr</p>
+
+      <!-- Pemisah gelombang vertikal antara panel hijau dan sisi form -->
+      <svg class="wave" viewBox="0 0 120 1000" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M120,0 L120,1000 L42,1000 C88,780 0,620 52,380 C92,190 24,80 68,0 Z" />
+      </svg>
     </section>
 
     <!-- ================= Form ================= -->
@@ -58,66 +42,61 @@ const bars = [62, 74, 58, 80, 70, 88, 76]
 </template>
 
 <style scoped>
-.auth { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 1.05fr 1fr; background: var(--bg); }
+.auth { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); }
 
 /* ---------- panel merek ---------- */
 .brand {
   position: relative; overflow: hidden; isolation: isolate; color: #eaf6ef;
-  padding: 44px 56px 32px; display: flex; flex-direction: column; gap: 32px;
+  padding: 44px 104px 32px 56px; display: flex; flex-direction: column;
   background: radial-gradient(120% 80% at 0% 0%, #1b6b45 0%, var(--brand-700) 45%, var(--brand-900) 100%);
 }
 .grid-bg {
-  position: absolute; inset: 0; z-index: -1; opacity: 0.35;
+  position: absolute; inset: 0; z-index: -1; opacity: 0.3;
   background-image: linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
   background-size: 44px 44px;
-  mask-image: radial-gradient(70% 60% at 30% 30%, #000 30%, transparent 80%);
+  mask-image: radial-gradient(70% 60% at 40% 45%, #000 30%, transparent 80%);
 }
 .orb { position: absolute; z-index: -1; border-radius: 50%; filter: blur(60px); }
-.o1 { width: 420px; height: 420px; right: -180px; top: -180px; background: rgba(232, 116, 59, 0.22); filter: blur(80px); }
-.o2 { width: 320px; height: 320px; left: -120px; bottom: -80px; background: rgba(76, 175, 120, 0.35); }
-.brand-logo { align-self: flex-start; border-radius: 12px; }
-.brand-logo:hover { text-decoration: none; }
-.brand-logo:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.o1 { width: 380px; height: 380px; right: -120px; top: -140px; background: rgba(232, 116, 59, 0.2); filter: blur(80px); }
+.o2 { width: 320px; height: 320px; left: -120px; bottom: -80px; background: rgba(76, 175, 120, 0.32); }
 
-.pitch { margin-top: auto; max-width: 500px; }
-.kicker {
-  display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 99px;
-  background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.16);
-  font-size: 0.8rem; font-weight: 700; color: #fff; backdrop-filter: blur(6px);
+.brand-center {
+  margin: auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 32px;
 }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(232, 116, 59, 0.25); }
-.pitch h1 { margin: 18px 0 26px; font-size: clamp(2.2rem, 3.4vw, 2.9rem); font-weight: 800; color: #fff; letter-spacing: -0.04em; line-height: 1.08; }
+
+.hero-brand {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 18px;
+  border-radius: 24px;
+}
+.hero-brand:hover { text-decoration: none; }
+.hero-brand:focus-visible { outline: 2px solid #fff; outline-offset: 10px; }
+
+/* Kotak membulat lembut agar logo tangan hijau tetap kontras di latar hijau (bukan lingkaran). */
+.logo-box {
+  width: 144px; height: 144px; border-radius: 32px; flex: none;
+  display: grid; place-items: center;
+  background: linear-gradient(145deg, #fffaf1 0%, #f6eddc 100%);
+  box-shadow: 0 0 0 10px rgba(255, 255, 255, 0.07), 0 28px 60px -24px rgba(0, 0, 0, 0.5);
+}
+.big-word { font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; color: #fff; line-height: 1; }
+.big-word b { font-weight: 800; color: #fadcc8; }
+
+.pitch { max-width: 420px; }
+.pitch h1 { margin: 0 0 14px; font-size: clamp(2rem, 3vw, 2.6rem); font-weight: 800; color: #fff; letter-spacing: -0.04em; line-height: 1.1; }
 .pitch h1 span { color: var(--accent-100); }
-.points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
-.points li { display: flex; gap: 12px; align-items: flex-start; }
-.pi { width: 36px; height: 36px; flex: none; border-radius: 11px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.14); color: var(--accent-100); }
-.points b { display: block; color: #fff; font-size: 0.96rem; }
-.points small { color: rgba(255, 255, 255, 0.72); font-size: 0.86rem; line-height: 1.45; }
+.tagline { margin: 0; font-size: 0.98rem; line-height: 1.55; color: rgba(255, 255, 255, 0.78); }
 
-.preview {
-  align-self: flex-end; width: min(300px, 100%); margin-bottom: auto; padding: 16px;
-  border-radius: 20px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(14px); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.5);
-  animation: float 7s ease-in-out infinite;
+.foot { margin: 0; text-align: center; font-size: 0.8rem; color: rgba(255, 255, 255, 0.52); }
+
+.wave {
+  position: absolute; top: 0; right: -1px; height: 100%; width: clamp(56px, 6vw, 96px);
+  fill: var(--bg); pointer-events: none; z-index: 1;
 }
-.pv-head { display: flex; align-items: center; gap: 10px; }
-.pv-head div { flex: 1; display: flex; flex-direction: column; line-height: 1.25; }
-.pv-head b { color: #fff; font-size: 0.92rem; }
-.pv-head small { color: rgba(255, 255, 255, 0.65); font-size: 0.75rem; }
-.pv-av { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-50); color: var(--accent-700); font-weight: 800; font-size: 0.78rem; }
-.pv-pill { font-size: 0.7rem; font-weight: 800; padding: 3px 9px; border-radius: 99px; background: rgba(250, 220, 200, 0.18); color: var(--accent-100); }
-.pv-num { margin: 12px 0 10px; color: rgba(255, 255, 255, 0.75); font-weight: 600; font-size: 0.9rem; }
-.pv-num b { font-size: 2.1rem; color: #fff; letter-spacing: -0.04em; margin-right: 4px; }
-.pv-bars { display: flex; align-items: flex-end; gap: 6px; height: 54px; }
-.pv-bars i { flex: 1; border-radius: 5px 5px 2px 2px; background: rgba(255, 255, 255, 0.28); }
-.pv-bars i.last { background: var(--accent); }
-.foot { margin: 0; font-size: 0.8rem; color: rgba(255, 255, 255, 0.55); }
-@keyframes float { 50% { transform: translateY(-8px); } }
 
 /* ---------- sisi form ---------- */
 .form-side {
   position: relative; display: grid; place-items: center; padding: 72px 24px 40px;
-  background: radial-gradient(60% 50% at 100% 0%, var(--brand-50) 0%, transparent 70%), radial-gradient(50% 40% at 0% 100%, var(--accent-50) 0%, transparent 70%), var(--bg);
+  background: radial-gradient(50% 45% at 100% 0%, var(--brand-50) 0%, transparent 70%), radial-gradient(45% 35% at 100% 100%, var(--accent-50) 0%, transparent 70%), var(--bg);
 }
 .back {
   position: absolute; top: 22px; left: 24px; display: inline-flex; align-items: center; gap: 6px;
@@ -144,6 +123,6 @@ const bars = [62, 74, 58, 80, 70, 88, 76]
   .card { padding: 26px 20px 22px; border-radius: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .preview, .form-box { animation: none; }
+  .form-box { animation: none; }
 }
 </style>

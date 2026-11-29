@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/photo.dart';
 import '../../widgets/common.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../history/history_screen.dart';
@@ -329,7 +330,7 @@ class _MoreScreen extends ConsumerWidget {
               color: AppColors.surface2,
               child: Row(
                 children: [
-                  const IconBox(Icons.storefront_rounded, bg: AppColors.brand50, fg: AppColors.brand, size: 44, iconSize: 22, radius: 14),
+                  PhotoBox(url: s.store?.photoUrl, size: 44, radius: 14, semanticLabel: 'Foto toko', fallback: const IconBox(Icons.storefront_rounded, bg: AppColors.brand50, fg: AppColors.brand, size: 44, iconSize: 22, radius: 14)),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

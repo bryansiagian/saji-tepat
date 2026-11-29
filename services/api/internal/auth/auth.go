@@ -18,6 +18,7 @@ import (
 	"github.com/sajitepat/api/internal/audit"
 	"github.com/sajitepat/api/internal/httpx"
 	"github.com/sajitepat/api/internal/mailer"
+	"github.com/sajitepat/api/internal/media"
 	"github.com/sajitepat/api/internal/tenant"
 )
 
@@ -43,6 +44,7 @@ type Store struct {
 	Timezone       string    `json:"timezone"`
 	BufferPercent  int       `json:"buffer_percent"`
 	OnboardingDone bool      `json:"onboarding_done"`
+	PhotoURL       *string   `json:"photo_url"`
 	CreatedAt      time.Time `json:"created_at"`
 }
 
@@ -283,9 +285,11 @@ func (s *Service) Me(c *gin.Context) {
 
 func (s *Service) storeOf(c *gin.Context, userID string) (Store, error) {
 	var st Store
-	err := s.Pool.QueryRow(c, `SELECT id, name, timezone, buffer_percent, onboarding_done, created_at
+	var photo *string
+	err := s.Pool.QueryRow(c, `SELECT id, name, timezone, buffer_percent, onboarding_done, created_at, photo
 		FROM stores WHERE owner_user_id=$1`, userID).
-		Scan(&st.ID, &st.Name, &st.Timezone, &st.BufferPercent, &st.OnboardingDone, &st.CreatedAt)
+		Scan(&st.ID, &st.Name, &st.Timezone, &st.BufferPercent, &st.OnboardingDone, &st.CreatedAt, &photo)
+	st.PhotoURL = media.URL(photo)
 	return st, err
 }
 

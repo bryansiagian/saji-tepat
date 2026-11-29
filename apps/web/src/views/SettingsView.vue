@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Save, LogOut, ArrowRight, Store, KeyRound, Eye, EyeOff } from 'lucide-vue-next'
-import { api, ApiError, errMsg } from '../api/client'
+import { Save, LogOut, ArrowRight, Store, KeyRound, Eye, EyeOff, Camera, Trash2 } from 'lucide-vue-next'
+import PhotoPicker from '../components/PhotoPicker.vue'
+import { api, ApiError, errMsg, photoForm } from '../api/client'
+import type { Store as StoreT } from '../api/types'
 import { useAuth } from '../stores/auth'
 import { toast } from '../lib/toast'
 
@@ -23,6 +25,35 @@ const pw = reactive({ current: '', next: '', confirm: '' })
 const pwErr = ref<Record<string, string>>({})
 const pwBusy = ref(false)
 const showPw = ref(false)
+
+// ---------- Foto profil toko ----------
+const photoBusy = ref(false)
+const picker = ref<{ open: () => void } | null>(null)
+function pickStorePhoto() {
+  picker.value?.open()
+}
+async function setPhoto(file: File) {
+  photoBusy.value = true
+  try {
+    auth.store = await api.uploadPut<StoreT>('/api/v1/store/photo', photoForm(file))
+    toast('Foto toko diperbarui.')
+  } catch (e) {
+    toast(errMsg(e), 'error')
+  } finally {
+    photoBusy.value = false
+  }
+}
+async function removePhoto() {
+  photoBusy.value = true
+  try {
+    auth.store = await api.del<StoreT>('/api/v1/store/photo')
+    toast('Foto toko dihapus.')
+  } catch (e) {
+    toast(errMsg(e), 'error')
+  } finally {
+    photoBusy.value = false
+  }
+}
 
 async function save() {
   saving.value = true
@@ -66,10 +97,16 @@ async function logout() {
     <div class="page-head"><div><h1>Pengaturan</h1><p>Profil toko dan keamanan akun.</p></div></div>
 
     <section class="card profile">
-      <span class="pf-av"><Store :size="24" /></span>
+      <PhotoPicker ref="picker" :url="auth.store?.photo_url" :size="64" :radius="18" :busy="photoBusy" label="Foto profil toko" compact @pick="setPhoto" @remove="removePhoto">
+        <Store :size="26" />
+      </PhotoPicker>
       <div class="pf-t">
         <b>{{ auth.store?.name }}</b>
         <small>{{ auth.user?.name }}</small>
+      </div>
+      <div class="pf-photo-acts">
+        <button class="btn btn-ghost btn-sm" :disabled="photoBusy" @click="pickStorePhoto"><Camera :size="15" /> {{ auth.store?.photo_url ? 'Ganti foto' : 'Tambah foto' }}</button>
+        <button v-if="auth.store?.photo_url" class="btn btn-ghost btn-sm danger-text" :disabled="photoBusy" @click="removePhoto"><Trash2 :size="15" /> Hapus</button>
       </div>
       <button class="btn btn-ghost" @click="logout"><LogOut :size="16" /> Keluar</button>
     </section>
@@ -130,6 +167,8 @@ async function logout() {
 <style scoped>
 .narrow { max-width: 980px; }
 .profile { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.pf-photo-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.danger-text { color: var(--danger); }
 .pf-av { width: 52px; height: 52px; border-radius: 16px; background: var(--brand-50); color: var(--brand); display: grid; place-items: center; flex: none; }
 .pf-t { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .pf-t b { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

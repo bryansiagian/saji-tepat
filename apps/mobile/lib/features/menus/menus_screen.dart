@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api.dart';
@@ -7,6 +10,7 @@ import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/category_chips.dart';
+import '../../widgets/photo.dart';
 import '../../widgets/common.dart';
 import 'category_sheet.dart';
 
@@ -24,12 +28,13 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
 
   Future<void> _edit(BuildContext context, WidgetRef ref, [Menu? m]) async {
     final cats = ref.read(sessionProvider).categories;
-    final saved = await showModalBottomSheet<bool>(
+    await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
         builder: (_) => _MenuSheet(menu: m, categories: cats, initialCategory: m == null && _cat.isNotEmpty && _cat != 'none' ? _cat : null));
-    if (saved == true) await _reload(ref);
+    // Muat ulang juga saat lembar ditutup tanpa Simpan: foto bisa sudah diganti/dihapus.
+    await _reload(ref);
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref, Menu m) async {
@@ -167,7 +172,7 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
                 child: Panel(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      MenuAvatar(m.name, green: i.isOdd),
+                      MenuAvatar(m.name, green: i.isOdd, size: 48, photoUrl: m.photoUrl),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -312,6 +317,62 @@ class _MenuSheetState extends State<_MenuSheet> {
   late String? _category = widget.menu != null ? widget.menu!.categoryId : widget.initialCategory;
   Map<String, String> _f = {};
   bool _busy = false;
+  // Foto: URL tersimpan saat ini, file baru yang menunggu diunggah (menu baru), atau tanda hapus.
+  late String? _photoUrl = widget.menu?.photoUrl;
+  XFile? _pendingPhoto;
+  bool _photoBusy = false;
+
+  Future<void> _photo() async {
+    final has = _photoUrl != null || _pendingPhoto != null;
+    final choice = await pickPhoto(context, title: 'Foto menu', hasPhoto: has);
+    if (choice == null || !mounted) return;
+    final menu = widget.menu;
+    if (menu == null) {
+      // Menu baru: foto diunggah setelah menu disimpan.
+      setState(() => _pendingPhoto = choice.delete ? null : choice.file);
+      return;
+    }
+    setState(() => _photoBusy = true);
+    try {
+      final r = choice.delete ? await Api.I.delete('/api/v1/menus/${menu.id}/photo') : await uploadPhoto('/api/v1/menus/${menu.id}/photo', choice.file!);
+      setState(() => _photoUrl = r['photo_url']);
+    } catch (e) {
+      if (mounted) showSnack(context, errMsg(e), error: true);
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  Widget _photoField() {
+    final pending = _pendingPhoto;
+    final placeholder = Container(
+      color: AppColors.surface2,
+      child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(Icons.add_a_photo_outlined, color: AppColors.brand),
+        SizedBox(height: 4),
+        Text('Foto', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.brand)),
+      ]),
+    );
+    return Row(children: [
+      pending != null
+          ? GestureDetector(
+              onTap: _photo,
+              child: ClipRRect(borderRadius: BorderRadius.circular(18), child: Image.file(File(pending.path), width: 84, height: 84, fit: BoxFit.cover)),
+            )
+          : PhotoBox(url: _photoUrl, size: 84, radius: 18, busy: _photoBusy, onTap: _photo, semanticLabel: 'Foto menu', fallback: placeholder),
+      const SizedBox(width: 14),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Foto makanan', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 2),
+          Text(
+            _photoUrl != null || pending != null ? 'Ketuk foto untuk mengganti atau menghapus.' : 'Opsional. Ketuk untuk menambahkan.',
+            style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+          ),
+        ]),
+      ),
+    ]);
+  }
 
   Future<void> _save() async {
     setState(() {
@@ -331,7 +392,15 @@ class _MenuSheetState extends State<_MenuSheet> {
     };
     try {
       if (widget.menu == null) {
-        await Api.I.post('/api/v1/menus', body);
+        final created = await Api.I.post('/api/v1/menus', body);
+        final pending = _pendingPhoto;
+        if (pending != null) {
+          try {
+            await uploadPhoto('/api/v1/menus/${created['id']}/photo', pending);
+          } catch (e) {
+            if (mounted) showSnack(context, 'Menu tersimpan, tapi foto gagal diunggah: ${errMsg(e)}', error: true);
+          }
+        }
       } else {
         await Api.I.patch('/api/v1/menus/${widget.menu!.id}', body);
       }
@@ -353,6 +422,8 @@ class _MenuSheetState extends State<_MenuSheet> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(widget.menu == null ? 'Tambah menu' : 'Ubah menu', style: AppText.sheetTitle),
           const SizedBox(height: 14),
+          _photoField(),
+          const SizedBox(height: 16),
           TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: 'Nama menu', errorText: _f['name'])),
           const SizedBox(height: 12),
           DropdownButtonFormField<String?>(

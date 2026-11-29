@@ -617,3 +617,75 @@ func TestImportCategoryFromFile(t *testing.T) {
 		t.Fatalf("kategori harus dari file: %v", cats)
 	}
 }
+
+// Foto profil toko & foto menu: unggah, ganti (file lama dihapus), sajikan publik, hapus, validasi.
+func TestPhotos(t *testing.T) {
+	h := setup(t)
+	a := register(t, h, "foto@contoh.id")
+	b := register(t, h, "foto-b@contoh.id")
+	png := []byte("\x89PNG\r\n\x1a\n" + strings.Repeat("\x00", 64))
+	get := func(path string) int {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w.Code
+	}
+	put := func(c *client, path, filename string, data []byte) (int, map[string]any) {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		fw, _ := mw.CreateFormFile("photo", filename)
+		_, _ = fw.Write(data)
+		mw.Close()
+		req := httptest.NewRequest(http.MethodPut, path, &buf)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		return c.send(req)
+	}
+
+	// Toko
+	code, body := put(a, "/api/v1/store/photo", "logo.png", png)
+	expect(t, code, 200, body, "unggah foto toko")
+	first := body["photo_url"].(string)
+	if !strings.HasPrefix(first, "/media/") || get(first) != 200 {
+		t.Fatalf("foto toko tidak tersaji: %v", first)
+	}
+	code, body = put(a, "/api/v1/store/photo", "logo2.png", png)
+	expect(t, code, 200, body, "ganti foto toko")
+	second := body["photo_url"].(string)
+	if second == first || get(first) != 404 || get(second) != 200 {
+		t.Fatalf("ganti foto: lama harus terhapus (%s) & baru tersaji (%s)", first, second)
+	}
+	_, me := a.do("GET", "/api/v1/me", nil)
+	if me["store"].(map[string]any)["photo_url"] != second {
+		t.Fatalf("/me harus memuat foto toko: %v", me["store"])
+	}
+	code, body = put(a, "/api/v1/store/photo", "bukan.txt", []byte("halo bukan gambar"))
+	expect(t, code, 400, body, "file bukan foto ditolak")
+	code, body = a.do("DELETE", "/api/v1/store/photo", nil)
+	expect(t, code, 200, body, "hapus foto toko")
+	if body["photo_url"] != nil || get(second) != 404 {
+		t.Fatalf("foto toko harus terhapus: %v", body["photo_url"])
+	}
+
+	// Menu
+	code, body = a.do("POST", "/api/v1/menus", map[string]any{"name": "Nasi Goreng"})
+	expect(t, code, 201, body, "buat menu")
+	id := body["id"].(string)
+	code, body = put(b, "/api/v1/menus/"+id+"/photo", "x.png", png)
+	expect(t, code, 404, body, "toko lain tidak bisa mengganti foto menu")
+	code, body = put(a, "/api/v1/menus/"+id+"/photo", "ng.png", png)
+	expect(t, code, 200, body, "unggah foto menu")
+	mp := body["photo_url"].(string)
+	_, list := a.do("GET", "/api/v1/menus", nil)
+	if list["menus"].([]any)[0].(map[string]any)["photo_url"] != mp || get(mp) != 200 {
+		t.Fatalf("foto menu tidak muncul di daftar / tidak tersaji")
+	}
+	// Menu tanpa riwayat dihapus permanen → fotonya ikut terhapus.
+	code, body = a.do("DELETE", "/api/v1/menus/"+id, nil)
+	expect(t, code, 200, body, "hapus menu")
+	if get(mp) != 404 {
+		t.Fatal("foto menu yang dihapus permanen harus ikut terhapus")
+	}
+	if get("/media/../../etc/passwd") == 200 || get("/media/bukan-nama-valid.png") != 404 {
+		t.Fatal("nama file media harus divalidasi")
+	}
+}

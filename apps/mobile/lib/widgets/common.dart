@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'photo.dart';
 import '../core/theme.dart';
 
 /// Logo SajiTepat (tangan menjaga piring) — aset `assets/images/logo.png`.
@@ -581,9 +582,13 @@ class MenuAvatar extends StatelessWidget {
   final String name;
   final bool green;
   final double size;
-  const MenuAvatar(this.name, {super.key, this.green = false, this.size = 42});
+  final String? photoUrl;
+  const MenuAvatar(this.name, {super.key, this.green = false, this.size = 42, this.photoUrl});
   @override
   Widget build(BuildContext context) {
+    if (photoUrl != null) {
+      return PhotoBox(url: photoUrl, size: size, radius: size * 0.29, fallback: MenuAvatar(name, green: green, size: size), semanticLabel: 'Foto $name');
+    }
     final w = name.split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
     final ini = w.isEmpty ? '?' : (w.length >= 2 ? '${w[0][0]}${w[1][0]}' : w[0].substring(0, w[0].length >= 2 ? 2 : 1)).toUpperCase();
     return Container(

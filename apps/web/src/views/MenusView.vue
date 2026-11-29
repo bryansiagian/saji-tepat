@@ -6,7 +6,8 @@ import NumField from '../components/NumField.vue'
 import MoneyField from '../components/MoneyField.vue'
 import EmptyState from '../components/EmptyState.vue'
 import CategoryFilter from '../components/CategoryFilter.vue'
-import { api, ApiError, errMsg } from '../api/client'
+import PhotoPicker from '../components/PhotoPicker.vue'
+import { api, ApiError, errMsg, mediaUrl, photoForm } from '../api/client'
 import type { Category, Menu } from '../api/types'
 import { useAuth } from '../stores/auth'
 import { idr } from '../lib/format'
@@ -45,13 +46,61 @@ const avgMargin = computed(() => {
 })
 const missingCost = computed(() => auth.menus.filter((m) => m.active && m.cost_per_portion_idr === null).length)
 
+// ---------- Foto menu ----------
+const photoUrl = ref<string | null>(null) // foto tersimpan di server
+const pendingPhoto = ref<File | null>(null) // menu baru: diunggah setelah Simpan
+const pendingPreview = ref<string | null>(null)
+const photoBusy = ref(false)
+const photoShown = computed(() => pendingPreview.value ?? photoUrl.value)
+function resetPhoto(url: string | null) {
+  if (pendingPreview.value) URL.revokeObjectURL(pendingPreview.value)
+  photoUrl.value = url
+  pendingPhoto.value = null
+  pendingPreview.value = null
+}
+async function pickMenuPhoto(file: File) {
+  if (!form.id) {
+    resetPhoto(null)
+    pendingPhoto.value = file
+    pendingPreview.value = URL.createObjectURL(file)
+    return
+  }
+  photoBusy.value = true
+  try {
+    const m = await api.uploadPut<Menu>(`/api/v1/menus/${form.id}/photo`, photoForm(file))
+    photoUrl.value = m.photo_url ?? null
+    await auth.loadMenus()
+    toast('Foto menu diperbarui.')
+  } catch (e) {
+    toast(errMsg(e), 'error')
+  } finally {
+    photoBusy.value = false
+  }
+}
+async function removeMenuPhoto() {
+  if (!form.id) return resetPhoto(null)
+  photoBusy.value = true
+  try {
+    await api.del(`/api/v1/menus/${form.id}/photo`)
+    photoUrl.value = null
+    await auth.loadMenus()
+    toast('Foto menu dihapus.')
+  } catch (e) {
+    toast(errMsg(e), 'error')
+  } finally {
+    photoBusy.value = false
+  }
+}
+
 function openNew() {
   Object.assign(form, { id: '', name: '', category: cat.value && cat.value !== 'none' ? cat.value : '', price: null, cost: null, capacity: null, active: true })
+  resetPhoto(null)
   fields.value = {}
   formOpen.value = true
 }
 function openEdit(m: Menu) {
   Object.assign(form, { id: m.id, name: m.name, category: m.category_id ?? '', price: m.price_idr, cost: m.cost_per_portion_idr, capacity: m.capacity, active: m.active })
+  resetPhoto(m.photo_url ?? null)
   fields.value = {}
   formOpen.value = true
 }
@@ -65,7 +114,17 @@ async function save() {
       clear_price: form.price === null, clear_cost: form.cost === null, clear_capacity: form.capacity === null,
     }
     if (form.id) await api.patch(`/api/v1/menus/${form.id}`, body)
-    else await api.post('/api/v1/menus', body)
+    else {
+      const created = await api.post<Menu>('/api/v1/menus', body)
+      // Menu baru: foto yang dipilih diunggah setelah menu tersimpan.
+      if (pendingPhoto.value) {
+        try {
+          await api.uploadPut(`/api/v1/menus/${created.id}/photo`, photoForm(pendingPhoto.value))
+        } catch (e) {
+          toast(`Menu tersimpan, tapi foto gagal diunggah: ${errMsg(e)}`, 'error')
+        }
+      }
+    }
     await auth.loadMenus()
     toast(form.id ? 'Menu diperbarui.' : 'Menu ditambahkan.')
     formOpen.value = false
@@ -218,21 +277,17 @@ async function removeAlias(id: string) {
 
       <div class="search card">
         <Search :size="18" />
-        <input v-model="q" class="search-in" placeholder="Cari menu atau alias, mis. Nasi Goreng / NG" aria-label="Cari menu" />
+        <input v-model="q" class="search-in" placeholder="Cari" aria-label="Cari menu" />
         <button v-if="q" class="clear" aria-label="Hapus pencarian" @click="q = ''"><X :size="16" /></button>
       </div>
       <CategoryFilter v-model="cat" :categories="auth.categories" :items="auth.menus" />
-      <div v-if="!auth.categories.length" class="cat-hint muted small">
-        <Layers :size="15" /> Kelompokkan menu (mis. Makanan, Minuman) agar mudah dicari dan diurutkan.
-        <button class="link" @click="catOpen = true">Buat kategori</button>
-      </div>
       <p v-if="q && !shownMenus.length" class="muted none">Tidak ada menu yang cocok dengan “{{ q }}”.</p>
       <p v-else-if="cat && !shownMenus.length" class="muted none">Belum ada menu di kategori ini.</p>
 
       <div class="grid grid-3">
         <article v-for="(m, i) in shownMenus" :key="m.id" class="menu card" :class="{ off: !m.active }">
           <header>
-            <div class="mi" :class="i % 2 ? 'g' : 'o'">{{ initials(m.name) }}</div>
+            <div class="mi" :class="i % 2 ? 'g' : 'o'"><img v-if="m.photo_url" :src="mediaUrl(m.photo_url) ?? ''" :alt="`Foto ${m.name}`" loading="lazy" /><template v-else>{{ initials(m.name) }}</template></div>
             <div class="mt">
               <h3>{{ m.name }}</h3>
               <div class="meta">
@@ -280,6 +335,10 @@ async function removeAlias(id: string) {
 
     <Modal v-if="formOpen" :title="form.id ? 'Ubah menu' : 'Tambah menu'" @close="formOpen = false">
       <form class="stack" @submit.prevent="save">
+        <div class="field">
+          <span class="label">Foto makanan <small class="muted">(opsional)</small></span>
+          <PhotoPicker :url="photoShown" :size="88" :radius="20" :busy="photoBusy" label="Foto menu" @pick="pickMenuPhoto" @remove="removeMenuPhoto" />
+        </div>
         <div class="field">
           <label for="mn">Nama menu</label>
           <input id="mn" v-model="form.name" class="input" :class="{ invalid: fields.name }" maxlength="80" required />
@@ -366,6 +425,8 @@ async function removeAlias(id: string) {
 .menu.off { opacity: 0.75; background: var(--surface-2); }
 .menu header { display: flex; gap: 12px; align-items: flex-start; }
 .mi { width: 44px; height: 44px; border-radius: 13px; font-weight: 800; font-size: 0.88rem; display: grid; place-items: center; flex: none; }
+.mi { overflow: hidden; }
+.mi img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mi.o { background: var(--accent-50); color: var(--accent-700); }
 .mi.g { background: var(--brand-50); color: var(--brand); }
 .search { display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 50px; margin-bottom: 16px; color: var(--muted); }
@@ -421,9 +482,6 @@ dd { margin: 0; font-weight: 650; }
 .head-actions { gap: 10px; flex-wrap: wrap; }
 .cat-badge { background: var(--accent-50); color: var(--accent-700); }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.cat-hint { display: flex; align-items: center; gap: 6px; margin: -6px 0 16px; flex-wrap: wrap; }
-.link { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--brand); cursor: pointer; }
-.link:hover { text-decoration: underline; }
 .cat-add { display: flex; gap: 8px; margin-bottom: 8px; }
 .cat-add .input { flex: 1; }
 .cat-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

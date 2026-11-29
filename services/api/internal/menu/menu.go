@@ -17,10 +17,14 @@ import (
 	"github.com/sajitepat/api/internal/audit"
 	"github.com/sajitepat/api/internal/db"
 	"github.com/sajitepat/api/internal/httpx"
+	"github.com/sajitepat/api/internal/media"
 	"github.com/sajitepat/api/internal/tenant"
 )
 
-type Handler struct{ Pool *pgxpool.Pool }
+type Handler struct {
+	Pool  *pgxpool.Pool
+	Media *media.Store
+}
 
 type Menu struct {
 	ID                string    `json:"id"`
@@ -32,6 +36,7 @@ type Menu struct {
 	Active            bool      `json:"active"`
 	CategoryID        *string   `json:"category_id"`
 	CategoryName      *string   `json:"category_name"`
+	PhotoURL          *string   `json:"photo_url"` // foto makanan (/media/...), nil = belum ada
 	Aliases           []Alias   `json:"aliases"`
 	RecordCount       int       `json:"record_count"`
 	CreatedAt         time.Time `json:"created_at"`
@@ -46,11 +51,14 @@ type Alias struct {
 
 const cols = `m.id, m.name, m.unit, m.price_idr, m.cost_per_portion_idr, m.capacity, m.active, m.created_at, m.updated_at,
 	(SELECT count(*) FROM daily_records d WHERE d.menu_id = m.id),
-	m.category_id, (SELECT k.name FROM menu_categories k WHERE k.id = m.category_id)`
+	m.category_id, (SELECT k.name FROM menu_categories k WHERE k.id = m.category_id), m.photo`
 
 func scanMenu(row interface{ Scan(...any) error }, m *Menu) error {
-	return row.Scan(&m.ID, &m.Name, &m.Unit, &m.PriceIDR, &m.CostPerPortionIDR, &m.Capacity, &m.Active, &m.CreatedAt, &m.UpdatedAt, &m.RecordCount,
-		&m.CategoryID, &m.CategoryName)
+	var photo *string
+	err := row.Scan(&m.ID, &m.Name, &m.Unit, &m.PriceIDR, &m.CostPerPortionIDR, &m.Capacity, &m.Active, &m.CreatedAt, &m.UpdatedAt, &m.RecordCount,
+		&m.CategoryID, &m.CategoryName, &photo)
+	m.PhotoURL = media.URL(photo)
+	return err
 }
 
 func (h *Handler) List(c *gin.Context) {
@@ -260,7 +268,11 @@ func (h *Handler) Delete(c *gin.Context) {
 		_, err = h.Pool.Exec(c, `UPDATE menus SET active=false, updated_at=now() WHERE id=$1 AND store_id=$2`, id, t.StoreID)
 		result = "deactivated"
 	} else {
-		_, err = h.Pool.Exec(c, `DELETE FROM menus WHERE id=$1 AND store_id=$2`, id, t.StoreID)
+		var photo *string
+		err = h.Pool.QueryRow(c, `DELETE FROM menus WHERE id=$1 AND store_id=$2 RETURNING photo`, id, t.StoreID).Scan(&photo)
+		if err == nil {
+			h.Media.Remove(photo)
+		}
 	}
 	if err != nil {
 		httpx.Fail(c, err)
@@ -268,6 +280,63 @@ func (h *Handler) Delete(c *gin.Context) {
 	}
 	_ = audit.Log(c, h.Pool, t.StoreID, t.UserID, "menu."+result, map[string]any{"menu_id": id})
 	c.JSON(http.StatusOK, gin.H{"result": result})
+}
+
+// PutPhoto mengunggah/mengganti foto menu (multipart field "photo").
+func (h *Handler) PutPhoto(c *gin.Context) {
+	t := tenant.From(c)
+	var old *string
+	err := h.Pool.QueryRow(c, `SELECT photo FROM menus WHERE id=$1 AND store_id=$2`, c.Param("id"), t.StoreID).Scan(&old)
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		httpx.Fail(c, httpx.NotFound("Menu tidak ditemukan."))
+		return
+	}
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	name, err := h.Media.Receive(c)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	var m Menu
+	if err := scanMenu(h.Pool.QueryRow(c, `WITH m AS (
+			UPDATE menus SET photo=$3, updated_at=now() WHERE id=$1 AND store_id=$2 RETURNING *)
+		SELECT `+cols+` FROM m`, c.Param("id"), t.StoreID, name), &m); err != nil {
+		h.Media.Remove(&name)
+		httpx.Fail(c, err)
+		return
+	}
+	h.Media.Remove(old)
+	m.Aliases = []Alias{}
+	_ = audit.Log(c, h.Pool, t.StoreID, t.UserID, "menu.photo_update", map[string]any{"menu_id": m.ID})
+	c.JSON(http.StatusOK, m)
+}
+
+// DeletePhoto menghapus foto menu.
+func (h *Handler) DeletePhoto(c *gin.Context) {
+	t := tenant.From(c)
+	var old *string
+	err := h.Pool.QueryRow(c, `SELECT photo FROM menus WHERE id=$1 AND store_id=$2`, c.Param("id"), t.StoreID).Scan(&old)
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		httpx.Fail(c, httpx.NotFound("Menu tidak ditemukan."))
+		return
+	}
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	var m Menu
+	if err := scanMenu(h.Pool.QueryRow(c, `WITH m AS (
+			UPDATE menus SET photo=NULL, updated_at=now() WHERE id=$1 AND store_id=$2 RETURNING *)
+		SELECT `+cols+` FROM m`, c.Param("id"), t.StoreID), &m); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	h.Media.Remove(old)
+	m.Aliases = []Alias{}
+	c.JSON(http.StatusOK, m)
 }
 
 type aliasReq struct {

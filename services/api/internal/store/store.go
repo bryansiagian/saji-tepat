@@ -11,10 +11,14 @@ import (
 
 	"github.com/sajitepat/api/internal/audit"
 	"github.com/sajitepat/api/internal/httpx"
+	"github.com/sajitepat/api/internal/media"
 	"github.com/sajitepat/api/internal/tenant"
 )
 
-type Handler struct{ Pool *pgxpool.Pool }
+type Handler struct {
+	Pool  *pgxpool.Pool
+	Media *media.Store
+}
 
 type Store struct {
 	ID             string    `json:"id"`
@@ -22,14 +26,61 @@ type Store struct {
 	Timezone       string    `json:"timezone"`
 	BufferPercent  int       `json:"buffer_percent"`
 	OnboardingDone bool      `json:"onboarding_done"`
+	PhotoURL       *string   `json:"photo_url"` // foto profil toko (/media/...), nil = belum ada
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 }
 
-const cols = `id, name, timezone, buffer_percent, onboarding_done, created_at, updated_at`
+const cols = `id, name, timezone, buffer_percent, onboarding_done, created_at, updated_at, photo`
 
 func scan(row interface{ Scan(...any) error }, s *Store) error {
-	return row.Scan(&s.ID, &s.Name, &s.Timezone, &s.BufferPercent, &s.OnboardingDone, &s.CreatedAt, &s.UpdatedAt)
+	var photo *string
+	err := row.Scan(&s.ID, &s.Name, &s.Timezone, &s.BufferPercent, &s.OnboardingDone, &s.CreatedAt, &s.UpdatedAt, &photo)
+	s.PhotoURL = media.URL(photo)
+	return err
+}
+
+// PutPhoto mengunggah/mengganti foto profil toko (multipart field "photo").
+func (h *Handler) PutPhoto(c *gin.Context) {
+	t := tenant.From(c)
+	name, err := h.Media.Receive(c)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	var old *string
+	if err := h.Pool.QueryRow(c, `SELECT photo FROM stores WHERE id=$1`, t.StoreID).Scan(&old); err != nil {
+		h.Media.Remove(&name)
+		httpx.Fail(c, err)
+		return
+	}
+	var s Store
+	if err := scan(h.Pool.QueryRow(c, `UPDATE stores SET photo=$2, updated_at=now() WHERE id=$1 RETURNING `+cols, t.StoreID, name), &s); err != nil {
+		h.Media.Remove(&name)
+		httpx.Fail(c, err)
+		return
+	}
+	h.Media.Remove(old)
+	_ = audit.Log(c, h.Pool, t.StoreID, t.UserID, "store.photo_update", nil)
+	c.JSON(http.StatusOK, s)
+}
+
+// DeletePhoto menghapus foto profil toko.
+func (h *Handler) DeletePhoto(c *gin.Context) {
+	t := tenant.From(c)
+	var old *string
+	if err := h.Pool.QueryRow(c, `SELECT photo FROM stores WHERE id=$1`, t.StoreID).Scan(&old); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	var s Store
+	if err := scan(h.Pool.QueryRow(c, `UPDATE stores SET photo=NULL, updated_at=now() WHERE id=$1 RETURNING `+cols, t.StoreID), &s); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	h.Media.Remove(old)
+	_ = audit.Log(c, h.Pool, t.StoreID, t.UserID, "store.photo_delete", nil)
+	c.JSON(http.StatusOK, s)
 }
 
 func (h *Handler) Get(c *gin.Context) {

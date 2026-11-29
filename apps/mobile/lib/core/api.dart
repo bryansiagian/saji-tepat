@@ -90,6 +90,10 @@ class Api {
   Future<dynamic> patch(String p, Object body) => _req('PATCH', p, data: body);
   Future<dynamic> delete(String p) => _req('DELETE', p);
   Future<dynamic> upload(String p, FormData form) => _req('POST', p, data: form);
+  Future<dynamic> uploadPut(String p, FormData form) => _req('PUT', p, data: form);
+
+  /// URL lengkap foto dari path API ("/media/…").
+  String media(String path) => '$baseUrl$path';
 
   /// Header otorisasi untuk Image.network (foto scan hanya untuk pemilik).
   Map<String, String> get authHeaders => {if (_token != null) 'Authorization': 'Bearer $_token'};

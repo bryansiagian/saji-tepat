@@ -5,6 +5,8 @@ export interface User { id: string; email: string; name: string; created_at: str
 export interface Store {
   id: string; name: string; timezone: string; buffer_percent: number; onboarding_done: boolean
   created_at: string; updated_at?: string
+  /** Foto profil toko ("/media/…"), null = belum ada. */
+  photo_url?: string | null
 }
 export interface AuthResponse { token: string; expires_at: string; user: User; store: Store }
 
@@ -16,6 +18,8 @@ export interface Menu {
   price_idr: number | null; cost_per_portion_idr: number | null; capacity: number | null
   active: boolean; aliases: Alias[]; record_count: number; created_at: string; updated_at: string
   category_id: string | null; category_name: string | null
+  /** Foto makanan ("/media/…"), null = belum ada. */
+  photo_url?: string | null
 }
 
 export type Source = 'manual' | 'csv' | 'vision_confirmed'

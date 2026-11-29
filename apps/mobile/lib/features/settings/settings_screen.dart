@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api.dart';
+import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/photo.dart';
 import '../../widgets/common.dart';
 import '../auth/login_screen.dart' show FieldLabel;
 
@@ -17,6 +19,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final _name = TextEditingController(text: ref.read(sessionProvider).store?.name ?? '');
   late double _buffer = (ref.read(sessionProvider).store?.bufferPercent ?? 5).toDouble();
   late String _tz = ref.read(sessionProvider).store?.timezone ?? 'Asia/Jakarta';
+  bool _photoBusy = false;
+
+  /// Tambah / ganti / hapus foto profil toko.
+  Future<void> _storePhoto() async {
+    final has = ref.read(sessionProvider).store?.photoUrl != null;
+    final choice = await pickPhoto(context, title: 'Foto profil toko', hasPhoto: has);
+    if (choice == null || !mounted) return;
+    setState(() => _photoBusy = true);
+    try {
+      final r = choice.delete ? await Api.I.delete('/api/v1/store/photo') : await uploadPhoto('/api/v1/store/photo', choice.file!);
+      ref.read(sessionProvider.notifier).setStore(Store.fromJson(r));
+      if (mounted) showSnack(context, choice.delete ? 'Foto toko dihapus.' : 'Foto toko diperbarui.');
+    } catch (e) {
+      if (mounted) showSnack(context, errMsg(e), error: true);
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
 
   /// Zona waktu menentukan tanggal "hari ini" untuk rekap & rencana (bukan untuk menampilkan jam).
   static const _zones = {
@@ -47,7 +67,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         // ---------- Profil ----------
         Panel(
           child: Row(children: [
-            const IconBox(Icons.storefront_rounded, bg: AppColors.brand50, fg: AppColors.brand, size: 52, iconSize: 26, radius: 16),
+            PhotoBox(
+              url: s.store?.photoUrl,
+              size: 60,
+              radius: 18,
+              busy: _photoBusy,
+              onTap: _storePhoto,
+              semanticLabel: 'Foto profil toko',
+              fallback: const IconBox(Icons.storefront_rounded, bg: AppColors.brand50, fg: AppColors.brand, size: 60, iconSize: 28, radius: 18),
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mediaUrl } from '../api/client'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -46,7 +47,7 @@ async function logout() {
         <button class="btn btn-ghost btn-icon close" aria-label="Tutup menu" @click="open = false"><X :size="18" /></button>
       </div>
       <RouterLink to="/pengaturan" class="store" title="Pengaturan toko" @click="open = false">
-        <span class="store-av"><Store :size="18" /></span>
+        <span class="store-av"><img v-if="auth.store?.photo_url" :src="mediaUrl(auth.store.photo_url) ?? ''" alt="" /><Store v-else :size="18" /></span>
         <span class="store-text">
           <span class="store-name">{{ auth.store?.name }}</span>
           <span class="store-sub">{{ auth.user?.name }}</span>
@@ -107,7 +108,8 @@ async function logout() {
   border: 1px solid var(--line); text-decoration: none !important; color: inherit; transition: border-color 0.15s;
 }
 .store:hover { border-color: var(--line-strong); }
-.store-av { width: 34px; height: 34px; border-radius: 50%; border-radius: 11px; background: var(--brand-50); color: var(--brand); display: grid; place-items: center; flex: none; }
+.store-av { width: 34px; height: 34px; border-radius: 11px; overflow: hidden; background: var(--brand-50); color: var(--brand); display: grid; place-items: center; flex: none; }
+.store-av img { width: 100%; height: 100%; object-fit: cover; }
 .store-text { display: flex; flex-direction: column; min-width: 0; }
 .store-name { font-weight: 700; font-size: 0.88rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .store-sub { font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

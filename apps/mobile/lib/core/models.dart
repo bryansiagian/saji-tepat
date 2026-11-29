@@ -18,12 +18,14 @@ class Store {
   final String id, name, timezone;
   final int bufferPercent;
   final bool onboardingDone;
+  final String? photoUrl;
   Store.fromJson(Map<String, dynamic> j)
       : id = j['id'],
         name = j['name'],
         timezone = j['timezone'],
         bufferPercent = _i(j['buffer_percent']) ?? 0,
-        onboardingDone = j['onboarding_done'] == true;
+        onboardingDone = j['onboarding_done'] == true,
+        photoUrl = j['photo_url'];
   bool get isSimulation => name.toLowerCase().contains('simulasi');
 }
 
@@ -47,7 +49,7 @@ class MenuCategory {
 
 class Menu {
   final String id, name, unit;
-  final String? categoryId, categoryName;
+  final String? categoryId, categoryName, photoUrl;
   final int? priceIdr, costIdr, capacity;
   final bool active;
   final int recordCount;
@@ -63,6 +65,7 @@ class Menu {
         recordCount = _i(j['record_count']) ?? 0,
         categoryId = j['category_id'],
         categoryName = j['category_name'],
+        photoUrl = j['photo_url'],
         aliases = _list(j['aliases'], Alias.fromJson);
 }
 

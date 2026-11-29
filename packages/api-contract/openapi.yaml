@@ -99,6 +99,30 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Store' } } } }
         '422': { $ref: '#/components/responses/Validation' }
 
+  /api/v1/store/photo:
+    put:
+      summary: Unggah/ganti foto profil toko (foto lama dihapus)
+      requestBody: { content: { multipart/form-data: { schema: { type: object, required: [photo], properties: { photo: { type: string, format: binary, description: 'JPG/PNG/WEBP, maks. MAX_UPLOAD_MB' } } } } } }
+      responses: { '200': { description: OK }, '400': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } }
+    delete:
+      summary: Hapus foto
+      responses: { '200': { description: OK } }
+  /api/v1/menus/{id}/photo:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      summary: Unggah/ganti foto menu (foto lama dihapus)
+      requestBody: { content: { multipart/form-data: { schema: { type: object, required: [photo], properties: { photo: { type: string, format: binary, description: 'JPG/PNG/WEBP, maks. MAX_UPLOAD_MB' } } } } } }
+      responses: { '200': { description: OK }, '400': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } }
+    delete:
+      summary: Hapus foto
+      responses: { '200': { description: OK } }
+  /media/{name}:
+    get:
+      summary: 'Foto toko/menu (publik; nama file 128-bit acak, berubah tiap ganti foto)'
+      security: []
+      parameters: [{ name: name, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{32}\.(jpg|png|webp)$' } }]
+      responses: { '200': { description: Gambar }, '404': { $ref: '#/components/responses/Error' } }
+
   /api/v1/menus:
     get:
       summary: Daftar menu (+alias)
@@ -417,6 +441,7 @@ components:
         capacity: { type: integer, nullable: true }
         active: { type: boolean }
         record_count: { type: integer }
+        photo_url: { type: string, nullable: true, description: 'Path /media/… (gabungkan dengan alamat API)' }
         category_id: { type: string, nullable: true }
         category_name: { type: string, nullable: true }
         aliases: { type: array, items: { type: object, properties: { id: { type: string }, menu_id: { type: string }, alias: { type: string } } } }

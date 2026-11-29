@@ -219,8 +219,7 @@ function go(id: string) {
     <header class="nav">
       <div class="wrap nav-in">
         <RouterLink to="/" class="home-link" aria-label="SajiTepat"
-          ><Logo :size="34"
-        /></RouterLink>
+          ><Logo :size="34" animated /></RouterLink>
         <nav class="links" :class="{ open: menuOpen }">
           <a href="#fitur" @click.prevent="go('fitur')">Fitur</a>
           <a href="#cara-kerja" @click.prevent="go('cara-kerja')">Cara kerja</a>
@@ -517,7 +516,7 @@ function go(id: string) {
     <!-- ================= CTA ================= -->
     <section class="cta">
       <div class="wrap cta-in" data-reveal>
-        <img src="/logo.png" alt="" class="cta-logo" />
+        <span class="cta-logo"><Logo mark animated :size="56" /></span>
         <h2>Rencanakan porsi dengan data, bukan sekadar perkiraan.</h2>
         <p>Gratis untuk dicoba. Cukup email aktif untuk mendaftar.</p>
         <div class="hero-cta center">
@@ -1333,7 +1332,8 @@ function go(id: string) {
   height: 72px;
   background: #fff;
   border-radius: 22px;
-  padding: 8px;
+  display: inline-grid;
+  place-items: center;
 }
 .cta p {
   color: rgba(255, 255, 255, 0.75);
