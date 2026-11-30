@@ -309,7 +309,6 @@ function go(id: string) {
           <div class="float f1">
             <b>39</b> porsi disarankan<small>dari 45 hari data</small>
           </div>
-          <div class="float f2"><i />Terbuang turun dipantau harian</div>
           <div class="float f3" aria-live="polite">
             <Transition name="msg" mode="out-in">
               <span :key="flowIdx" class="msg"
@@ -805,12 +804,10 @@ function go(id: string) {
     rgba(255, 255, 255, 0.08) 100%
   );
 }
-/* Penanda khusus ponsel (disembunyikan di layar lebar). */
+/* Kartu status bergantian: di kanan bawah pada desktop, di tengah bawah pada ponsel. */
 .float.f3 {
-  display: none;
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
+  right: 6%;
+  bottom: 56px;
   flex-direction: column;
   align-items: center;
   gap: 6px;
@@ -905,20 +902,6 @@ function go(id: string) {
   right: 0;
   top: 110px;
   animation: bob 5s ease-in-out infinite reverse;
-}
-.f2 {
-  right: 6%;
-  bottom: 70px;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-}
-.f2 i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-50);
 }
 @keyframes bob {
   0%,
@@ -1462,11 +1445,10 @@ function go(id: string) {
     animation: turn-m 6s ease-in-out infinite;
   }
   .float.f3 {
-    display: flex;
+    left: 50%;
+    right: auto;
     bottom: 4px;
-  }
-  .f2 {
-    display: none;
+    transform: translateX(-50%);
   }
   .feats,
   .probs {

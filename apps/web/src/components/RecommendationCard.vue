@@ -488,6 +488,7 @@ async function reset() {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
 }
 .rc.decided {
   border-color: var(--brand-100);
@@ -613,7 +614,7 @@ async function reset() {
 }
 .bars {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: flex-end;
   height: 110px;
 }

@@ -219,15 +219,19 @@ watch(btDays, () => btMenu.value && openBacktest(btMenu.value))
 .pg div { height: 100%; background: var(--brand); border-radius: 99px; transition: width 0.3s; }
 .note { margin-bottom: 16px; }
 .toolbar { display: flex; gap: 12px; margin-bottom: 14px; align-items: stretch; }
-.search { flex: 1; display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 48px; color: var(--muted); }
+.search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 48px; color: var(--muted); }
 .search:focus-within { border-color: var(--brand); box-shadow: var(--focus); }
 .search-in { flex: 1; border: 0; outline: none; background: transparent; font: inherit; font-size: 0.94rem; color: var(--ink); min-width: 0; }
 .clear { border: 0; background: var(--surface-2); border-radius: 50%; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; color: var(--muted); flex: none; }
-.filter-box { display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 48px; color: var(--muted); }
+.filter-box { display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 48px; color: var(--muted); min-width: 0; }
 .filter-box:focus-within { border-color: var(--brand); box-shadow: var(--focus); }
-.filter-sel { border: 0; outline: none; background: transparent; font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--ink); cursor: pointer; }
+.filter-sel { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--ink); cursor: pointer; }
 .hl { background: var(--brand-50); }
 .bt-note { margin-top: 12px; }
-@media (max-width: 1100px) { .plan-top { grid-template-columns: 1fr; } }
-@media (max-width: 640px) { .toolbar { flex-direction: column; } }
+@media (max-width: 1100px) { .plan-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .date-in { width: 100%; }
+  .toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .search, .filter-box { flex: none; width: 100%; height: 48px; }
+}
 </style>
