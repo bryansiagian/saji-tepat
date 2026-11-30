@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Leaf,
   ChevronDown,
+  Download,
   Smartphone,
   Monitor,
   Menu as MenuIcon,
@@ -24,10 +25,7 @@ import Logo from "../components/Logo.vue";
 import PhoneFrame from "../components/landing/PhoneFrame.vue";
 import BrowserFrame from "../components/landing/BrowserFrame.vue";
 import LaptopFrame from "../components/landing/LaptopFrame.vue";
-import MockPlan from "../components/landing/MockPlan.vue";
-import MockRecap from "../components/landing/MockRecap.vue";
-import MockScan from "../components/landing/MockScan.vue";
-import MockDashboard from "../components/landing/MockDashboard.vue";
+import MobileShot from "../components/landing/MobileShot.vue";
 import { useAuth } from "../stores/auth";
 
 const auth = useAuth();
@@ -116,25 +114,28 @@ const steps = [
 
 const screens = [
   {
-    key: "plan",
-    label: "Rencana Produksi",
-    d: "Pilih tanggal, lihat saran porsi tiap menu beserta riwayat penjualan di hari yang sama, lalu setujui sekali ketuk.",
-    c: MockPlan,
-  },
-  {
-    key: "recap",
-    label: "Rekap Harian",
-    d: "Catat produksi, terjual, dan terbuang dengan tombol +/−. Tandai menu yang habis agar permintaan tidak dianggap rendah.",
-    c: MockRecap,
-  },
-  {
     key: "scan",
     label: "Scan Buku",
     d: "Arahkan kamera ke buku catatan. Hasil bacaan AI selalu ditinjau dulu: baris yang meragukan ditandai untuk dicek.",
-    c: MockScan,
+    src: "/demo/scan_menu.png",
+    scan: true,
+  },
+  {
+    key: "plan",
+    label: "Rencana Produksi",
+    d: "Pilih tanggal, lihat saran porsi tiap menu beserta riwayat penjualan di hari yang sama, lalu setujui sekali ketuk.",
+    src: "/demo/rencana_produksi_1.png",
+    scan: false,
+  },
+  {
+    key: "home",
+    label: "Beranda & Ringkasan",
+    d: "Lihat target porsi hari ini, ringkasan rekap terakhir, dan grafik performa 7 hari terakhir dalam satu layar.",
+    src: "/demo/beranda.png",
+    scan: false,
   },
 ];
-const active = ref("plan");
+const active = ref("scan");
 const current = computed(() => screens.find((s) => s.key === active.value)!);
 
 const faqs = [
@@ -218,7 +219,7 @@ onMounted(() => {
   );
   shotTimer = setInterval(
     () => (shotIdx.value = (shotIdx.value + 1) % 2),
-    3200,
+    7000,
   );
 });
 onBeforeUnmount(() => {
@@ -314,6 +315,20 @@ function go(id: string) {
               >Lihat tampilan</a
             >
           </div>
+          <div class="hero-dl">
+            <div class="dl-badge" aria-label="Download Aplikasi Android">
+              <span class="dl-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                  <path d="M17.523 15.341a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-11.046 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152l-2.022 3.504A11.86 11.86 0 0 0 12 7.826c-1.833 0-3.562.404-5.137 1.124L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.659 0 18.76h24c-.344-4.101-2.688-7.574-6.118-9.439" />
+                </svg>
+              </span>
+              <span class="dl-txt">
+                <small>Versi Android</small>
+                <b>Download Aplikasi</b>
+              </span>
+              <span class="dl-act" aria-hidden="true"><Download :size="17" /></span>
+            </div>
+          </div>
           <ul class="ticks">
             <li><ShieldCheck :size="16" /> Data tiap toko terpisah</li>
             <li><Smartphone :size="16" /> Android</li>
@@ -324,23 +339,19 @@ function go(id: string) {
           <div class="ph-back">
             <PhoneFrame :width="250" raw>
               <Transition name="shot" mode="out-in">
-                <img :key="backShot.src" class="shot-img" :src="backShot.src" :alt="backShot.alt" />
+                <MobileShot :key="backShot.src" :src="backShot.src" :alt="backShot.alt" />
               </Transition>
             </PhoneFrame>
           </div>
           <div class="ph-front">
             <PhoneFrame :width="290" raw>
               <Transition name="shot" mode="out-in">
-                <div v-if="frontShot.kind === 'scan'" key="scan" class="shot-wrap">
-                  <img class="shot-img" :src="frontShot.src" :alt="frontShot.alt" />
-                  <div class="vf-box" aria-hidden="true">
-                    <img class="vf-paper" src="/demo/kertas_catatan.jpg" alt="" />
-                    <div class="vf-beam" />
-                    <i class="vf-c tl" /><i class="vf-c tr" /><i class="vf-c bl" /><i class="vf-c br" />
-                    <span class="vf-pill">Satu halaman penuh di dalam bingkai</span>
-                  </div>
-                </div>
-                <img v-else :key="frontShot.src" class="shot-img" :src="frontShot.src" :alt="frontShot.alt" />
+                <MobileShot
+                  :key="frontShot.src"
+                  :src="frontShot.src"
+                  :alt="frontShot.alt"
+                  :scan="frontShot.kind === 'scan'"
+                />
               </Transition>
             </PhoneFrame>
           </div>
@@ -471,8 +482,11 @@ function go(id: string) {
         <div class="show-art" data-reveal>
           <div class="glow" aria-hidden="true" />
           <Transition name="swap" mode="out-in">
-            <PhoneFrame :key="active" :width="300"
-              ><component :is="current.c"
+            <PhoneFrame :key="active" :width="300" raw
+              ><MobileShot
+                :src="current.src"
+                :alt="current.label"
+                :scan="current.scan"
             /></PhoneFrame>
           </Transition>
         </div>
@@ -491,13 +505,18 @@ function go(id: string) {
           </p>
         </div>
         <div class="dash-art" data-reveal>
-          <LaptopFrame>
+          <LaptopFrame :ratio="1.63">
             <BrowserFrame url="sajitepat.web.id/dashboard"
-              ><MockDashboard
+              ><img
+                class="web-shot"
+                src="/demo/dashboard_web.png"
+                alt="Dashboard web SajiTepat"
             /></BrowserFrame>
           </LaptopFrame>
           <div class="side-phone">
-            <PhoneFrame :width="190"><MockRecap /></PhoneFrame>
+            <PhoneFrame :width="190" raw
+              ><MobileShot src="/demo/beranda.png" alt="Dashboard mobile SajiTepat"
+            /></PhoneFrame>
           </div>
         </div>
       </div>
@@ -769,6 +788,59 @@ function go(id: string) {
 .hero-cta.center {
   justify-content: center;
 }
+.hero-dl {
+  margin-top: 14px;
+  display: flex;
+}
+.dl-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 13px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: var(--shadow);
+  user-select: none;
+  cursor: default;
+}
+.dl-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(61, 220, 132, 0.14);
+  color: #3ddc84;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.dl-txt {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  text-align: left;
+}
+.dl-txt small {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.72);
+}
+.dl-txt b {
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+.dl-act {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  margin-left: 4px;
+}
 .ticks {
   list-style: none;
   padding: 0;
@@ -878,77 +950,6 @@ function go(id: string) {
 .steps-dots i.on {
   width: 16px;
   background: var(--brand);
-}
-.shot-wrap {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-.shot-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
-  display: block;
-}
-/* Kotak bidik di atas scan_menu.png: menampilkan foto catatan tulisan tangan + animasi garis scan. */
-.vf-box {
-  position: absolute;
-  top: 17%;
-  left: 4.9%;
-  right: 4.9%;
-  bottom: 29.1%;
-  border-radius: 14px;
-  overflow: hidden;
-  background: #f3ede0;
-}
-.vf-paper {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 48% 36%;
-  transform: scale(1.36);
-  transform-origin: 48% 36%;
-  display: block;
-}
-.vf-beam {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 36px;
-  background: linear-gradient(180deg, rgba(30, 122, 78, 0) 0%, rgba(30, 122, 78, 0.24) 85%, rgba(232, 116, 59, 0.9) 100%);
-  border-bottom: 2px solid #e8743b;
-  box-shadow: 0 4px 14px rgba(232, 116, 59, 0.45);
-  animation: vf-scan 2.8s ease-in-out infinite;
-}
-@keyframes vf-scan {
-  0%, 100% { top: 6%; }
-  50% { top: 76%; }
-}
-.vf-c {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  border-color: #e8743b;
-  border-style: solid;
-  border-width: 0;
-}
-.vf-c.tl { top: 10px; left: 10px; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 4px; }
-.vf-c.tr { top: 10px; right: 10px; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 4px; }
-.vf-c.bl { bottom: 10px; left: 10px; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 4px; }
-.vf-c.br { bottom: 10px; right: 10px; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 4px; }
-.vf-pill {
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  padding: 4px 10px;
-  border-radius: 99px;
-  background: rgba(24, 35, 30, 0.72);
-  color: #fff;
-  font-size: 9px;
-  font-weight: 600;
 }
 .shot-enter-active,
 .shot-leave-active {
@@ -1064,10 +1065,9 @@ function go(id: string) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
   color: var(--accent-700);
 }
 .eyebrow-l.light {
@@ -1324,6 +1324,13 @@ function go(id: string) {
   max-width: 1040px;
   margin: 0 auto;
 }
+.web-shot {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: top center;
+}
 .side-phone {
   position: absolute;
   right: 0;
@@ -1465,6 +1472,7 @@ function go(id: string) {
     margin: 0 auto;
   }
   .hero-cta,
+  .hero-dl,
   .ticks {
     justify-content: center;
   }
@@ -1604,8 +1612,7 @@ function go(id: string) {
   }
   .ph-front,
   .f1,
-  .ph-back,
-  .vf-beam {
+  .ph-back {
     animation: none;
   }
   [data-reveal] {

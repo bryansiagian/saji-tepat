@@ -111,7 +111,7 @@ async function logout() {
 .store-sub { font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 nav { display: flex; flex-direction: column; gap: 14px; }
 .group { display: flex; flex-direction: column; gap: 2px; }
-.group-title { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 0 12px 6px; }
+.group-title { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.01em; color: var(--muted); padding: 0 12px 6px; }
 .nav-item {
   display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 11px; width: 100%;
   color: var(--ink-2); font-weight: 550; font-size: 0.92rem; text-decoration: none !important; transition: background 0.15s, color 0.15s;

@@ -72,7 +72,7 @@ small, .small { font-size: 0.82rem; }
 
 /* ---------- Layout ---------- */
 .page { padding: 28px 32px 48px; max-width: 1280px; margin: 0 auto; }
-.eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.01em; color: var(--muted); }
 .icon-box { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
 .page-head p { color: var(--muted); margin-top: 4px; }
@@ -157,7 +157,7 @@ textarea.input { height: auto; padding: 10px 12px; min-height: 70px; resize: ver
 .table-wrap { overflow-x: auto; }
 table.table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .table th {
-  text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em;
+  text-align: left; font-size: 0.82rem; letter-spacing: 0.01em;
   color: var(--muted); font-weight: 700; padding: 10px 14px; background: var(--surface-2);
   border-bottom: 1px solid var(--line); white-space: nowrap;
 }
@@ -189,8 +189,8 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .alert svg { flex: none; margin-top: 1px; }
 
 .simulasi-tag {
-  display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 750; letter-spacing: 0.05em;
-  text-transform: uppercase; color: #8f5d0f; background: var(--warn-50); border: 1px dashed #e7c27a; padding: 3px 8px; border-radius: 8px;
+  display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 750; letter-spacing: 0.01em;
+  color: #8f5d0f; background: var(--warn-50); border: 1px dashed #e7c27a; padding: 3px 8px; border-radius: 8px;
 }
 
 .divider { height: 1px; background: var(--line); margin: 16px 0; border: 0; }

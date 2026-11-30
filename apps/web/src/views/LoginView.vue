@@ -76,7 +76,7 @@ async function submit() {
 </template>
 
 <style scoped>
-.eyebrow { display: inline-block; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-700); }
+.eyebrow { display: inline-block; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.01em; color: var(--accent-700); }
 h1 { margin: 6px 0 6px; font-size: 1.9rem; letter-spacing: -0.035em; }
 .sub { color: var(--muted); margin-bottom: 26px; }
 .form { display: flex; flex-direction: column; gap: 16px; }
