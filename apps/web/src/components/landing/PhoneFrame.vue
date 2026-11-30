@@ -3,7 +3,7 @@
  * Bingkai HP Android layar penuh bergaya flagship (sudut tegas, tepi rata, kamera punch-hole),
  * rasio layar ±19,5:9. Tanpa merek apa pun. Isi layar dimasukkan lewat slot.
  */
-withDefaults(defineProps<{ width?: number; time?: string }>(), { width: 290, time: '07.30' })
+withDefaults(defineProps<{ width?: number; time?: string; raw?: boolean }>(), { width: 290, time: '07.30', raw: false })
 </script>
 
 <template>
@@ -11,13 +11,13 @@ withDefaults(defineProps<{ width?: number; time?: string }>(), { width: 290, tim
     <span class="side vol" aria-hidden="true" />
     <span class="side pwr" aria-hidden="true" />
     <div class="screen">
-      <div class="status" aria-hidden="true">
+      <div v-if="!raw" class="status" aria-hidden="true">
         <span>{{ time }}</span>
         <i class="cam" />
         <span class="sys"><b /><b /><b /><em /></span>
       </div>
       <div class="content"><slot /></div>
-      <div class="home" aria-hidden="true" />
+      <div v-if="!raw" class="home" aria-hidden="true" />
     </div>
   </div>
 </template>

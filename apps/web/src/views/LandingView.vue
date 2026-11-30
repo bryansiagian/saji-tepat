@@ -196,14 +196,35 @@ const flow = [
 ];
 const flowIdx = ref(0);
 const flowNow = computed(() => flow[flowIdx.value]);
+
+const frontShots = [
+  { kind: "scan" as const, src: "/demo/scan_menu.png", alt: "Scan buku catatan" },
+  { kind: "img" as const, src: "/demo/beranda.png", alt: "Beranda SajiTepat" },
+];
+const backShots = [
+  { src: "/demo/rencana_produksi_1.png", alt: "Rencana Produksi — saran porsi" },
+  { src: "/demo/rencana_produksi_2.png", alt: "Rencana Produksi — semua dikonfirmasi" },
+];
+const shotIdx = ref(0);
+const frontShot = computed(() => frontShots[shotIdx.value % frontShots.length]);
+const backShot = computed(() => backShots[shotIdx.value % backShots.length]);
+
 let flowTimer: ReturnType<typeof setInterval> | undefined;
+let shotTimer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
   flowTimer = setInterval(
     () => (flowIdx.value = (flowIdx.value + 1) % flow.length),
     2400,
   );
+  shotTimer = setInterval(
+    () => (shotIdx.value = (shotIdx.value + 1) % 2),
+    3200,
+  );
 });
-onBeforeUnmount(() => clearInterval(flowTimer));
+onBeforeUnmount(() => {
+  clearInterval(flowTimer);
+  clearInterval(shotTimer);
+});
 
 function go(id: string) {
   menuOpen.value = false;
@@ -301,10 +322,27 @@ function go(id: string) {
         </div>
         <div class="hero-art">
           <div class="ph-back">
-            <PhoneFrame :width="250" time="07.31"><MockScan /></PhoneFrame>
+            <PhoneFrame :width="250" raw>
+              <Transition name="shot" mode="out-in">
+                <img :key="backShot.src" class="shot-img" :src="backShot.src" :alt="backShot.alt" />
+              </Transition>
+            </PhoneFrame>
           </div>
           <div class="ph-front">
-            <PhoneFrame :width="290"><MockPlan /></PhoneFrame>
+            <PhoneFrame :width="290" raw>
+              <Transition name="shot" mode="out-in">
+                <div v-if="frontShot.kind === 'scan'" key="scan" class="shot-wrap">
+                  <img class="shot-img" :src="frontShot.src" :alt="frontShot.alt" />
+                  <div class="vf-box" aria-hidden="true">
+                    <img class="vf-paper" src="/demo/kertas_catatan.jpg" alt="" />
+                    <div class="vf-beam" />
+                    <i class="vf-c tl" /><i class="vf-c tr" /><i class="vf-c bl" /><i class="vf-c br" />
+                    <span class="vf-pill">Satu halaman penuh di dalam bingkai</span>
+                  </div>
+                </div>
+                <img v-else :key="frontShot.src" class="shot-img" :src="frontShot.src" :alt="frontShot.alt" />
+              </Transition>
+            </PhoneFrame>
           </div>
           <div class="float f1">
             <b>39</b> porsi disarankan<small>dari 45 hari data</small>
@@ -840,6 +878,85 @@ function go(id: string) {
 .steps-dots i.on {
   width: 16px;
   background: var(--brand);
+}
+.shot-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.shot-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+/* Kotak bidik di atas scan_menu.png: menampilkan foto catatan tulisan tangan + animasi garis scan. */
+.vf-box {
+  position: absolute;
+  top: 17%;
+  left: 4.9%;
+  right: 4.9%;
+  bottom: 29.1%;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #f3ede0;
+}
+.vf-paper {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 48% 36%;
+  transform: scale(1.36);
+  transform-origin: 48% 36%;
+  display: block;
+}
+.vf-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 36px;
+  background: linear-gradient(180deg, rgba(30, 122, 78, 0) 0%, rgba(30, 122, 78, 0.24) 85%, rgba(232, 116, 59, 0.9) 100%);
+  border-bottom: 2px solid #e8743b;
+  box-shadow: 0 4px 14px rgba(232, 116, 59, 0.45);
+  animation: vf-scan 2.8s ease-in-out infinite;
+}
+@keyframes vf-scan {
+  0%, 100% { top: 6%; }
+  50% { top: 76%; }
+}
+.vf-c {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: #e8743b;
+  border-style: solid;
+  border-width: 0;
+}
+.vf-c.tl { top: 10px; left: 10px; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 4px; }
+.vf-c.tr { top: 10px; right: 10px; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 4px; }
+.vf-c.bl { bottom: 10px; left: 10px; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 4px; }
+.vf-c.br { bottom: 10px; right: 10px; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 4px; }
+.vf-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgba(24, 35, 30, 0.72);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 600;
+}
+.shot-enter-active,
+.shot-leave-active {
+  transition: opacity 0.35s ease;
+}
+.shot-enter-from,
+.shot-leave-to {
+  opacity: 0;
 }
 .msg-enter-active,
 .msg-leave-active {
@@ -1479,13 +1596,16 @@ function go(id: string) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .shot-enter-active,
+  .shot-leave-active,
   .msg-enter-active,
   .msg-leave-active {
     transition: none;
   }
   .ph-front,
   .f1,
-  .ph-back {
+  .ph-back,
+  .vf-beam {
     animation: none;
   }
   [data-reveal] {
