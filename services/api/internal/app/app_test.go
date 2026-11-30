@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sajitepat/api/internal/auth"
 	"github.com/sajitepat/api/internal/config"
 	"github.com/sajitepat/api/internal/db"
 	"github.com/sajitepat/api/internal/ledger/vision"
@@ -102,7 +103,9 @@ func (m *captureMailer) code(email string) string {
 
 var testMail = &captureMailer{codes: map[string]string{}}
 
-func setup(t *testing.T) http.Handler {
+func setup(t *testing.T) http.Handler { return setupApp(t).Router }
+
+func setupApp(t *testing.T) *App {
 	config.LoadDotEnv("../../.env")
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -125,7 +128,7 @@ func setup(t *testing.T) http.Handler {
 		VisionDailyLimit: 5, VisionImageRetention: time.Hour, VisionTimeout: 10 * time.Second}
 	a := New(cfg, pool, &vision.Mock{})
 	a.Auth.Mailer = testMail
-	return a.Router
+	return a
 }
 
 func register(t *testing.T, h http.Handler, email string) *client {
@@ -821,5 +824,70 @@ func TestExportXLSX(t *testing.T) {
 	}
 	if !bytes.HasPrefix(w.Body.Bytes(), []byte("PK")) {
 		t.Fatal("isi file xlsx harus berupa zip workbook (PK)")
+	}
+}
+
+func TestGoogleAuthAndAccountLinking(t *testing.T) {
+	a := setupApp(t)
+	a.Auth.VerifyGoogle = func(_ context.Context, tok string) (auth.GoogleClaims, error) {
+		switch tok {
+		case "tok-baru":
+			return auth.GoogleClaims{Sub: "sub-baru", Email: "google.baru@gmail.com", Name: "Budi Santoso", EmailVerified: true}, nil
+		case "tok-manual":
+			return auth.GoogleClaims{Sub: "sub-manual", Email: "pribadi.okto@gmail.com", Name: "Pak Okto", EmailVerified: true}, nil
+		default:
+			return auth.GoogleClaims{}, fmt.Errorf("token tidak valid")
+		}
+	}
+
+	// 1. Register pengguna baru via Google
+	g := &client{t: t, h: a.Router}
+	code, body := g.do("POST", "/api/v1/auth/google", map[string]any{"id_token": "tok-baru"})
+	expect(t, code, 201, body, "register google")
+	g.token = body["token"].(string)
+	if body["is_new"] != true {
+		t.Fatalf("is_new harus true: %v", body["is_new"])
+	}
+	u := body["user"].(map[string]any)
+	if u["has_password"] != false || u["google_email"] != "google.baru@gmail.com" {
+		t.Fatalf("user google salah: %v", u)
+	}
+
+	// 2. Masuk ulang dengan Google akun yang sama -> 200 & is_new=false
+	code, body = g.do("POST", "/api/v1/auth/google", map[string]any{"id_token": "tok-baru"})
+	expect(t, code, 200, body, "login ulang google")
+	if body["is_new"] != false {
+		t.Fatalf("login ulang harus is_new=false: %v", body["is_new"])
+	}
+
+	// 3. Tidak boleh lepas Google sebelum buat kata sandi
+	code, body = g.do("DELETE", "/api/v1/auth/google/link", nil)
+	expect(t, code, 422, body, "lepas google tanpa sandi harus ditolak")
+
+	// 4. Buat kata sandi awal tanpa current_password -> lalu lepas tautan Google berhasil
+	code, body = g.do("POST", "/api/v1/auth/password", map[string]any{"new_password": "password123"})
+	expect(t, code, 204, body, "buat kata sandi awal")
+	code, body = g.do("DELETE", "/api/v1/auth/google/link", nil)
+	expect(t, code, 200, body, "lepas google setelah punya sandi")
+	if body["has_password"] != true || body["google_email"] != nil {
+		t.Fatalf("status setelah lepas tautan salah: %v", body)
+	}
+
+	// 5. Pengguna lama (daftar via OTP email non-Gmail) menautkan akun Google -> lalu login via Google berhasil
+	legacy := register(t, a.Router, "warung@yahoo.co.id")
+	code, body = legacy.do("POST", "/api/v1/auth/google/link", map[string]any{"id_token": "tok-manual"})
+	expect(t, code, 200, body, "tautkan google akun lama")
+	if body["google_email"] != "pribadi.okto@gmail.com" {
+		t.Fatalf("google_email tertaut salah: %v", body)
+	}
+	// Akun lain tidak boleh menautkan google_sub yang sudah dipakai
+	code, body = g.do("POST", "/api/v1/auth/google/link", map[string]any{"id_token": "tok-manual"})
+	expect(t, code, 422, body, "konflik tautan google")
+
+	// Login via Google langsung masuk ke akun warung@yahoo.co.id
+	code, body = (&client{t: t, h: a.Router}).do("POST", "/api/v1/auth/google", map[string]any{"id_token": "tok-manual"})
+	expect(t, code, 200, body, "login via google tertaut")
+	if body["user"].(map[string]any)["email"] != "warung@yahoo.co.id" {
+		t.Fatalf("harus login ke akun yang tertaut: %v", body["user"])
 	}
 }

@@ -2,6 +2,7 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -28,15 +29,39 @@ type Service struct {
 	Secret   []byte
 	TokenTTL time.Duration
 	// Mailer mengirim kode OTP; nil = hanya dicetak ke log (development).
-	Mailer mailer.Sender
-	OTPTTL time.Duration
+	Mailer         mailer.Sender
+	OTPTTL         time.Duration
+	GoogleClientID string
+	VerifyGoogle   GoogleVerifier
 }
 
 type User struct {
-	ID        string    `json:"id"`
-	Email     string    `json:"email"`
-	Name      string    `json:"name"`
-	CreatedAt time.Time `json:"created_at"`
+	ID          string    `json:"id"`
+	Email       string    `json:"email"`
+	Name        string    `json:"name"`
+	HasPassword bool      `json:"has_password"`
+	GoogleEmail *string   `json:"google_email"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+const userCols = `id, email, name, (password_hash IS NOT NULL), google_email, created_at`
+
+func scanUser(row pgx.Row, u *User) error {
+	return row.Scan(&u.ID, &u.Email, &u.Name, &u.HasPassword, &u.GoogleEmail, &u.CreatedAt)
+}
+
+type StoreRow interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func loadStore(ctx context.Context, q StoreRow, userID string) (Store, error) {
+	var st Store
+	var photo *string
+	err := q.QueryRow(ctx, `SELECT id, name, timezone, buffer_percent, onboarding_done, created_at, photo
+		FROM stores WHERE owner_user_id=$1`, userID).
+		Scan(&st.ID, &st.Name, &st.Timezone, &st.BufferPercent, &st.OnboardingDone, &st.CreatedAt, &photo)
+	st.PhotoURL = media.URL(photo)
+	return st, err
 }
 
 type Store struct {
@@ -132,9 +157,8 @@ func (s *Service) Register(c *gin.Context) {
 		if tag.RowsAffected() == 0 {
 			return errOTPNotFound
 		}
-		if err := tx.QueryRow(c, `INSERT INTO users (email, name, password_hash) VALUES ($1,$2,$3)
-			RETURNING id, email, name, created_at`, req.Email, req.Name, string(hash)).
-			Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt); err != nil {
+		if err := scanUser(tx.QueryRow(c, `INSERT INTO users (email, name, password_hash) VALUES ($1,$2,$3)
+			RETURNING `+userCols, req.Email, req.Name, string(hash)), &u); err != nil {
 			return err
 		}
 		if err := tx.QueryRow(c, `INSERT INTO stores (owner_user_id, name, timezone) VALUES ($1,$2,$3)
@@ -176,9 +200,9 @@ func (s *Service) Login(c *gin.Context) {
 	}
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	var u User
-	var hash string
-	err := s.Pool.QueryRow(c, `SELECT id, email, name, created_at, password_hash FROM users WHERE lower(email)=$1`, email).
-		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt, &hash)
+	var hash *string
+	err := s.Pool.QueryRow(c, `SELECT `+userCols+`, password_hash FROM users WHERE lower(email)=$1`, email).
+		Scan(&u.ID, &u.Email, &u.Name, &u.HasPassword, &u.GoogleEmail, &u.CreatedAt, &hash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Tetap jalankan bcrypt agar waktu respons tidak membocorkan keberadaan email.
 		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(req.Password))
@@ -189,7 +213,10 @@ func (s *Service) Login(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)) != nil {
+	if hash == nil || bcrypt.CompareHashAndPassword([]byte(*hash), []byte(req.Password)) != nil {
+		if hash == nil {
+			_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(req.Password))
+		}
 		httpx.Fail(c, httpx.Unauthorized("Email atau kata sandi salah."))
 		return
 	}
@@ -226,16 +253,19 @@ func (s *Service) ChangePassword(c *gin.Context) {
 		fields["new_password"] = "Kata sandi baru minimal 8 karakter."
 	} else if len(req.NewPassword) > 72 {
 		fields["new_password"] = "Kata sandi baru maksimal 72 karakter."
-	} else if req.NewPassword == req.CurrentPassword {
-		fields["new_password"] = "Kata sandi baru harus berbeda dari yang lama."
 	}
-	var hash string
+	var hash *string
 	if err := s.Pool.QueryRow(c, `SELECT password_hash FROM users WHERE id=$1`, t.UserID).Scan(&hash); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.CurrentPassword)) != nil {
-		fields["current_password"] = "Kata sandi saat ini salah."
+	if hash != nil {
+		if _, hasNewErr := fields["new_password"]; !hasNewErr && req.NewPassword == req.CurrentPassword {
+			fields["new_password"] = "Kata sandi baru harus berbeda dari yang lama."
+		}
+		if bcrypt.CompareHashAndPassword([]byte(*hash), []byte(req.CurrentPassword)) != nil {
+			fields["current_password"] = "Kata sandi saat ini salah."
+		}
 	}
 	if len(fields) > 0 {
 		httpx.Fail(c, httpx.Validation("Periksa kembali kata sandi.", fields))
@@ -274,8 +304,7 @@ func (s *Service) Logout(c *gin.Context) {
 func (s *Service) Me(c *gin.Context) {
 	t := tenant.From(c)
 	var u User
-	if err := s.Pool.QueryRow(c, `SELECT id, email, name, created_at FROM users WHERE id=$1`, t.UserID).
-		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt); err != nil {
+	if err := scanUser(s.Pool.QueryRow(c, `SELECT `+userCols+` FROM users WHERE id=$1`, t.UserID), &u); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
@@ -314,9 +343,8 @@ func (s *Service) UpdateMe(c *gin.Context) {
 		return
 	}
 	var u User
-	if err := s.Pool.QueryRow(c, `UPDATE users SET name = COALESCE($2, name) WHERE id=$1
-		RETURNING id, email, name, created_at`, t.UserID, req.Name).
-		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt); err != nil {
+	if err := scanUser(s.Pool.QueryRow(c, `UPDATE users SET name = COALESCE($2, name) WHERE id=$1
+		RETURNING `+userCols, t.UserID, req.Name), &u); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
@@ -327,13 +355,7 @@ func (s *Service) UpdateMe(c *gin.Context) {
 }
 
 func (s *Service) storeOf(c *gin.Context, userID string) (Store, error) {
-	var st Store
-	var photo *string
-	err := s.Pool.QueryRow(c, `SELECT id, name, timezone, buffer_percent, onboarding_done, created_at, photo
-		FROM stores WHERE owner_user_id=$1`, userID).
-		Scan(&st.ID, &st.Name, &st.Timezone, &st.BufferPercent, &st.OnboardingDone, &st.CreatedAt, &photo)
-	st.PhotoURL = media.URL(photo)
-	return st, err
+	return loadStore(c, s.Pool, userID)
 }
 
 // dummyHash dipakai untuk menyamakan waktu respons login saat email tidak ditemukan.

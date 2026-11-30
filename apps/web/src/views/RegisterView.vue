@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { UserPlus, Mail, ArrowLeft } from "lucide-vue-next";
 import AuthLayout from "../components/AuthLayout.vue";
 import PasswordInput from "../components/PasswordInput.vue";
+import GoogleSignInButton from "../components/GoogleSignInButton.vue";
 import { useAuth } from "../stores/auth";
 import { api, ApiError, errMsg } from "../api/client";
 
@@ -92,6 +93,24 @@ function back() {
   error.value = "";
   fields.value = {};
 }
+
+async function onGoogle(idToken: string) {
+  error.value = "";
+  fields.value = {};
+  loading.value = true;
+  try {
+    const res = await auth.loginWithGoogle(idToken, form.store_name.trim());
+    if (res.store && !res.store.onboarding_done) {
+      router.push({ name: "onboarding" });
+    } else {
+      router.push({ name: "dashboard" });
+    }
+  } catch (e) {
+    error.value = errMsg(e);
+  } finally {
+    loading.value = false;
+  }
+}
 </script>
 
 <template>
@@ -99,9 +118,16 @@ function back() {
     <template v-if="step === 1">
       <h1>Daftarkan usaha Anda</h1>
       <p class="muted sub">
-        Satu akun untuk satu kantin/katering. Gunakan email aktif: kami akan
-        mengirim kode verifikasi.
+        Satu akun untuk satu kantin/katering. Daftar instan dengan Google atau
+        verifikasi email dengan kode OTP.
       </p>
+      <GoogleSignInButton
+        text="signup_with"
+        :disabled="loading"
+        @credential="onGoogle"
+        @error="(m) => (error = m)"
+      />
+      <div class="or" role="separator"><span>atau daftar dengan email</span></div>
       <form class="stack" novalidate @submit.prevent="sendOtp">
         <div class="field">
           <label for="name">Nama Anda</label>
@@ -216,7 +242,22 @@ function back() {
 
 <style scoped>
 .sub {
-  margin: 6px 0 26px;
+  margin: 6px 0 20px;
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.or::before,
+.or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
 }
 .alt {
   margin-top: 20px;

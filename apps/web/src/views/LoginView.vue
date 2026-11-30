@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, Mail, Lock, AlertCircle, Loader2 } from 'lucide-vue-next'
 import AuthLayout from '../components/AuthLayout.vue'
 import PasswordInput from '../components/PasswordInput.vue'
+import GoogleSignInButton from '../components/GoogleSignInButton.vue'
 import { useAuth } from '../stores/auth'
 import { ApiError, errMsg } from '../api/client'
 
@@ -28,6 +29,24 @@ async function submit() {
     router.push(next)
   } catch (e) {
     error.value = e instanceof ApiError && e.status === 401 ? 'Email atau kata sandi salah.' : errMsg(e)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function onGoogle(idToken: string) {
+  error.value = ''
+  loading.value = true
+  try {
+    const res = await auth.loginWithGoogle(idToken)
+    if (res.store && !res.store.onboarding_done) {
+      router.push({ name: 'onboarding' })
+      return
+    }
+    const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : '/dashboard'
+    router.push(next)
+  } catch (e) {
+    error.value = errMsg(e)
   } finally {
     loading.value = false
   }
@@ -69,6 +88,9 @@ async function submit() {
         <ArrowRight v-if="!loading" :size="18" aria-hidden="true" />
       </button>
     </form>
+
+    <div class="or" role="separator"><span>atau</span></div>
+    <GoogleSignInButton text="signin_with" :disabled="loading" @credential="onGoogle" @error="(m) => (error = m)" />
 
     <div class="or" role="separator"><span>Belum punya akun?</span></div>
     <RouterLink to="/daftar" class="btn btn-ghost btn-block alt-btn">Daftarkan usahamu, gratis</RouterLink>

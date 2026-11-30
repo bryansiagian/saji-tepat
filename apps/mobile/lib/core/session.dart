@@ -67,6 +67,24 @@ class Session extends StateNotifier<SessionState> {
   Future<void> register(String name, String email, String password, String storeName, String otp) async => _apply(await Api.I.post(
       '/api/v1/auth/register', {'name': name, 'email': email, 'password': password, 'store_name': storeName, 'otp': otp, 'timezone': 'Asia/Jakarta'}));
 
+  Future<void> loginWithGoogle(String idToken, {String storeName = ''}) async => _apply(await Api.I.post(
+      '/api/v1/auth/google', {'id_token': idToken, 'store_name': storeName, 'timezone': 'Asia/Jakarta'}));
+
+  Future<void> linkGoogle(String idToken) async {
+    final r = await Api.I.post('/api/v1/auth/google/link', {'id_token': idToken});
+    state = state.copyWith(user: User.fromJson(r));
+  }
+
+  Future<void> unlinkGoogle() async {
+    final r = await Api.I.delete('/api/v1/auth/google/link');
+    state = state.copyWith(user: User.fromJson(r));
+  }
+
+  Future<void> refreshMe() async {
+    final me = await Api.I.get('/api/v1/me');
+    state = state.copyWith(user: User.fromJson(me['user']), store: Store.fromJson(me['store']));
+  }
+
   Future<void> loadMenus() async {
     final res = await Future.wait([Api.I.get('/api/v1/menus'), Api.I.get('/api/v1/menu-categories')]);
     state = state.copyWith(

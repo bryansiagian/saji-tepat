@@ -85,7 +85,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 	// Di belakang reverse proxy lokal (Tailscale Funnel / Cloudflare Tunnel).
 	_ = r.SetTrustedProxies([]string{"127.0.0.1", "::1", "172.16.0.0/12", "10.0.0.0/8"})
 
-	authSvc := &auth.Service{Pool: pool, Secret: []byte(cfg.JWTSecret), TokenTTL: cfg.TokenTTL, Mailer: NewMailer(cfg), OTPTTL: cfg.OTPTTL}
+	authSvc := &auth.Service{Pool: pool, Secret: []byte(cfg.JWTSecret), TokenTTL: cfg.TokenTTL, Mailer: NewMailer(cfg), OTPTTL: cfg.OTPTTL, GoogleClientID: cfg.GoogleClientID}
 	photos := &media.Store{Dir: cfg.UploadDir, MaxBytes: cfg.MaxUploadBytes}
 	storeH := &store.Handler{Pool: pool, Media: photos}
 	menuH := &menu.Handler{Pool: pool, Media: photos}
@@ -121,10 +121,13 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 	v1.POST("/auth/register/otp", otpLimit.Middleware("otp"), authSvc.RequestRegisterOTP)
 	v1.POST("/auth/register", loginLimit.Middleware("register"), authSvc.Register)
 	v1.POST("/auth/login", loginLimit.Middleware("login"), authSvc.Login)
+	v1.POST("/auth/google", loginLimit.Middleware("google"), authSvc.GoogleAuth)
 
 	p := v1.Group("", authSvc.Middleware())
 	p.POST("/auth/logout", authSvc.Logout)
 	p.POST("/auth/password", authSvc.ChangePassword)
+	p.POST("/auth/google/link", authSvc.LinkGoogle)
+	p.DELETE("/auth/google/link", authSvc.UnlinkGoogle)
 	p.GET("/me", authSvc.Me)
 	p.PATCH("/me", authSvc.UpdateMe)
 

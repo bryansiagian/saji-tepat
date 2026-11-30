@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Save, LogOut, ArrowRight, Store, KeyRound, Eye, EyeOff, Camera, Trash2 } from 'lucide-vue-next'
+import { Save, LogOut, ArrowRight, Store, KeyRound, Eye, EyeOff, Camera, Trash2, Link2, Unlink } from 'lucide-vue-next'
 import PhotoPicker from '../components/PhotoPicker.vue'
 import HelpTip from '../components/HelpTip.vue'
+import GoogleSignInButton from '../components/GoogleSignInButton.vue'
 import { api, ApiError, errMsg, photoForm } from '../api/client'
 import type { Store as StoreT } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -28,6 +29,8 @@ const pw = reactive({ current: '', next: '', confirm: '' })
 const pwErr = ref<Record<string, string>>({})
 const pwBusy = ref(false)
 const showPw = ref(false)
+const googleBusy = ref(false)
+const googleErr = ref('')
 
 // ---------- Foto profil toko ----------
 const photoBusy = ref(false)
@@ -90,20 +93,50 @@ async function save() {
 
 async function changePassword() {
   pwErr.value = {}
+  const hasPassword = auth.user?.has_password !== false
   if (pw.next.length < 8) pwErr.value.new_password = 'Minimal 8 karakter.'
   else if (pw.next !== pw.confirm) pwErr.value.confirm = 'Konfirmasi tidak sama.'
-  if (!pw.current) pwErr.value.current_password = 'Isi kata sandi saat ini.'
+  if (hasPassword && !pw.current) pwErr.value.current_password = 'Isi kata sandi saat ini.'
   if (Object.keys(pwErr.value).length) return
   pwBusy.value = true
   try {
     await api.post('/api/v1/auth/password', { current_password: pw.current, new_password: pw.next })
+    if (auth.user) auth.user.has_password = true
     Object.assign(pw, { current: '', next: '', confirm: '' })
-    toast('Kata sandi berhasil diubah.')
+    toast(hasPassword ? 'Kata sandi berhasil diubah.' : 'Kata sandi berhasil dibuat.')
   } catch (e) {
     if (e instanceof ApiError && Object.keys(e.fields).length) pwErr.value = e.fields
     else toast(errMsg(e), 'error')
   } finally {
     pwBusy.value = false
+  }
+}
+
+async function onLinkGoogle(idToken: string) {
+  googleErr.value = ''
+  googleBusy.value = true
+  try {
+    await auth.linkGoogle(idToken)
+    toast('Akun Google berhasil ditautkan.')
+  } catch (e) {
+    googleErr.value = errMsg(e)
+    toast(googleErr.value, 'error')
+  } finally {
+    googleBusy.value = false
+  }
+}
+
+async function onUnlinkGoogle() {
+  googleErr.value = ''
+  googleBusy.value = true
+  try {
+    await auth.unlinkGoogle()
+    toast('Tautan akun Google dilepas.')
+  } catch (e) {
+    googleErr.value = errMsg(e)
+    toast(googleErr.value, 'error')
+  } finally {
+    googleBusy.value = false
   }
 }
 
@@ -192,32 +225,77 @@ async function logout() {
         </div>
       </section>
 
-      <section class="card">
-        <div class="card-head"><h2>Ubah kata sandi</h2><KeyRound :size="18" class="muted" /></div>
-        <form class="stack" @submit.prevent="changePassword">
-          <div class="field">
-            <label for="pc">Kata sandi saat ini</label>
-            <input id="pc" v-model="pw.current" :type="showPw ? 'text' : 'password'" class="input" :class="{ invalid: pwErr.current_password }" autocomplete="current-password" />
-            <span v-if="pwErr.current_password" class="err">{{ pwErr.current_password }}</span>
+      <div class="stack">
+        <section class="card">
+          <div class="card-head">
+            <h2>Akun Google</h2>
+            <span class="badge" :class="auth.user?.google_email ? 'green' : ''">
+              {{ auth.user?.google_email ? 'Tertaut' : 'Belum tertaut' }}
+            </span>
           </div>
-          <div class="field">
-            <label for="pn">Kata sandi baru</label>
-            <input id="pn" v-model="pw.next" :type="showPw ? 'text' : 'password'" class="input" :class="{ invalid: pwErr.new_password }" autocomplete="new-password" placeholder="Minimal 8 karakter" />
-            <span v-if="pwErr.new_password" class="err">{{ pwErr.new_password }}</span>
+          <div class="stack">
+            <template v-if="auth.user?.google_email">
+              <div class="g-linked">
+                <Link2 :size="18" class="g-ic" />
+                <div class="g-info">
+                  <b>{{ auth.user.google_email }}</b>
+                  <small>Bisa dipakai masuk sekali klik tanpa mengetik kata sandi.</small>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn btn-ghost danger-text"
+                :disabled="googleBusy || auth.user?.has_password === false"
+                @click="onUnlinkGoogle"
+              >
+                <Unlink :size="16" /> {{ googleBusy ? 'Memproses…' : 'Putuskan tautan Google' }}
+              </button>
+              <small v-if="auth.user?.has_password === false" class="muted">
+                Buat kata sandi di bawah terlebih dahulu sebelum melepas akun Google.
+              </small>
+            </template>
+            <template v-else>
+              <p class="muted small">
+                Daftar sebelumnya tanpa Google? Tautkan akun Google kamu agar bisa masuk lebih mudah kapan saja.
+              </p>
+              <GoogleSignInButton text="continue_with" :disabled="googleBusy" @credential="onLinkGoogle" @error="(m) => (googleErr = m)" />
+            </template>
+            <span v-if="googleErr" class="err">{{ googleErr }}</span>
           </div>
-          <div class="field">
-            <label for="pk">Ulangi kata sandi baru</label>
-            <input id="pk" v-model="pw.confirm" :type="showPw ? 'text' : 'password'" class="input" :class="{ invalid: pwErr.confirm }" autocomplete="new-password" />
-            <span v-if="pwErr.confirm" class="err">{{ pwErr.confirm }}</span>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>{{ auth.user?.has_password === false ? 'Buat kata sandi' : 'Ubah kata sandi' }}</h2>
+            <KeyRound :size="18" class="muted" />
           </div>
-          <div class="row between">
-            <button type="button" class="show" @click="showPw = !showPw">
-              <component :is="showPw ? EyeOff : Eye" :size="15" /> {{ showPw ? 'Sembunyikan' : 'Tampilkan' }}
-            </button>
-            <button class="btn btn-primary" :disabled="pwBusy">{{ pwBusy ? 'Menyimpan…' : 'Ubah kata sandi' }}</button>
-          </div>
-        </form>
-      </section>
+          <form class="stack" @submit.prevent="changePassword">
+            <div v-if="auth.user?.has_password !== false" class="field">
+              <label for="pc">Kata sandi saat ini</label>
+              <input id="pc" v-model="pw.current" :type="showPw ? 'text' : 'password'" class="input" :class="{ invalid: pwErr.current_password }" autocomplete="current-password" />
+              <span v-if="pwErr.current_password" class="err">{{ pwErr.current_password }}</span>
+            </div>
+            <div class="field">
+              <label for="pn">Kata sandi baru</label>
+              <input id="pn" v-model="pw.next" :type="showPw ? 'text' : 'password'" class="input" :class="{ invalid: pwErr.new_password }" autocomplete="new-password" placeholder="Minimal 8 karakter" />
+              <span v-if="pwErr.new_password" class="err">{{ pwErr.new_password }}</span>
+            </div>
+            <div class="field">
+              <label for="pk">Ulangi kata sandi baru</label>
+              <input id="pk" v-model="pw.confirm" :type="showPw ? 'text' : 'password'" class="input" :class="{ invalid: pwErr.confirm }" autocomplete="new-password" />
+              <span v-if="pwErr.confirm" class="err">{{ pwErr.confirm }}</span>
+            </div>
+            <div class="row between">
+              <button type="button" class="show" @click="showPw = !showPw">
+                <component :is="showPw ? EyeOff : Eye" :size="15" /> {{ showPw ? 'Sembunyikan' : 'Tampilkan' }}
+              </button>
+              <button class="btn btn-primary" :disabled="pwBusy">
+                {{ pwBusy ? 'Menyimpan…' : (auth.user?.has_password === false ? 'Buat kata sandi' : 'Ubah kata sandi') }}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
     </div>
   </div>
 </template>
@@ -235,4 +313,9 @@ async function logout() {
 .example { display: flex; align-items: center; gap: 5px; padding: 10px 12px; border-radius: 12px; background: var(--accent-50); color: var(--accent-700); font-size: 0.82rem; flex-wrap: wrap; }
 .example b { color: var(--ink); }
 .show { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; font: inherit; font-size: 0.84rem; font-weight: 650; color: var(--muted); cursor: pointer; padding: 0; }
+.g-linked { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--brand-50); border: 1px solid var(--brand-100); }
+.g-ic { color: var(--brand); flex: none; }
+.g-info { display: flex; flex-direction: column; min-width: 0; }
+.g-info b { font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-info small { font-size: 0.78rem; color: var(--brand-700); }
 </style>

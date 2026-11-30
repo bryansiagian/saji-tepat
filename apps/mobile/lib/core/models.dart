@@ -8,10 +8,14 @@ List<T> _list<T>(dynamic v, T Function(Map<String, dynamic>) f) =>
 
 class User {
   final String id, email, name;
+  final bool hasPassword;
+  final String? googleEmail;
   User.fromJson(Map<String, dynamic> j)
       : id = j['id'],
         email = j['email'],
-        name = j['name'];
+        name = j['name'],
+        hasPassword = j['has_password'] != false,
+        googleEmail = j['google_email'];
 }
 
 class Store {

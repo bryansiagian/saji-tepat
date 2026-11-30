@@ -38,6 +38,9 @@ type Config struct {
 	SMTPFrom     string
 	SMTPFromName string
 	OTPTTL       time.Duration
+
+	// Google OAuth Client ID (Web client dipakai untuk verifikasi ID token Web & Android).
+	GoogleClientID string
 }
 
 // SMTPEnabled bernilai true bila kredensial SMTP sudah diisi.
@@ -93,8 +96,9 @@ func Load() (Config, error) {
 		// App Password Gmail sering disalin dengan spasi ("abcd efgh ijkl mnop"); spasi dibuang.
 		SMTPPassword: strings.ReplaceAll(strings.TrimSpace(os.Getenv("SMTP_PASSWORD")), " ", ""),
 		SMTPFrom:     strings.TrimSpace(os.Getenv("SMTP_FROM")),
-		SMTPFromName: get("SMTP_FROM_NAME", "SajiTepat"),
-		OTPTTL:       time.Duration(getInt("OTP_TTL_MINUTES", 10)) * time.Minute,
+		SMTPFromName:   get("SMTP_FROM_NAME", "SajiTepat"),
+		OTPTTL:         time.Duration(getInt("OTP_TTL_MINUTES", 10)) * time.Minute,
+		GoogleClientID: get("GOOGLE_CLIENT_ID", "342456706355-c5g9f50m4tl7mqune4mk8etpnsskf47l.apps.googleusercontent.com"),
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL wajib diisi")

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api.dart';
+import '../../core/google_auth.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -54,6 +55,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     'Asia/Jayapura': 'WIT (Maluku, Papua)',
   };
   bool _busy = false;
+  bool _googleBusy = false;
+
+  Future<void> _linkGoogle() async {
+    setState(() => _googleBusy = true);
+    try {
+      final token = await pickGoogleIdToken();
+      if (token == null) return;
+      await ref.read(sessionProvider.notifier).linkGoogle(token);
+      if (mounted) showSnack(context, 'Akun Google berhasil ditautkan.');
+    } catch (e) {
+      if (mounted) showSnack(context, errMsg(e), error: true);
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
+    }
+  }
+
+  Future<void> _unlinkGoogle(User u) async {
+    if (!u.hasPassword) {
+      showSnack(context, 'Buat kata sandi terlebih dahulu sebelum melepas akun Google.', error: true);
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Putuskan tautan Google?'),
+        content: Text('Setelah dilepas, kamu tidak lagi masuk ke akun ini memakai ${u.googleEmail ?? "Google"} (tetap bisa masuk pakai email & kata sandi).'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Putuskan')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _googleBusy = true);
+    try {
+      await ref.read(sessionProvider.notifier).unlinkGoogle();
+      if (mounted) showSnack(context, 'Tautan akun Google dilepas.');
+    } catch (e) {
+      if (mounted) showSnack(context, errMsg(e), error: true);
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
+    }
+  }
 
   Future<void> _save() async {
     final owner = _ownerName.text.trim();
@@ -211,10 +255,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           padding: EdgeInsets.zero,
           child: Column(children: [
             ListTile(
+              leading: IconBox(
+                s.user?.googleEmail != null ? Icons.link_rounded : Icons.add_link_rounded,
+                bg: s.user?.googleEmail != null ? AppColors.brand50 : AppColors.info50,
+                fg: s.user?.googleEmail != null ? AppColors.brand : AppColors.infoInk,
+                size: 36,
+                iconSize: 18,
+                radius: 10,
+              ),
+              title: const Text('Akun Google', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(
+                s.user?.googleEmail != null ? 'Tertaut · ${s.user!.googleEmail}' : 'Belum tertaut — ketuk untuk menautkan',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, color: s.user?.googleEmail != null ? AppColors.brand700 : AppColors.muted),
+              ),
+              trailing: _googleBusy
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : s.user?.googleEmail != null
+                      ? Text('Putuskan', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: s.user?.hasPassword == false ? AppColors.muted : AppColors.danger))
+                      : const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+              onTap: _googleBusy || s.user == null
+                  ? null
+                  : () => s.user!.googleEmail != null ? _unlinkGoogle(s.user!) : _linkGoogle(),
+            ),
+            const Divider(height: 1),
+            ListTile(
               leading: const IconBox(Icons.key_rounded, bg: AppColors.brand50, fg: AppColors.brand, size: 36, iconSize: 18, radius: 10),
-              title: const Text('Ubah kata sandi', style: TextStyle(fontWeight: FontWeight.w700)),
+              title: Text(s.user?.hasPassword == false ? 'Buat kata sandi' : 'Ubah kata sandi', style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: s.user?.hasPassword == false
+                  ? const Text('Opsional, untuk masuk pakai email atau melepas Google', style: TextStyle(fontSize: 12, color: AppColors.muted))
+                  : null,
               trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-              onTap: () => showModalBottomSheet(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => const _PasswordSheet()),
+              onTap: () => showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                showDragHandle: true,
+                builder: (_) => _PasswordSheet(hasPassword: s.user?.hasPassword != false),
+              ),
             ),
             const Divider(height: 1),
             ListTile(
@@ -229,21 +307,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
-/// Lembar ubah kata sandi.
-class _PasswordSheet extends StatefulWidget {
-  const _PasswordSheet();
+/// Lembar buat atau ubah kata sandi.
+class _PasswordSheet extends ConsumerStatefulWidget {
+  final bool hasPassword;
+  const _PasswordSheet({required this.hasPassword});
   @override
-  State<_PasswordSheet> createState() => _PasswordSheetState();
+  ConsumerState<_PasswordSheet> createState() => _PasswordSheetState();
 }
 
-class _PasswordSheetState extends State<_PasswordSheet> {
+class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
   final _cur = TextEditingController(), _new = TextEditingController(), _conf = TextEditingController();
   Map<String, String> _e = {};
   bool _busy = false, _hide = true;
 
+  @override
+  void dispose() {
+    _cur.dispose();
+    _new.dispose();
+    _conf.dispose();
+    super.dispose();
+  }
+
   Future<void> _submit() async {
     final e = <String, String>{};
-    if (_cur.text.isEmpty) e['current_password'] = 'Isi kata sandi saat ini.';
+    if (widget.hasPassword && _cur.text.isEmpty) e['current_password'] = 'Isi kata sandi saat ini.';
     if (_new.text.length < 8) {
       e['new_password'] = 'Minimal 8 karakter.';
     } else if (_new.text != _conf.text) {
@@ -254,9 +341,10 @@ class _PasswordSheetState extends State<_PasswordSheet> {
     setState(() => _busy = true);
     try {
       await Api.I.post('/api/v1/auth/password', {'current_password': _cur.text, 'new_password': _new.text});
+      await ref.read(sessionProvider.notifier).refreshMe();
       if (!mounted) return;
       Navigator.pop(context);
-      showSnack(context, 'Kata sandi berhasil diubah.');
+      showSnack(context, widget.hasPassword ? 'Kata sandi berhasil diubah.' : 'Kata sandi berhasil dibuat.');
     } catch (err) {
       if (err is ApiException && err.fields.isNotEmpty) {
         setState(() => _e = err.fields);
@@ -280,9 +368,9 @@ class _PasswordSheetState extends State<_PasswordSheet> {
   Widget build(BuildContext context) => Padding(
         padding: EdgeInsets.fromLTRB(24, 0, 24, MediaQuery.of(context).viewInsets.bottom + 24),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Ubah kata sandi', style: AppText.sheetTitle),
+          Text(widget.hasPassword ? 'Ubah kata sandi' : 'Buat kata sandi', style: AppText.sheetTitle),
           const SizedBox(height: 18),
-          _field('Kata sandi saat ini', _cur, 'current_password'),
+          if (widget.hasPassword) _field('Kata sandi saat ini', _cur, 'current_password'),
           _field('Kata sandi baru', _new, 'new_password', hint: 'Minimal 8 karakter'),
           _field('Ulangi kata sandi baru', _conf, 'confirm'),
           Align(
@@ -295,7 +383,10 @@ class _PasswordSheetState extends State<_PasswordSheet> {
             ),
           ),
           const SizedBox(height: 8),
-          FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Menyimpan…' : 'Ubah kata sandi')),
+          FilledButton(
+            onPressed: _busy ? null : _submit,
+            child: Text(_busy ? 'Menyimpan…' : (widget.hasPassword ? 'Ubah kata sandi' : 'Buat kata sandi')),
+          ),
         ]),
       );
 }

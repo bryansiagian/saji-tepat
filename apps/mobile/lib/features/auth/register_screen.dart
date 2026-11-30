@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api.dart';
+import '../../core/google_auth.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
@@ -123,6 +124,23 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
+  Future<void> _google() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _f = {};
+    });
+    try {
+      final token = await pickGoogleIdToken();
+      if (token == null) return;
+      await ref.read(sessionProvider.notifier).loginWithGoogle(token, storeName: _store.text.trim());
+    } catch (e) {
+      if (mounted) setState(() => _error = errMsg(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Widget _formStep() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -136,10 +154,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       ),
       const SizedBox(height: 6),
       const Text(
-        'Gunakan email aktif. Kami akan mengirim kode verifikasi.',
+        'Daftar instan lewat Google atau pakai email aktif untuk kode verifikasi.',
         style: TextStyle(color: AppColors.muted),
       ),
-      const SizedBox(height: 20),
+      const SizedBox(height: 16),
+      GoogleButton(label: 'Daftar cepat dengan Google', busy: _busy, onPressed: _google),
+      const SizedBox(height: 16),
+      const Row(children: [
+        Expanded(child: Divider()),
+        Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('atau isi manual', style: TextStyle(color: AppColors.muted, fontSize: 13))),
+        Expanded(child: Divider()),
+      ]),
+      const SizedBox(height: 16),
       const FieldLabel('Nama kamu'),
       TextField(
         controller: _name,

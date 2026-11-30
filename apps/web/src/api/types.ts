@@ -1,14 +1,17 @@
 // Tipe data sesuai kontrak REST /api/v1 (lihat packages/api-contract/openapi.yaml).
 // null = tidak diketahui; 0 = diketahui nol.
 
-export interface User { id: string; email: string; name: string; created_at: string }
+export interface User {
+  id: string; email: string; name: string; created_at: string
+  has_password?: boolean; google_email?: string | null
+}
 export interface Store {
   id: string; name: string; timezone: string; buffer_percent: number; onboarding_done: boolean
   created_at: string; updated_at?: string
   /** Foto profil toko ("/media/…"), null = belum ada. */
   photo_url?: string | null
 }
-export interface AuthResponse { token: string; expires_at: string; user: User; store: Store }
+export interface AuthResponse { token: string; expires_at: string; user: User; store: Store; is_new?: boolean }
 
 export interface Category { id: string; name: string; sort_order: number; menu_count: number; created_at: string; updated_at: string }
 

@@ -7,6 +7,7 @@ const router = createRouter({
   routes: [
     // Halaman perkenalan publik di alamat utama (tamu & pengguna yang sudah masuk boleh melihat).
     { path: '/', name: 'landing', component: () => import('./views/LandingView.vue'), meta: { public: true, title: 'Rencanakan porsi dengan data' } },
+    { path: '/privasi', name: 'privacy', component: () => import('./views/PrivacyView.vue'), meta: { public: true, title: 'Kebijakan Privasi' } },
     { path: '/masuk', name: 'login', component: () => import('./views/LoginView.vue'), meta: { guest: true, title: 'Masuk' } },
     { path: '/daftar', name: 'register', component: () => import('./views/RegisterView.vue'), meta: { guest: true, title: 'Daftar' } },
     { path: '/mulai', name: 'onboarding', component: () => import('./views/OnboardingView.vue'), meta: { title: 'Mulai' } },

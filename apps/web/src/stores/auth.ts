@@ -46,6 +46,22 @@ export const useAuth = defineStore('auth', {
       this.menus = []
       this.categories = []
     },
+    async loginWithGoogle(idToken: string, storeName?: string) {
+      const res = await api.post<AuthResponse>('/api/v1/auth/google', {
+        id_token: idToken,
+        store_name: storeName || '',
+        timezone: 'Asia/Jakarta',
+      })
+      this.applyAuth(res)
+      await this.loadMenus()
+      return res
+    },
+    async linkGoogle(idToken: string) {
+      this.user = await api.post<User>('/api/v1/auth/google/link', { id_token: idToken })
+    },
+    async unlinkGoogle() {
+      this.user = await api.del<User>('/api/v1/auth/google/link')
+    },
     async loadMenus() {
       const [r, c] = await Promise.all([
         api.get<{ menus: Menu[] }>('/api/v1/menus'),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api.dart';
+import '../../core/google_auth.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
@@ -140,6 +141,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  Future<void> _google() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final token = await pickGoogleIdToken();
+      if (token == null) return;
+      await ref.read(sessionProvider.notifier).loginWithGoogle(token);
+    } catch (e) {
+      if (mounted) setState(() => _error = errMsg(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
@@ -181,6 +198,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               onPressed: _busy ? null : _submit,
               child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Masuk'),
             ),
+            const SizedBox(height: 16),
+            const Row(children: [
+              Expanded(child: Divider()),
+              Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('atau', style: TextStyle(color: AppColors.muted, fontSize: 13))),
+              Expanded(child: Divider()),
+            ]),
+            const SizedBox(height: 16),
+            GoogleButton(label: 'Masuk dengan Google', busy: _busy, onPressed: _google),
             const Spacer(),
             const SizedBox(height: 12),
             Row(
