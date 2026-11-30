@@ -18,6 +18,9 @@ import '../recap/recap_screen.dart';
 /// 0 Beranda · 1 Rencana · 2 Rekap (input manual) · 3 Riwayat · 4 Lainnya
 final homeTab = ValueNotifier<int>(0);
 
+/// Tanggal target yang dibuka saat beralih ke tab Rencana (null = default tanggal aktif).
+final planDate = ValueNotifier<String?>(null);
+
 /// Pilihan cara memasukkan data penjualan: Scan, Impor CSV, atau Input manual.
 /// Dipanggil dari tombol tengah taskbar dan dari tombol "Tambah data" di layar lain.
 Future<void> showInputSheet(BuildContext context) {

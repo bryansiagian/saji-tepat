@@ -156,17 +156,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 sub: last.produced != null && last.wasted != null && last.produced! > 0 ? pct(last.wasted! / last.produced! * 100) : 'porsi',
                 color: AppColors.wasted)),
       ]),
-      if (last.stockoutMenus > 0) ...[
-        const SizedBox(height: 10),
-        Row(children: [
-          const Icon(Icons.info_outline_rounded, size: 15, color: AppColors.accent700),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text('${last.stockoutMenus} menu habis di hari itu — rekomendasi hari ini sudah memperhitungkannya',
-                style: const TextStyle(color: AppColors.accent700, fontSize: 12, fontWeight: FontWeight.w600)),
-          ),
-        ]),
-      ],
       const SizedBox(height: 28),
 
       // ---------- Tren 7 hari ----------
@@ -329,11 +318,38 @@ class _Hero extends StatelessWidget {
               height: 46,
               child: FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppColors.brand700, minimumSize: const Size(48, 46)),
-                onPressed: () => homeTab.value = 1,
+                onPressed: () {
+                  planDate.value = todayStore();
+                  homeTab.value = 1;
+                },
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text(pending > 0 ? 'Konfirmasi $pending menu lagi' : 'Lihat rencana'),
                   const SizedBox(width: 4),
                   const Icon(Icons.chevron_right_rounded, size: 20),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  backgroundColor: Colors.white.withValues(alpha: 0.14),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
+                  minimumSize: const Size(48, 44),
+                ),
+                onPressed: () {
+                  planDate.value = addDays(todayStore(), 1);
+                  homeTab.value = 1;
+                },
+                child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(Icons.event_rounded, size: 17),
+                  SizedBox(width: 6),
+                  Text('Lihat rencana masak besok'),
+                  SizedBox(width: 4),
+                  Icon(Icons.chevron_right_rounded, size: 19),
                 ]),
               ),
             ),

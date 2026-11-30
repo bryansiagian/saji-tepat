@@ -15,11 +15,11 @@ const preview = ref<Preview | null>(null)
 const mapping = ref<Record<string, string>>({})
 const loading = ref(false)
 const committing = ref(false)
-const dupAction = ref<'skip' | 'replace'>('skip')
+const dupAction = ref<'skip' | 'replace'>('replace')
 const result = ref<ImportSummary | null>(null)
 const history = ref<ImportItem[]>([])
 const drag = ref(false)
-const onlyProblems = ref(false)
+const rowFilter = ref<'all' | 'new' | 'dup' | 'err'>('all')
 const aliasTarget = ref<Record<string, string>>({})
 
 const FIELD_LABEL: Record<string, string> = {
@@ -76,7 +76,15 @@ async function runPreview() {
 const step = computed(() => (result.value ? 3 : preview.value ? 2 : 1))
 const STEPS = ['Unggah file', 'Periksa & petakan kolom', 'Simpan ke riwayat']
 
-const rows = computed(() => (preview.value?.rows || []).filter((r) => !onlyProblems.value || r.errors.length || r.duplicate))
+const rows = computed(() => (preview.value?.rows || []).filter((r) => {
+  if (rowFilter.value === 'new') return !!r.new_menu
+  if (rowFilter.value === 'dup') return r.duplicate
+  if (rowFilter.value === 'err') return r.errors.length > 0
+  return true
+}))
+const changedDupCount = computed(() => preview.value?.summary.duplicates_changed ?? (preview.value?.rows || []).filter((r) => !r.errors.length && r.duplicate && r.duplicate_changed).length)
+const sameDupCount = computed(() => preview.value?.summary.duplicates_same ?? Math.max((preview.value?.summary.duplicates ?? 0) - changedDupCount.value, 0))
+const newMenuRowCount = computed(() => (preview.value?.rows || []).filter((r) => r.new_menu).length)
 /** Saran kategori untuk isian menu baru: kategori toko + kategori umum. */
 const catOptions = computed(() => {
   const names = [...auth.categories.map((c) => c.name), 'Makanan', 'Minuman', 'Camilan']
@@ -263,7 +271,12 @@ async function template(fmt: 'xlsx' | 'csv' = 'xlsx') {
         <section class="card pad-0 span-2">
           <div class="card-head pad">
             <h2>Pratinjau</h2>
-            <label class="check small"><input v-model="onlyProblems" type="checkbox" /> Hanya yang bermasalah</label>
+            <div class="row filter-pills">
+              <button type="button" class="pill-btn" :class="{ on: rowFilter === 'all' }" @click="rowFilter = 'all'">Semua ({{ preview.rows.length }})</button>
+              <button v-if="newMenuRowCount" type="button" class="pill-btn" :class="{ on: rowFilter === 'new' }" @click="rowFilter = 'new'">Menu baru ({{ newMenuRowCount }})</button>
+              <button v-if="preview.summary.duplicates" type="button" class="pill-btn" :class="{ on: rowFilter === 'dup' }" @click="rowFilter = 'dup'">Sudah ada ({{ preview.summary.duplicates }})</button>
+              <button v-if="preview.summary.invalid" type="button" class="pill-btn" :class="{ on: rowFilter === 'err' }" @click="rowFilter = 'err'">Bermasalah ({{ preview.summary.invalid }})</button>
+            </div>
           </div>
           <div class="table-wrap prev-table">
             <table class="table">
@@ -284,7 +297,11 @@ async function template(fmt: 'xlsx' | 'csv' = 'xlsx') {
                   <td>{{ r.parsed ? (r.parsed.stockout === null ? '—' : r.parsed.stockout ? 'Ya' : 'Tidak') : r.raw[mapping.stockout] }}</td>
                   <td>
                     <span v-if="r.errors.length" class="err-text">{{ r.errors.map((e) => e.message).join(' ') }}</span>
-                    <span v-else-if="r.duplicate" class="badge amber">Sudah ada</span>
+                    <template v-else-if="r.duplicate">
+                      <span v-if="r.duplicate_changed" class="badge amber">Angka berubah</span>
+                      <span v-else class="badge">Sama · dilewati</span>
+                      <small v-if="r.duplicate_changed && r.existing_record" class="muted diff-note">Sebelumnya: Terjual {{ num(r.existing_record.sold) }}</small>
+                    </template>
                     <span v-else-if="r.new_menu" class="badge blue">Menu baru</span>
                     <span v-else class="badge green">Siap</span>
                   </td>
@@ -300,10 +317,13 @@ async function template(fmt: 'xlsx' | 'csv' = 'xlsx') {
           <h3>Simpan {{ preview.summary.valid }} baris valid</h3>
           <p class="muted small">Baris bermasalah tidak disimpan. Perbaiki di file lalu unggah ulang bila perlu.</p>
         </div>
-        <div v-if="preview.summary.duplicates" class="dup-choice">
-          <span class="label">{{ preview.summary.duplicates }} tanggal sudah punya rekap:</span>
-          <label class="check"><input v-model="dupAction" type="radio" value="skip" /> Lewati (pertahankan data lama)</label>
-          <label class="check"><input v-model="dupAction" type="radio" value="replace" /> Ganti dengan data file</label>
+        <div v-if="changedDupCount > 0" class="dup-choice">
+          <span class="label">{{ changedDupCount }} data bertanggal sama angkanya berubah<template v-if="sameDupCount > 0"> ({{ sameDupCount }} data sama otomatis dilewati)</template>:</span>
+          <label class="check"><input v-model="dupAction" type="radio" value="replace" /> Perbarui yang berubah (menimpa data lama di tanggal itu)</label>
+          <label class="check"><input v-model="dupAction" type="radio" value="skip" /> Lewati semua (pertahankan data lama, hanya tambah yang baru)</label>
+        </div>
+        <div v-else-if="sameDupCount > 0" class="dup-choice">
+          <span class="muted small">{{ sameDupCount }} data bertanggal sama angkanya persis sama dan otomatis dilewati.</span>
         </div>
         <button class="btn btn-primary" :disabled="committing || !preview.summary.valid" @click="commit">
           <CheckCircle2 :size="17" /> {{ committing ? 'Menyimpan…' : 'Konfirmasi & simpan' }}
@@ -378,4 +398,8 @@ a.alt svg:last-child { color: var(--muted); }
 .badge.blue { background: var(--info-50); color: var(--info); }
 .tpl-actions { gap: 8px; flex-wrap: wrap; }
 .m-cell { display: flex; align-items: center; gap: 8px; }
+.filter-pills { gap: 6px; flex-wrap: wrap; }
+.pill-btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 99px; padding: 5px 11px; font-size: 0.78rem; font-weight: 650; cursor: pointer; }
+.pill-btn.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.diff-note { display: block; margin-top: 2px; font-size: 0.75rem; }
 </style>

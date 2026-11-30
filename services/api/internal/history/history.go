@@ -183,6 +183,23 @@ func (h *Handler) Delete(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+type ExistingRecord struct {
+	Produced *int  `json:"produced"`
+	Sold     *int  `json:"sold"`
+	Wasted   *int  `json:"wasted"`
+	Stockout *bool `json:"stockout"`
+	IsClosed bool  `json:"is_closed"`
+}
+
+// SameValues mengembalikan true bila seluruh angka & status input sama persis dengan rekap yang sudah ada.
+func SameValues(old ExistingRecord, in Input) bool {
+	return eqInt(old.Produced, in.Produced) &&
+		eqInt(old.Sold, in.Sold) &&
+		eqInt(old.Wasted, in.Wasted) &&
+		eqBool(old.Stockout, in.Stockout) &&
+		old.IsClosed == in.IsClosed
+}
+
 type snapshot struct {
 	Produced, Sold, Wasted *int
 	Stockout               *bool
@@ -203,10 +220,13 @@ func Save(ctx context.Context, tx db.DBTX, storeID, userID, source string, in In
 	}
 	if exists && eqInt(old.Produced, in.Produced) && eqInt(old.Sold, in.Sold) && eqInt(old.Wasted, in.Wasted) &&
 		eqBool(old.Stockout, in.Stockout) && old.IsClosed == in.IsClosed {
-		// Angka sama: hanya catatan yang mungkin berubah.
-		_, err := tx.Exec(ctx, `UPDATE daily_records SET note=$4, updated_by=$5, updated_at=now()
-			WHERE store_id=$1 AND menu_id=$2 AND business_date=$3`, storeID, in.MenuID, in.BusinessDate, in.Note, userID)
-		return "unchanged", err
+		// Angka sama: hanya catatan yang mungkin berubah bila diisi.
+		if in.Note != nil {
+			_, err := tx.Exec(ctx, `UPDATE daily_records SET note=$4, updated_by=$5, updated_at=now()
+				WHERE store_id=$1 AND menu_id=$2 AND business_date=$3`, storeID, in.MenuID, in.BusinessDate, in.Note, userID)
+			return "unchanged", err
+		}
+		return "unchanged", nil
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO daily_records
 			(store_id, menu_id, business_date, produced, sold, wasted, stockout, is_closed, note, source, created_by, updated_by)
@@ -232,24 +252,39 @@ func Save(ctx context.Context, tx db.DBTX, storeID, userID, source string, in In
 	return action, audit.Log(ctx, tx, storeID, userID, "daily_record."+action, meta)
 }
 
-// Exists memeriksa apakah sudah ada rekap untuk menu+tanggal (deteksi duplikat impor).
-func ExistingKeys(ctx context.Context, q db.DBTX, storeID string, from, to time.Time) (map[string]bool, error) {
-	rows, err := q.Query(ctx, `SELECT menu_id, business_date FROM daily_records WHERE store_id=$1 AND business_date BETWEEN $2 AND $3`,
+// ExistingRecords memuat ringkasan nilai rekap yang sudah ada per "menu_id|YYYY-MM-DD".
+func ExistingRecords(ctx context.Context, q db.DBTX, storeID string, from, to time.Time) (map[string]ExistingRecord, error) {
+	rows, err := q.Query(ctx, `SELECT menu_id, business_date, produced, sold, wasted, stockout, is_closed
+		FROM daily_records WHERE store_id=$1 AND business_date BETWEEN $2 AND $3`,
 		storeID, from, to)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]bool{}
+	out := map[string]ExistingRecord{}
 	for rows.Next() {
 		var mid string
 		var d time.Time
-		if err := rows.Scan(&mid, &d); err != nil {
+		var rec ExistingRecord
+		if err := rows.Scan(&mid, &d, &rec.Produced, &rec.Sold, &rec.Wasted, &rec.Stockout, &rec.IsClosed); err != nil {
 			return nil, err
 		}
-		out[mid+"|"+d.Format("2006-01-02")] = true
+		out[mid+"|"+d.Format("2006-01-02")] = rec
 	}
 	return out, rows.Err()
+}
+
+// ExistingKeys memeriksa apakah sudah ada rekap untuk menu+tanggal (deteksi duplikat impor).
+func ExistingKeys(ctx context.Context, q db.DBTX, storeID string, from, to time.Time) (map[string]bool, error) {
+	recs, err := ExistingRecords(ctx, q, storeID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(recs))
+	for k := range recs {
+		out[k] = true
+	}
+	return out, nil
 }
 
 func eqInt(a, b *int) bool {

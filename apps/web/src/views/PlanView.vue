@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ChevronLeft, ChevronRight, CalendarDays, UtensilsCrossed, Trophy, SlidersHorizontal } from 'lucide-vue-next'
 import RecommendationCard from '../components/RecommendationCard.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -12,7 +13,15 @@ import { useAuth } from '../stores/auth'
 import { addDays, dayLong, num, pct, parseDay } from '../lib/format'
 
 const auth = useAuth()
-const date = ref(auth.today)
+const route = useRoute()
+function pickQueryDate(v: unknown) {
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= auth.today && v <= addDays(auth.today, 14) ? v : null
+}
+const date = ref(pickQueryDate(route.query.date) ?? auth.today)
+watch(() => route.query.date, (v) => {
+  const d = pickQueryDate(v)
+  if (d && d !== date.value) date.value = d
+})
 const data = ref<RecommendationList | null>(null)
 const loading = ref(true)
 const error = ref('')

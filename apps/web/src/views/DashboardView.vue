@@ -157,7 +157,7 @@ async function exportExcel() {
           <div class="kpi">
             <span class="k-label">Stok habis</span>
             <b class="k-num num">{{ t.stockout_days }}<small> kali</small></b>
-            <span class="k-foot">menu habis di hari itu</span>
+            <span class="k-foot">tercatat habis terjual</span>
           </div>
         </div>
 
@@ -205,7 +205,10 @@ async function exportExcel() {
         <section class="card pad-0">
           <div class="card-head pad">
             <h2>Rencana hari ini</h2>
-            <RouterLink to="/rencana" class="link">Buka rencana <ChevronRight :size="16" /></RouterLink>
+            <div class="row" style="gap: 12px; flex-wrap: wrap">
+              <RouterLink :to="`/rencana?date=${addDays(auth.today, 1)}`" class="btn btn-soft btn-sm">Lihat rencana masak besok <ChevronRight :size="15" /></RouterLink>
+              <RouterLink to="/rencana" class="link">Buka rencana <ChevronRight :size="16" /></RouterLink>
+            </div>
           </div>
           <table class="table plan">
             <thead><tr><th>Menu</th><th class="r">Rekomendasi</th><th class="r">Rencana</th><th class="r">Status</th></tr></thead>

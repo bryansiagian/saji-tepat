@@ -18,7 +18,8 @@ class ScanReviewScreen extends ConsumerStatefulWidget {
 
 class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
   late final List<DraftRow> _rows = widget.scan.rows;
-  String _dup = 'skip';
+  String _dup = 'replace';
+  String _filter = 'all';
   bool _busy = false;
   Map<String, String> _fieldErr = {};
 
@@ -131,7 +132,18 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
   Widget build(BuildContext context) {
     final menus = ref.watch(sessionProvider).menus;
     final needs = _rows.where((r) => r.needsReview).length;
-    final dups = _rows.where((r) => r.duplicate && r.include).length;
+    final changedDups = _rows.where((r) => r.include && r.isChangedDuplicate).length;
+    final sameDups = _rows.where((r) => r.isSameAsExisting).length;
+    final fallbackDups = _rows.where((r) => r.duplicate && r.include && r.existingRecord == null).length;
+    final hasAnyDups = changedDups + fallbackDups > 0;
+    final newCount = _rows.where((r) => r.createNew).length;
+    final dupCount = _rows.where((r) => r.duplicate).length;
+    final shownRows = _rows.where((r) => switch (_filter) {
+          'new' => r.createNew,
+          'dup' => r.duplicate,
+          'review' => r.needsReview,
+          _ => true,
+        }).toList();
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 64,
@@ -162,18 +174,32 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (dups > 0) ...[
+              if (hasAnyDups) ...[
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
-                      child: Text('$dups tanggal sudah punya rekap:', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${changedDups + fallbackDups} data bertanggal sama berubah:', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 2),
+                          Text(
+                            _dup == 'replace'
+                                ? 'Perbarui = timpa angka lama; data sama tetap dilewati.'
+                                : 'Lewati = laporan lama tetap aman.',
+                            style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                          ),
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     SegmentedButton<String>(
                       showSelectedIcon: false,
                       style: const ButtonStyle(visualDensity: VisualDensity.compact),
                       segments: const [
+                        ButtonSegment(value: 'replace', label: Text('Perbarui')),
                         ButtonSegment(value: 'skip', label: Text('Lewati')),
-                        ButtonSegment(value: 'replace', label: Text('Ganti')),
                       ],
                       selected: {_dup},
                       onSelectionChanged: (v) => setState(() => _dup = v.first),
@@ -181,6 +207,15 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
+              ] else if (sameDups > 0) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    '$sameDups data sama persis dengan riwayat (otomatis dilewati).',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                  ),
+                ),
               ],
               Row(
                 children: [
@@ -196,7 +231,11 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                   Expanded(
                     child: FilledButton(
                       onPressed: _busy || _selected == 0 ? null : _confirm,
-                      child: Text(_busy ? 'Menyimpan…' : 'Simpan $_selected baris ke riwayat'),
+                      child: Text(
+                        _busy
+                            ? 'Menyimpan…'
+                            : (_selected == 0 && sameDups > 0 ? 'Tidak ada perubahan baru' : 'Simpan $_selected baris ke riwayat'),
+                      ),
                     ),
                   ),
                 ],
@@ -339,6 +378,29 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
           const SizedBox(height: 12),
           for (final e in widget.scan.pageErrors) ...[AlertBox.warn(e), const SizedBox(height: 8)],
           const AlertBox.info('Belum ada yang tersimpan. Periksa tiap baris, ketuk untuk mengubah, lalu tekan Simpan. Kosong = tidak diketahui.'),
+          if (newCount > 0 || dupCount > 0 || needs > 0) ...[
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final opt in [
+                    ('all', 'Semua (${_rows.length})'),
+                    if (newCount > 0) ('new', 'Menu baru ($newCount)'),
+                    if (dupCount > 0) ('dup', 'Sudah ada ($dupCount)'),
+                    if (needs > 0) ('review', 'Perlu dicek ($needs)'),
+                  ]) ...[
+                    ChoiceChip(
+                      label: Text(opt.$2),
+                      selected: _filter == opt.$1,
+                      onSelected: (_) => setState(() => _filter = opt.$1),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           if (_rows.isEmpty)
             const Panel(
@@ -354,7 +416,7 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
               ),
               child: Column(
                 children: [
-                  for (final (i, r) in _rows.indexed) ...[if (i > 0) const Divider(height: 1, color: AppColors.line), _rowCard(i, r, menus)],
+                  for (final (i, r) in shownRows.indexed) ...[if (i > 0) const Divider(height: 1, color: AppColors.line), _rowCard(i, r, menus)],
                 ],
               ),
             ),
@@ -480,7 +542,12 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                                       icon: Icons.auto_awesome_rounded,
                                     ),
                                   if (r.stockout == true) const Pill.purple('Habis'),
-                                  if (r.duplicate) const Pill('Sudah ada'),
+                                  if (r.isChangedDuplicate)
+                                    const Pill.amber('Angka berubah')
+                                  else if (r.isSameAsExisting)
+                                    const Pill('Sama · dilewati')
+                                  else if (r.duplicate)
+                                    const Pill('Sudah ada'),
                                 ],
                               ),
                             ],
@@ -515,7 +582,7 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                 ),
               ),
             ),
-            if (open && r.issues.isNotEmpty)
+            if (open && (r.issues.isNotEmpty || r.isChangedDuplicate || r.isSameAsExisting))
               Padding(
                 padding: EdgeInsets.fromLTRB(16, 2, 16, r.include ? 12 : 16),
                 child: Container(
@@ -529,6 +596,46 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (r.isChangedDuplicate)
+                        Padding(
+                          padding: EdgeInsets.only(bottom: r.issues.isNotEmpty ? 4 : 0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 2),
+                                child: Icon(Icons.sync_alt_rounded, size: 14, color: AppColors.accent700),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Sebelumnya tersimpan: Terjual ${r.existingRecord?.sold ?? '—'} (akan diperbarui bila dipilih)',
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.accent700, height: 1.35),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else if (r.isSameAsExisting)
+                        Padding(
+                          padding: EdgeInsets.only(bottom: r.issues.isNotEmpty ? 4 : 0),
+                          child: const Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: EdgeInsets.only(top: 2),
+                                child: Icon(Icons.check_circle_outline_rounded, size: 14, color: AppColors.muted),
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Angka sama persis dengan riwayat — otomatis dilewati.',
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.muted, height: 1.35),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       for (final (j, is_) in r.issues.indexed) ...[
                         if (j > 0) const SizedBox(height: 4),
                         Row(

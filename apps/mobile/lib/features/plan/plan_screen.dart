@@ -8,6 +8,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/category_chips.dart';
 import '../../widgets/common.dart';
+import '../home/home_shell.dart' show planDate;
 
 /// Rencana produksi: pilih tanggal → pilih menu → setujui atau ubah rekomendasi.
 class PlanScreen extends StatefulWidget {
@@ -29,6 +30,7 @@ class _PlanScreenState extends State<PlanScreen> {
 
   @override
   void dispose() {
+    planDate.removeListener(_onExternalDate);
     _search.dispose();
     super.dispose();
   }
@@ -38,7 +40,21 @@ class _PlanScreenState extends State<PlanScreen> {
   @override
   void initState() {
     super.initState();
+    if (planDate.value != null) {
+      _date = planDate.value!;
+      planDate.value = null;
+    }
+    planDate.addListener(_onExternalDate);
     _load();
+  }
+
+  void _onExternalDate() {
+    final next = planDate.value;
+    if (next == null || !mounted) return;
+    planDate.value = null;
+    if (next != _date) {
+      _setDate(next);
+    }
   }
 
   Future<void> _load() async {

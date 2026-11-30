@@ -83,16 +83,23 @@ export interface Summary {
   menus_active: number; records_ever: number; last_record_date: string | null; days_in_range: number; days_with_data: number
 }
 
+export interface ExistingSnapshot {
+  produced: number | null; sold: number | null; wasted: number | null; stockout: boolean | null; is_closed: boolean
+}
 export interface RowError { field: string; message: string }
 export interface PreviewRow {
   row_number: number; raw: Record<string, string>; parsed: RecordInput | null
   menu_name: string; errors: RowError[]; duplicate: boolean
+  duplicate_changed?: boolean
+  existing_record?: ExistingSnapshot | null
   /** Menu belum terdaftar: dibuat otomatis saat disimpan. */
   new_menu?: boolean
 }
 export interface NewMenu { name: string; category: string; category_exists: boolean }
 export interface ImportSummary {
-  total: number; valid: number; invalid: number; duplicates: number; created?: number; replaced?: number; skipped?: number
+  total: number; valid: number; invalid: number; duplicates: number
+  duplicates_changed?: number; duplicates_same?: number
+  created?: number; replaced?: number; skipped?: number
   menus_created?: number; categories_created?: number
 }
 export interface Preview {
@@ -108,6 +115,8 @@ export interface DraftRow {
   index: number; raw_text: string; business_date: string | null; menu_text: string | null
   menu_id: string | null; menu_name: string | null; sold: number | null; produced: number | null
   wasted: number | null; stockout: boolean | null; needs_review: boolean; issues: string[]; duplicate: boolean
+  duplicate_changed?: boolean
+  existing_record?: ExistingSnapshot | null
   page?: number
   new_menu?: NewMenu | null
 }

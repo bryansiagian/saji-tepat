@@ -44,4 +44,25 @@ void main() {
     await tester.enterText(find.byType(TextField), '12');
     expect(got, 12);
   });
+
+  test('DraftRow membedakan duplikat sama persis vs berubah', () {
+    final same = DraftRow.fromJson({
+      'index': 0,
+      'raw_text': '1/11 Nasi Goreng 45',
+      'business_date': '2026-11-01',
+      'menu_id': 'm1',
+      'sold': 45,
+      'duplicate': true,
+      'duplicate_changed': false,
+      'existing_record': {'produced': null, 'sold': 45, 'wasted': null, 'stockout': null, 'is_closed': false},
+      'issues': ['sudah_ada_rekap'],
+    });
+    expect(same.isSameAsExisting, isTrue);
+    expect(same.isChangedDuplicate, isFalse);
+    expect(same.include, isFalse);
+
+    same.sold = 50;
+    expect(same.isSameAsExisting, isFalse);
+    expect(same.isChangedDuplicate, isTrue);
+  });
 }

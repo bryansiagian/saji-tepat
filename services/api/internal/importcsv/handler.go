@@ -43,23 +43,27 @@ type RowError struct {
 }
 
 type PreviewRow struct {
-	RowNumber int               `json:"row_number"`
-	Raw       map[string]string `json:"raw"`
-	Parsed    *history.Input    `json:"parsed"`
-	MenuName  string            `json:"menu_name"`
-	NewMenu   bool              `json:"new_menu"` // menu belum terdaftar, akan dibuat saat Simpan
-	Errors    []RowError        `json:"errors"`
-	Duplicate bool              `json:"duplicate"`
+	RowNumber        int                     `json:"row_number"`
+	Raw              map[string]string       `json:"raw"`
+	Parsed           *history.Input          `json:"parsed"`
+	MenuName         string                  `json:"menu_name"`
+	NewMenu          bool                    `json:"new_menu"` // menu belum terdaftar, akan dibuat saat Simpan
+	Errors           []RowError              `json:"errors"`
+	Duplicate        bool                    `json:"duplicate"`
+	DuplicateChanged bool                    `json:"duplicate_changed,omitempty"`
+	Existing         *history.ExistingRecord `json:"existing_record,omitempty"`
 }
 
 type Summary struct {
-	Total      int `json:"total"`
-	Valid      int `json:"valid"`
-	Invalid    int `json:"invalid"`
-	Duplicates int `json:"duplicates"`
-	Created    int `json:"created,omitempty"`
-	Replaced   int `json:"replaced,omitempty"`
-	Skipped    int `json:"skipped,omitempty"`
+	Total             int `json:"total"`
+	Valid             int `json:"valid"`
+	Invalid           int `json:"invalid"`
+	Duplicates        int `json:"duplicates"`
+	DuplicatesChanged int `json:"duplicates_changed,omitempty"`
+	DuplicatesSame    int `json:"duplicates_same,omitempty"`
+	Created           int `json:"created,omitempty"`
+	Replaced          int `json:"replaced,omitempty"`
+	Skipped           int `json:"skipped,omitempty"`
 	// Diisi saat commit: menu & kategori yang dibuat otomatis.
 	MenusCreated      int `json:"menus_created,omitempty"`
 	CategoriesCreated int `json:"categories_created,omitempty"`
@@ -279,7 +283,7 @@ func (h *Handler) Preview(c *gin.Context) {
 		return
 	}
 	today := t.Today()
-	existing, err := history.ExistingKeys(c, h.Pool, t.StoreID, today.AddDate(-3, 0, 0), today)
+	existing, err := history.ExistingRecords(c, h.Pool, t.StoreID, today.AddDate(-3, 0, 0), today)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
@@ -392,7 +396,12 @@ func (h *Handler) Preview(c *gin.Context) {
 				addErr("business_date", fmt.Sprintf("Duplikat dengan baris %d di file yang sama.", prev))
 			} else {
 				seen[key] = row.RowNumber
-				row.Duplicate = existing[key]
+				if rec, dup := existing[key]; dup {
+					row.Duplicate = true
+					recCopy := rec
+					row.Existing = &recCopy
+					row.DuplicateChanged = !history.SameValues(rec, in)
+				}
 			}
 		}
 		if len(row.Errors) == 0 {
@@ -476,6 +485,11 @@ func (h *Handler) Preview(c *gin.Context) {
 			resp.Summary.Valid++
 			if r.Duplicate {
 				resp.Summary.Duplicates++
+				if r.DuplicateChanged {
+					resp.Summary.DuplicatesChanged++
+				} else {
+					resp.Summary.DuplicatesSame++
+				}
 			}
 		}
 	}
@@ -621,13 +635,17 @@ func (h *Handler) Commit(c *gin.Context) {
 				sum.Skipped++
 				continue
 			}
-			if _, err := history.Save(c, tx, t.StoreID, t.UserID, "csv", in); err != nil {
+			act, err := history.Save(c, tx, t.StoreID, t.UserID, "csv", in)
+			if err != nil {
 				return err
 			}
-			if exists {
-				sum.Replaced++
-			} else {
+			switch act {
+			case "created":
 				sum.Created++
+			case "updated":
+				sum.Replaced++
+			case "unchanged":
+				sum.Skipped++
 			}
 		}
 		sumJSON, _ := json.Marshal(sum)

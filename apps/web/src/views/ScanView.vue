@@ -10,7 +10,7 @@ import Modal from '../components/Modal.vue'
 import HelpTip from '../components/HelpTip.vue'
 import MenuAvatar from '../components/MenuAvatar.vue'
 import { api, ApiError, errMsg } from '../api/client'
-import type { DraftRow, LedgerScan, ScanConfig } from '../api/types'
+import type { DraftRow, ExistingSnapshot, LedgerScan, ScanConfig } from '../api/types'
 import { useAuth } from '../stores/auth'
 import { dateTime } from '../lib/format'
 import { toast } from '../lib/toast'
@@ -31,6 +31,9 @@ interface EditableRow {
   stockout: boolean | null
   include: boolean
   duplicate: boolean
+  origMenuId: string | null
+  origDate: string | null
+  existingRecord: ExistingSnapshot | null
   needsReview: boolean
   issues: string[]
 }
@@ -39,11 +42,15 @@ const ISSUE_LABEL: Record<string, string> = {
   menu_dari_alias: 'Dari alias',
   menu_tidak_dikenal: 'Menu belum terdaftar',
   menu_baru: 'Menu baru',
+  menu_perlu_konfirmasi: 'Menu perlu dicek',
   menu_kosong: 'Menu kosong',
   tanggal_kosong: 'Tanggal kosong',
   tanggal_tidak_valid: 'Tanggal tidak valid',
+  tahun_diasumsikan: 'Tahun diasumsikan (tidak tertulis di catatan)',
   terjual_kosong: 'Terjual kosong',
   sudah_ada_rekap: 'Sudah ada rekap',
+  sisa_bukan_buang: '"Sisa" ≠ terbuang',
+  nominal_rupiah: 'Nominal rupiah, bukan porsi',
   angka_di_luar_batas: 'Angka di luar batas',
 }
 
@@ -73,7 +80,8 @@ const error = ref('')
 
 const activeScan = ref<LedgerScan | null>(null)
 const draftRows = ref<EditableRow[]>([])
-const dupAction = ref<'skip' | 'replace'>('skip')
+const rowFilter = ref<'all' | 'new' | 'dup' | 'review'>('all')
+const dupAction = ref<'skip' | 'replace'>('replace')
 const confirming = ref(false)
 const rowErrors = ref<Record<string, string>>({})
 const confirmResult = ref<{ created: number; replaced: number; skipped: number; menus_created?: number; categories_created?: number } | null>(null)
@@ -94,8 +102,30 @@ const catOptions = computed(() => {
   return names.filter((n, i) => names.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i)
 })
 
+function isRowDuplicate(r: EditableRow): boolean {
+  return r.duplicate && !!r.origMenuId && r.menuSelect === r.origMenuId && r.businessDate === r.origDate
+}
+function isRowSame(r: EditableRow): boolean {
+  if (!isRowDuplicate(r) || !r.existingRecord) return false
+  const e = r.existingRecord
+  return r.produced === e.produced && r.sold === e.sold && r.wasted === e.wasted && r.stockout === e.stockout && !e.is_closed
+}
+function isRowChanged(r: EditableRow): boolean {
+  return isRowDuplicate(r) && !isRowSame(r)
+}
+
+const shownDraftRows = computed(() => draftRows.value.filter((r) => {
+  if (rowFilter.value === 'new') return r.menuSelect === '__new__'
+  if (rowFilter.value === 'dup') return isRowDuplicate(r)
+  if (rowFilter.value === 'review') return r.needsReview
+  return true
+}))
 const selectedRows = computed(() => draftRows.value.filter((r) => r.include))
-const dupCount = computed(() => selectedRows.value.filter((r) => r.duplicate).length)
+const changedDupCount = computed(() => selectedRows.value.filter((r) => isRowChanged(r)).length)
+const sameDupCount = computed(() => draftRows.value.filter((r) => isRowSame(r)).length)
+const newDraftCount = computed(() => draftRows.value.filter((r) => r.menuSelect === '__new__').length)
+const dupDraftCount = computed(() => draftRows.value.filter((r) => isRowDuplicate(r)).length)
+const reviewDraftCount = computed(() => draftRows.value.filter((r) => r.needsReview).length)
 const hasPendingReview = computed(() => scans.value.some((s) => s.status === 'needs_review'))
 
 function revokeImages() {
@@ -240,6 +270,7 @@ function watchScan(id: string, total: number) {
 
 function toEditable(r: DraftRow): EditableRow {
   const isNew = !r.menu_id && !!r.new_menu
+  const sameExact = r.duplicate && !!r.existing_record && !r.duplicate_changed
   return {
     index: r.index,
     page: r.page ?? 1,
@@ -254,8 +285,11 @@ function toEditable(r: DraftRow): EditableRow {
     sold: r.sold,
     wasted: r.wasted,
     stockout: r.stockout,
-    include: true,
+    include: !sameExact,
     duplicate: r.duplicate,
+    origMenuId: r.menu_id,
+    origDate: r.business_date,
+    existingRecord: r.existing_record ?? null,
     needsReview: r.needs_review,
     issues: r.issues || [],
   }
@@ -266,7 +300,8 @@ async function openReview(scan: LedgerScan) {
   activeScan.value = scan
   confirmResult.value = null
   rowErrors.value = {}
-  dupAction.value = 'skip'
+  rowFilter.value = 'all'
+  dupAction.value = 'replace'
   draftRows.value = (scan.rows || []).map(toEditable)
   activePage.value = 1
 
@@ -434,7 +469,14 @@ async function confirmScan() {
             <button class="btn btn-ghost btn-sm" @click="discardScan(activeScan.id)"><RotateCcw :size="15" /> Coba foto lain</button>
           </div>
 
-          <article v-for="r in draftRows" :key="r.index" class="card draft-row" :class="{ off: !r.include, warn: r.needsReview && r.include }">
+          <div v-if="draftRows.length" class="row filter-pills">
+            <button type="button" class="pill-btn" :class="{ on: rowFilter === 'all' }" @click="rowFilter = 'all'">Semua ({{ draftRows.length }})</button>
+            <button v-if="newDraftCount" type="button" class="pill-btn" :class="{ on: rowFilter === 'new' }" @click="rowFilter = 'new'">Menu baru ({{ newDraftCount }})</button>
+            <button v-if="dupDraftCount" type="button" class="pill-btn" :class="{ on: rowFilter === 'dup' }" @click="rowFilter = 'dup'">Sudah ada ({{ dupDraftCount }})</button>
+            <button v-if="reviewDraftCount" type="button" class="pill-btn" :class="{ on: rowFilter === 'review' }" @click="rowFilter = 'review'">Perlu dicek ({{ reviewDraftCount }})</button>
+          </div>
+
+          <article v-for="r in shownDraftRows" :key="r.index" class="card draft-row" :class="{ off: !r.include, warn: r.needsReview && r.include }">
             <div class="dr-top">
               <label class="check">
                 <input v-model="r.include" type="checkbox" />
@@ -444,7 +486,8 @@ async function confirmScan() {
               </label>
               <div class="dr-badges">
                 <span v-if="r.menuSelect === '__new__'" class="badge green">Menu baru</span>
-                <span v-if="r.duplicate" class="badge amber">Sudah ada</span>
+                <span v-if="isRowChanged(r)" class="badge amber">Angka berubah (sebelumnya: terjual {{ r.existingRecord?.sold ?? '—' }})</span>
+                <span v-else-if="isRowSame(r)" class="badge">Sama · dilewati</span>
                 <span v-for="is in r.issues.filter((x) => x !== 'menu_baru' && x !== 'sudah_ada_rekap')" :key="is" class="badge orange">
                   {{ ISSUE_LABEL[is] || is }}
                 </span>
@@ -495,12 +538,15 @@ async function confirmScan() {
           </div>
 
           <section v-if="draftRows.length" class="card confirm-bar">
-            <div v-if="dupCount > 0" class="dup-opt">
-              <span>{{ dupCount }} baris sudah ada di tanggal tersebut:</span>
+            <div v-if="changedDupCount > 0" class="dup-opt">
+              <span>{{ changedDupCount }} data bertanggal sama angkanya berubah:</span>
               <div class="row">
+                <label class="radio"><input v-model="dupAction" type="radio" value="replace" /> Perbarui yang berubah</label>
                 <label class="radio"><input v-model="dupAction" type="radio" value="skip" /> Lewati</label>
-                <label class="radio"><input v-model="dupAction" type="radio" value="replace" /> Ganti</label>
               </div>
+            </div>
+            <div v-else-if="sameDupCount > 0" class="muted small">
+              {{ sameDupCount }} data sama persis dengan riwayat (otomatis dilewati).
             </div>
             <button class="btn btn-primary" :disabled="confirming || !selectedRows.length" @click="confirmScan">
               <Check :size="17" /> {{ confirming ? 'Menyimpan…' : `Simpan ${selectedRows.length} baris ke riwayat` }}
@@ -668,6 +714,9 @@ async function confirmScan() {
 .confirm-bar { position: sticky; bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; border-color: var(--brand-100); }
 .dup-opt { display: flex; align-items: center; gap: 12px; font-size: 0.86rem; flex-wrap: wrap; }
 .radio { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; cursor: pointer; }
+.filter-pills { gap: 6px; flex-wrap: wrap; }
+.pill-btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 99px; padding: 5px 11px; font-size: 0.78rem; font-weight: 650; cursor: pointer; }
+.pill-btn.on { background: var(--brand); border-color: var(--brand); color: #fff; }
 
 @media (max-width: 1024px) {
   .review-grid { grid-template-columns: 1fr; }

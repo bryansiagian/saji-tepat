@@ -55,9 +55,11 @@ type DraftRow struct {
 	Produced     *int     `json:"produced"`
 	Wasted       *int     `json:"wasted"`
 	Stockout     *bool    `json:"stockout"`
-	NeedsReview  bool     `json:"needs_review"`
-	Issues       []string `json:"issues"`
-	Duplicate    bool     `json:"duplicate"`
+	NeedsReview      bool                    `json:"needs_review"`
+	Issues           []string                `json:"issues"`
+	Duplicate        bool                    `json:"duplicate"`
+	DuplicateChanged bool                    `json:"duplicate_changed,omitempty"`
+	Existing         *history.ExistingRecord `json:"existing_record,omitempty"`
 	// Page: nomor halaman/foto asal baris ini (mulai 1).
 	Page int `json:"page"`
 	// NewMenu: menu belum terdaftar yang disarankan untuk dibuat, lengkap dengan kategori tebakan AI.
@@ -289,7 +291,7 @@ func (h *Handler) process(t tenant.Tenant, id string, pages []page) {
 		}
 		return
 	}
-	existing, err := history.ExistingKeys(ctx, h.Pool, t.StoreID, today.AddDate(-3, 0, 0), today)
+	existing, err := history.ExistingRecords(ctx, h.Pool, t.StoreID, today.AddDate(-3, 0, 0), today)
 	if err != nil {
 		fail("Terjadi kesalahan server.")
 		return
@@ -382,7 +384,7 @@ func (h *Handler) menuNames(ctx context.Context, storeID string) ([]string, erro
 }
 
 // Normalize memvalidasi ulang keluaran AI (tidak dipercaya) dan menandai baris yang perlu ditinjau.
-func Normalize(rows []vision.Row, res *menu.Resolver, today time.Time, existing map[string]bool) []DraftRow {
+func Normalize(rows []vision.Row, res *menu.Resolver, today time.Time, existing map[string]history.ExistingRecord) []DraftRow {
 	out := make([]DraftRow, 0, len(rows))
 	addIssue := func(d *DraftRow, s string) {
 		for _, x := range d.Issues {
@@ -431,8 +433,11 @@ func Normalize(rows []vision.Row, res *menu.Resolver, today time.Time, existing 
 			for _, msg := range history.Validate(&in, today) {
 				addIssue(&d, msg)
 			}
-			if existing[*d.MenuID+"|"+*d.BusinessDate] {
+			if rec, dup := existing[*d.MenuID+"|"+*d.BusinessDate]; dup {
 				d.Duplicate = true
+				recCopy := rec
+				d.Existing = &recCopy
+				d.DuplicateChanged = !history.SameValues(rec, in)
 				addIssue(&d, "sudah_ada_rekap")
 			}
 		}
@@ -723,13 +728,17 @@ func (h *Handler) Confirm(c *gin.Context) {
 				skipped++
 				continue
 			}
-			if _, err := history.Save(c, tx, t.StoreID, t.UserID, "vision_confirmed", in); err != nil {
+			act, err := history.Save(c, tx, t.StoreID, t.UserID, "vision_confirmed", in)
+			if err != nil {
 				return err
 			}
-			if exists {
-				replaced++
-			} else {
+			switch act {
+			case "created":
 				created++
+			case "updated":
+				replaced++
+			case "unchanged":
+				skipped++
 			}
 		}
 		corr, _ := json.Marshal(map[string]any{"rows": corrections, "excluded_draft_rows": excluded,

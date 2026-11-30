@@ -313,6 +313,68 @@ func TestEndToEnd(t *testing.T) {
 	expect(t, code, 401, body, "token setelah logout")
 }
 
+func TestSmartDuplicateSameVsChanged(t *testing.T) {
+	h := setup(t)
+	tz := tenant.Tenant{StoreTZ: "Asia/Jakarta"}
+	today := tz.Today()
+	d1 := today.AddDate(0, 0, -1).Format("2006-01-02")
+	d2 := today.AddDate(0, 0, -2).Format("2006-01-02")
+
+	a := register(t, h, "dup-smart@contoh.id")
+	code, body := a.do("POST", "/api/v1/menus", map[string]any{"name": "Nasi Goreng"})
+	expect(t, code, 201, body, "buat menu")
+	menuID := body["id"].(string)
+
+	// Rekap awal: d1 terjual 40 (produksi 45).
+	code, body = a.do("PUT", "/api/v1/daily-records", map[string]any{
+		"records": []any{map[string]any{"menu_id": menuID, "business_date": d1, "sold": 40, "produced": 45}},
+	})
+	expect(t, code, 200, body, "simpan awal")
+
+	// CSV: d1 angka SAMA (40/45), d2 tanggal BARU, dan menu baru Soto Ayam di d1.
+	csv := fmt.Sprintf("tanggal,menu,terjual,diproduksi\n%s,Nasi Goreng,40,45\n%s,Nasi Goreng,30,35\n%s,Soto Ayam,20,25\n", d1, d2, d1)
+	code, body = a.upload("/api/v1/imports/csv/preview", "file", "sama.csv", []byte(csv), nil)
+	expect(t, code, 200, body, "preview sama")
+	sum := body["summary"].(map[string]any)
+	if sum["duplicates"].(float64) != 1 || sum["duplicates_same"].(float64) != 1 || sum["duplicates_changed"] != nil {
+		t.Fatalf("harus 1 duplicate same: %v", sum)
+	}
+	code, body = a.do("POST", "/api/v1/imports/"+body["import_id"].(string)+"/commit", map[string]any{"duplicate_action": "replace"})
+	expect(t, code, 200, body, "commit sama dengan replace")
+	s2 := body["summary"].(map[string]any)
+	if s2["created"].(float64) != 2 || s2["skipped"].(float64) != 1 || s2["replaced"] != nil {
+		t.Fatalf("data sama tidak boleh di-replace (harus skipped=1, created=2): %v", s2)
+	}
+
+	// CSV kedua: d1 angkanya BERUBAH menjadi 52/55 → preview menandai changed dan commit replace menimpa data lama.
+	csv2 := fmt.Sprintf("tanggal,menu,terjual,diproduksi\n%s,Nasi Goreng,52,55\n", d1)
+	code, body = a.upload("/api/v1/imports/csv/preview", "file", "ubah.csv", []byte(csv2), nil)
+	expect(t, code, 200, body, "preview ubah")
+	sum2 := body["summary"].(map[string]any)
+	if sum2["duplicates_changed"].(float64) != 1 {
+		t.Fatalf("harus 1 duplicate changed: %v", sum2)
+	}
+	code, body = a.do("POST", "/api/v1/imports/"+body["import_id"].(string)+"/commit", map[string]any{"duplicate_action": "replace"})
+	expect(t, code, 200, body, "commit ubah")
+	s3 := body["summary"].(map[string]any)
+	if s3["replaced"].(float64) != 1 {
+		t.Fatalf("harus replaced=1: %v", s3)
+	}
+	code, body = a.do("GET", "/api/v1/daily-records?from="+d1+"&to="+d1, nil)
+	expect(t, code, 200, body, "verifikasi angka terbaru")
+	recs := body["records"].([]any)
+	var soldD1 float64
+	for _, r := range recs {
+		m := r.(map[string]any)
+		if m["menu_id"] == menuID {
+			soldD1 = m["sold"].(float64)
+		}
+	}
+	if soldD1 != 52 {
+		t.Fatalf("angka d1 harus tertimpa jadi 52, dapat %v", soldD1)
+	}
+}
+
 func TestMenuCategories(t *testing.T) {
 	h := setup(t)
 	a := register(t, h, "kat-a@contoh.id")

@@ -33,13 +33,14 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(child: MaterialApp(home: ScanReviewScreen(scan: _scan()))));
     await tester.pump();
+    expect(tester.takeException(), isNull);
     expect(find.text('Tinjau hasil scan'), findsOneWidget);
     expect(find.textContaining('3 baris terbaca'), findsOneWidget);
     // Detail dan penjelasan tertutup sebelum baris diketuk.
     expect(find.byType(PortionStepper), findsNothing);
     expect(find.textContaining('Terjual tidak terbaca'), findsNothing);
     // Ketuk baris untuk membuka detail, penjelasan, dan stepper.
-    await tester.ensureVisible(find.textContaining('Mie grg'));
+    await tester.scrollUntilVisible(find.textContaining('Mie grg'), 120, scrollable: find.byType(Scrollable).first);
     await tester.pump();
     await tester.tap(find.textContaining('Mie grg'));
     await tester.pump();

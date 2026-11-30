@@ -22,8 +22,9 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   String? _fileName;
   Uint8List? _bytes;
   Preview? _p;
-  bool _busy = false, _onlyProblems = false;
-  String _dup = 'skip';
+  bool _busy = false;
+  String _filter = 'all';
+  String _dup = 'replace';
   Map<String, dynamic>? _result;
   String? _error;
 
@@ -215,19 +216,50 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                 decoration: const BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.line))),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  if (p.duplicates > 0) ...[
-                    Row(children: [
-                      Expanded(child: Text('${p.duplicates} tanggal sudah ada:', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
-                      SegmentedButton<String>(
-                        showSelectedIcon: false,
-                        style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                        segments: const [ButtonSegment(value: 'skip', label: Text('Lewati')), ButtonSegment(value: 'replace', label: Text('Ganti'))],
-                        selected: {_dup},
-                        onSelectionChanged: (v) => setState(() => _dup = v.first),
-                      ),
-                    ]),
-                    const SizedBox(height: 10),
-                  ],
+                  Builder(builder: (_) {
+                    final changedDups = p.duplicatesChanged > 0
+                        ? p.duplicatesChanged
+                        : p.rows.where((r) => r.errors.isEmpty && r.duplicate && r.duplicateChanged).length;
+                    final sameDups = p.duplicatesSame > 0 ? p.duplicatesSame : (p.duplicates - changedDups).clamp(0, p.duplicates);
+                    if (changedDups > 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('$changedDups data bertanggal sama berubah:', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 2),
+                              Text(
+                                _dup == 'replace'
+                                    ? 'Perbarui = timpa angka yang berubah; data sama tetap dilewati.'
+                                    : 'Lewati = laporan lama tetap aman, hanya data baru masuk.',
+                                style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                              ),
+                            ]),
+                          ),
+                          const SizedBox(width: 8),
+                          SegmentedButton<String>(
+                            showSelectedIcon: false,
+                            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                            segments: const [ButtonSegment(value: 'replace', label: Text('Perbarui')), ButtonSegment(value: 'skip', label: Text('Lewati'))],
+                            selected: {_dup},
+                            onSelectionChanged: (v) => setState(() => _dup = v.first),
+                          ),
+                        ]),
+                      );
+                    }
+                    if (sameDups > 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          '$sameDups data sama persis dengan riwayat (otomatis dilewati).',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                        ),
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  }),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
@@ -413,15 +445,42 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
             ),
           ],
           const SizedBox(height: 12),
-          Row(children: [
-            const Expanded(child: Text('Pratinjau', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-            const Text('Hanya bermasalah', style: TextStyle(fontSize: 12.5, color: AppColors.ink2)),
-            Switch(value: _onlyProblems, onChanged: (v) => setState(() => _onlyProblems = v)),
-          ]),
+          const Text('Pratinjau', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          const SizedBox(height: 8),
+          Builder(builder: (_) {
+            final newCount = p.rows.where((r) => r.newMenu).length;
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final opt in [
+                  ('all', 'Semua (${p.rows.length})'),
+                  if (newCount > 0) ('new', 'Menu baru ($newCount)'),
+                  if (p.duplicates > 0) ('dup', 'Sudah ada (${p.duplicates})'),
+                  if (p.invalid > 0) ('err', 'Bermasalah (${p.invalid})'),
+                ]) ...[
+                  ChoiceChip(
+                    label: Text(opt.$2),
+                    selected: _filter == opt.$1,
+                    onSelected: (_) => setState(() => _filter = opt.$1),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+              ]),
+            );
+          }),
+          const SizedBox(height: 10),
           Panel(
             padding: EdgeInsets.zero,
             child: Column(children: [
-              for (final (i, r) in p.rows.where((r) => !_onlyProblems || r.errors.isNotEmpty || r.duplicate).take(300).indexed) ...[
+              for (final (i, r) in p.rows
+                  .where((r) => switch (_filter) {
+                        'new' => r.newMenu,
+                        'dup' => r.duplicate,
+                        'err' => r.errors.isNotEmpty,
+                        _ => true,
+                      })
+                  .take(300)
+                  .indexed) ...[
                 if (i > 0) const Divider(height: 1),
                 Container(
                   color: r.errors.isNotEmpty ? AppColors.danger50 : null,
@@ -436,22 +495,44 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(
                           r.parsed != null ? '${dayShort(r.parsed!['business_date'].toString())} · ${r.menuName}' : r.raw.values.join(' · '),
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                         ),
                         const SizedBox(height: 2),
-                        r.errors.isNotEmpty
-                            ? Text(r.errors.join(' '), style: const TextStyle(color: AppColors.danger, fontSize: 12))
-                            : Text('Terjual ${r.parsed!['sold'] ?? '—'} · Prod ${r.parsed!['produced'] ?? '—'} · Buang ${r.parsed!['wasted'] ?? '—'}',
-                                style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                        if (r.errors.isNotEmpty)
+                          Text(r.errors.join(' '), style: const TextStyle(color: AppColors.danger, fontSize: 12))
+                        else ...[
+                          if (r.newMenu) ...[
+                            Text(
+                              () {
+                                final cat = p.newMenus.where((m) => m.name.toLowerCase() == r.menuName.toLowerCase()).firstOrNull?.category ?? '';
+                                return cat.isEmpty ? 'Kategori: Tanpa kategori' : 'Kategori: $cat';
+                              }(),
+                              style: const TextStyle(color: AppColors.infoInk, fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 1),
+                          ] else if (r.duplicate) ...[
+                            Text(
+                              r.duplicateChanged
+                                  ? 'Sebelumnya: Terjual ${r.existingRecord?.sold ?? '—'} → Baru: ${r.parsed?['sold'] ?? '—'}'
+                                  : 'Angka sama persis · otomatis dilewati',
+                              style: TextStyle(color: r.duplicateChanged ? AppColors.accent700 : AppColors.muted, fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 1),
+                          ],
+                          Text(
+                            'Terjual ${r.parsed!['sold'] ?? '—'} · Prod ${r.parsed!['produced'] ?? '—'} · Buang ${r.parsed!['wasted'] ?? '—'}',
+                            style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                          ),
+                        ],
                       ]),
                     ),
                     const SizedBox(width: 8),
                     r.errors.isNotEmpty
                         ? const Pill.red('Error')
                         : r.duplicate
-                            ? const Pill.amber('Ada')
+                            ? (r.duplicateChanged ? const Pill.amber('Berubah') : const Pill('Sama'))
                             : r.newMenu
                                 ? const Pill.blue('Menu baru')
                                 : const Pill.green('Siap'),

@@ -290,12 +290,27 @@ class Summary {
         planMae = _d(j['plan']['mae_plan_vs_sold']);
 }
 
+class ExistingSnapshot {
+  final int? produced, sold, wasted;
+  final bool? stockout;
+  final bool isClosed;
+  const ExistingSnapshot({this.produced, this.sold, this.wasted, this.stockout, this.isClosed = false});
+  ExistingSnapshot.fromJson(Map<String, dynamic> j)
+      : produced = _i(j['produced']),
+        sold = _i(j['sold']),
+        wasted = _i(j['wasted']),
+        stockout = _b(j['stockout']),
+        isClosed = j['is_closed'] == true;
+}
+
 class DraftRow {
   final int index;
   final String rawText;
   final String? menuText;
   final List<String> issues;
-  final bool needsReview, duplicate;
+  final bool needsReview, duplicate, duplicateChanged;
+  final String? origMenuId, origDate;
+  final ExistingSnapshot? existingRecord;
   /// Halaman/foto asal baris (mulai 1).
   final int page;
   // dapat diedit penjual
@@ -313,6 +328,10 @@ class DraftRow {
         issues = (j['issues'] as List? ?? const []).cast<String>(),
         needsReview = j['needs_review'] == true,
         duplicate = j['duplicate'] == true,
+        duplicateChanged = j['duplicate_changed'] == true,
+        origMenuId = j['menu_id'],
+        origDate = j['business_date'],
+        existingRecord = j['existing_record'] == null ? null : ExistingSnapshot.fromJson(j['existing_record']),
         page = _i(j['page']) ?? 1,
         businessDate = j['business_date'],
         menuId = j['menu_id'],
@@ -320,9 +339,18 @@ class DraftRow {
         produced = _i(j['produced']),
         wasted = _i(j['wasted']),
         stockout = _b(j['stockout']),
-        include = true,
+        include = !(j['duplicate'] == true && j['existing_record'] != null && j['duplicate_changed'] != true),
         newMenu = j['new_menu'] == null ? null : NewMenuSuggestion.fromJson(j['new_menu']),
         createNew = j['new_menu'] != null && j['menu_id'] == null;
+
+  bool get isSameMenuAndDate => duplicate && !createNew && origMenuId != null && menuId == origMenuId && businessDate == origDate;
+  bool get isSameAsExisting {
+    final e = existingRecord;
+    if (!isSameMenuAndDate || e == null) return false;
+    return produced == e.produced && sold == e.sold && wasted == e.wasted && stockout == e.stockout && !e.isClosed;
+  }
+
+  bool get isChangedDuplicate => isSameMenuAndDate && !isSameAsExisting;
 }
 
 class LedgerScan {
@@ -367,7 +395,8 @@ class PreviewRow {
   final bool newMenu;
   final Map<String, dynamic>? parsed;
   final List<String> errors;
-  final bool duplicate;
+  final bool duplicate, duplicateChanged;
+  final ExistingSnapshot? existingRecord;
   final Map<String, dynamic> raw;
   PreviewRow.fromJson(Map<String, dynamic> j)
       : rowNumber = _i(j['row_number'])!,
@@ -376,7 +405,9 @@ class PreviewRow {
         parsed = j['parsed'],
         raw = (j['raw'] as Map?)?.cast<String, dynamic>() ?? {},
         errors = (j['errors'] as List? ?? const []).map((e) => '${e['message']}').toList(),
-        duplicate = j['duplicate'] == true;
+        duplicate = j['duplicate'] == true,
+        duplicateChanged = j['duplicate_changed'] == true,
+        existingRecord = j['existing_record'] == null ? null : ExistingSnapshot.fromJson(j['existing_record']);
 }
 
 class Preview {
@@ -386,7 +417,7 @@ class Preview {
   final Map<String, String> mapping;
   final String aiSource;
   final List<PreviewRow> rows;
-  final int total, valid, invalid, duplicates;
+  final int total, valid, invalid, duplicates, duplicatesChanged, duplicatesSame;
   Preview.fromJson(Map<String, dynamic> j)
       : importId = j['import_id'],
         filename = j['filename'] ?? '',
@@ -400,5 +431,7 @@ class Preview {
         total = _i(j['summary']['total']) ?? 0,
         valid = _i(j['summary']['valid']) ?? 0,
         invalid = _i(j['summary']['invalid']) ?? 0,
-        duplicates = _i(j['summary']['duplicates']) ?? 0;
+        duplicates = _i(j['summary']['duplicates']) ?? 0,
+        duplicatesChanged = _i(j['summary']['duplicates_changed']) ?? 0,
+        duplicatesSame = _i(j['summary']['duplicates_same']) ?? 0;
 }
