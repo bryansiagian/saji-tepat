@@ -22,6 +22,7 @@ class Store {
   final String id, name, timezone;
   final int bufferPercent;
   final bool onboardingDone;
+  final bool showRevenue;
   final String? photoUrl;
   Store.fromJson(Map<String, dynamic> j)
       : id = j['id'],
@@ -29,6 +30,7 @@ class Store {
         timezone = j['timezone'],
         bufferPercent = _i(j['buffer_percent']) ?? 0,
         onboardingDone = j['onboarding_done'] == true,
+        showRevenue = j['show_revenue'] == true,
         photoUrl = j['photo_url'];
   bool get isSimulation => name.toLowerCase().contains('simulasi');
 }

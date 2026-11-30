@@ -70,6 +70,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final session = ref.watch(sessionProvider);
+    final showRevenue = session.store?.showRevenue == true;
+    final byId = {for (final m in session.menus) m.id: m};
     final q = _q.trim().toLowerCase();
     final query = HistoryQuery.parse(q);
     final shown = (_records ?? <DailyRecord>[]).where((r) => query.isEmpty || query.matches(r)).toList();
@@ -155,7 +158,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               onChanged: (v) => setState(() => _q = v),
             ),
             const SizedBox(height: 12),
-            _periodCard(period, q),
+            _periodCard(period, q, byId, showRevenue),
             if (_loading && _records == null)
               const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))
             else if (_error != null && _records == null)
@@ -209,19 +212,36 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   /// Ringkasan periode yang sedang ditampilkan.
-  Widget _periodCard(DaySummary s, String q) => Panel(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(q.isEmpty ? '$_days hari terakhir' : 'Hasil pencarian · ${s.records.length} rekap · $_days hari',
-              style: const TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 10),
-          Row(children: [
-            _stat('Terjual', s.sold, AppColors.sold),
-            _stat('Sisa', s.unsold, AppColors.unsold),
-            _stat('Terbuang', s.wasted, AppColors.wasted),
-          ]),
+  Widget _periodCard(DaySummary s, String q, Map<String, Menu> byId, bool showRevenue) {
+    int? revenue;
+    if (showRevenue) {
+      for (final r in s.open) {
+        final p = byId[r.menuId]?.priceIdr;
+        if (p != null && r.sold != null) revenue = (revenue ?? 0) + r.sold! * p;
+      }
+    }
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(q.isEmpty ? '$_days hari terakhir' : 'Hasil pencarian · ${s.records.length} rekap · $_days hari',
+            style: const TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 10),
+        Row(children: [
+          _stat('Terjual', s.sold, AppColors.sold),
+          _stat('Sisa', s.unsold, AppColors.unsold),
+          _stat('Terbuang', s.wasted, AppColors.wasted),
         ]),
-      );
+        if (showRevenue) ...[
+          const Divider(height: 20),
+          Row(children: [
+            const Text('Perkiraan omzet', style: TextStyle(fontSize: 12.5, color: AppColors.ink2, fontWeight: FontWeight.w600)),
+            const Spacer(),
+            Text(idr(revenue), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.brand700)),
+          ]),
+        ],
+      ]),
+    );
+  }
 
   Widget _stat(String label, int? v, Color c) => Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

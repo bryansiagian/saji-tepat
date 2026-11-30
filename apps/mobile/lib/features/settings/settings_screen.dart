@@ -56,6 +56,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   };
   bool _busy = false;
   bool _googleBusy = false;
+  bool _revBusy = false;
+
+  Future<void> _toggleRevenue(bool value) async {
+    if (ref.read(sessionProvider).store == null) return;
+    setState(() => _revBusy = true);
+    try {
+      await ref.read(sessionProvider.notifier).updateStore({'show_revenue': value});
+      if (mounted) showSnack(context, value ? 'Perkiraan omzet ditampilkan.' : 'Perkiraan omzet disembunyikan.');
+    } catch (e) {
+      if (mounted) showSnack(context, errMsg(e), error: true);
+    } finally {
+      if (mounted) setState(() => _revBusy = false);
+    }
+  }
 
   Future<void> _linkGoogle() async {
     setState(() => _googleBusy = true);
@@ -129,6 +143,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 HelpItem(
                   label: 'Zona waktu toko',
                   text: 'Menentukan batas pergantian tanggal "hari ini" sesuai lokasi operasional (WIB/WITA/WIT) untuk Rekap Harian, Beranda, dan Rencana Produksi.',
+                ),
+                HelpItem(
+                  label: 'Tampilkan perkiraan omzet',
+                  text: 'Secara default dimatikan. Jika diaktifkan, perkiraan omzet (terjual × harga jual) ditampilkan di Beranda, Riwayat, Detail Hari, dan Dashboard Web.',
                 ),
                 HelpItem(label: 'Keamanan', text: 'Tautkan akun Google atau ubah kata sandi akun kapan saja; sesi lain akan otomatis keluar saat sandi diganti.'),
               ],
@@ -229,6 +247,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 14),
             FilledButton(onPressed: _busy ? null : _save, child: const Text('Simpan')),
           ]),
+        ),
+        const SizedBox(height: 14),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: SwitchListTile.adaptive(
+            secondary: const IconBox(Icons.payments_outlined, bg: AppColors.brand50, fg: AppColors.brand, size: 36, iconSize: 18, radius: 10),
+            title: const Text('Tampilkan perkiraan omzet', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+            subtitle: const Text(
+              'Default nonaktif. Aktifkan untuk melihat estimasi omzet di Beranda dan Riwayat.',
+              style: TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+            value: s.store?.showRevenue ?? false,
+            onChanged: _revBusy ? null : _toggleRevenue,
+          ),
         ),
         const SizedBox(height: 14),
         Panel(

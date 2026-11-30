@@ -26,16 +26,17 @@ type Store struct {
 	Timezone       string    `json:"timezone"`
 	BufferPercent  int       `json:"buffer_percent"`
 	OnboardingDone bool      `json:"onboarding_done"`
+	ShowRevenue    bool      `json:"show_revenue"`
 	PhotoURL       *string   `json:"photo_url"` // foto profil toko (/media/...), nil = belum ada
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 }
 
-const cols = `id, name, timezone, buffer_percent, onboarding_done, created_at, updated_at, photo`
+const cols = `id, name, timezone, buffer_percent, onboarding_done, show_revenue, created_at, updated_at, photo`
 
 func scan(row interface{ Scan(...any) error }, s *Store) error {
 	var photo *string
-	err := row.Scan(&s.ID, &s.Name, &s.Timezone, &s.BufferPercent, &s.OnboardingDone, &s.CreatedAt, &s.UpdatedAt, &photo)
+	err := row.Scan(&s.ID, &s.Name, &s.Timezone, &s.BufferPercent, &s.OnboardingDone, &s.ShowRevenue, &s.CreatedAt, &s.UpdatedAt, &photo)
 	s.PhotoURL = media.URL(photo)
 	return err
 }
@@ -98,6 +99,7 @@ type patchReq struct {
 	Timezone       *string `json:"timezone"`
 	BufferPercent  *int    `json:"buffer_percent"`
 	OnboardingDone *bool   `json:"onboarding_done"`
+	ShowRevenue    *bool   `json:"show_revenue"`
 }
 
 func (h *Handler) Patch(c *gin.Context) {
@@ -133,14 +135,15 @@ func (h *Handler) Patch(c *gin.Context) {
 			timezone = COALESCE($3, timezone),
 			buffer_percent = COALESCE($4, buffer_percent),
 			onboarding_done = COALESCE($5, onboarding_done),
+			show_revenue = COALESCE($6, show_revenue),
 			updated_at = now()
-		WHERE id=$1 RETURNING `+cols, t.StoreID, req.Name, req.Timezone, req.BufferPercent, req.OnboardingDone), &s)
+		WHERE id=$1 RETURNING `+cols, t.StoreID, req.Name, req.Timezone, req.BufferPercent, req.OnboardingDone, req.ShowRevenue), &s)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
 	_ = audit.Log(c, h.Pool, t.StoreID, t.UserID, "store.update", map[string]any{
-		"buffer_percent": req.BufferPercent, "timezone": req.Timezone,
+		"buffer_percent": req.BufferPercent, "timezone": req.Timezone, "show_revenue": req.ShowRevenue,
 	})
 	c.JSON(http.StatusOK, s)
 }

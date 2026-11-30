@@ -349,32 +349,37 @@ class _ScanScreenState extends State<ScanScreen> {
                     const SizedBox(height: 10),
                   ],
                   if (_error != null) ...[AlertBox.danger(_error!), const SizedBox(height: 10)],
-                  // ---------- Kamera live memenuhi ruang tengah ----------
+                  // ---------- Kamera live menyesuaikan proporsi kamera tanpa bar hitam ----------
                   Expanded(
-                    child: enabled
-                        ? LiveCamera(key: _cam, badge: _canAdd > 0 ? '${_pages.length + 1}' : null)
-                        : Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(color: AppColors.line),
-                            ),
-                            child: const Stack(
-                              children: [
-                                Positioned.fill(child: Padding(padding: EdgeInsets.all(28), child: CustomPaint(painter: _CornersPainter()))),
-                                Center(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.menu_book_rounded, color: AppColors.accent, size: 40),
-                                      SizedBox(height: 12),
-                                      Text('Scan sedang tidak aktif', style: TextStyle(fontWeight: FontWeight.w800)),
-                                    ],
-                                  ),
+                    child: Center(
+                      child: AspectRatio(
+                        aspectRatio: 0.78,
+                        child: enabled
+                            ? LiveCamera(key: _cam, badge: _canAdd > 0 ? '${_pages.length + 1}' : null)
+                            : Container(
+                                decoration: BoxDecoration(
+                                  color: AppColors.surface,
+                                  borderRadius: BorderRadius.circular(24),
+                                  border: Border.all(color: AppColors.line),
                                 ),
-                              ],
-                            ),
-                          ),
+                                child: const Stack(
+                                  children: [
+                                    Positioned.fill(child: Padding(padding: EdgeInsets.all(28), child: CustomPaint(painter: _CornersPainter()))),
+                                    Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.menu_book_rounded, color: AppColors.accent, size: 40),
+                                          SizedBox(height: 12),
+                                          Text('Scan sedang tidak aktif', style: TextStyle(fontWeight: FontWeight.w800)),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                      ),
+                    ),
                   ),
                   // ---------- Halaman yang sudah difoto ----------
                   if (_pages.isNotEmpty) ...[

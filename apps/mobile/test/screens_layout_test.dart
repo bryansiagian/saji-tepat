@@ -8,6 +8,7 @@ import 'package:sajitepat/features/import/import_screen.dart';
 import 'package:sajitepat/features/menus/menus_screen.dart';
 import 'package:sajitepat/features/onboarding/onboarding_screen.dart';
 import 'package:sajitepat/features/scan/scan_review_screen.dart';
+import 'package:sajitepat/features/settings/settings_screen.dart';
 import 'package:sajitepat/widgets/common.dart';
 
 LedgerScan _scan() => LedgerScan.fromJson({
@@ -123,6 +124,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Panduan Impor Excel / CSV'), findsOneWidget);
     expect(find.text('Contoh isi file'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('Store.showRevenue default false dan terbaca saat true', () {
+    final def = Store.fromJson({'id': 's1', 'name': 'Warung', 'timezone': 'Asia/Jakarta', 'buffer_percent': 5, 'onboarding_done': true});
+    expect(def.showRevenue, isFalse);
+    final on = Store.fromJson({'id': 's1', 'name': 'Warung', 'timezone': 'Asia/Jakarta', 'buffer_percent': 5, 'onboarding_done': true, 'show_revenue': true});
+    expect(on.showRevenue, isTrue);
+  });
+
+  testWidgets('Pengaturan menampilkan opsi perkiraan omzet dengan default nonaktif tanpa overflow di 360px', (tester) async {
+    tester.view.physicalSize = const Size(360 * 3, 800 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: SettingsScreen())));
+    await tester.pump();
+    await tester.scrollUntilVisible(find.text('Tampilkan perkiraan omzet'), 150, scrollable: find.byType(Scrollable).first);
+    await tester.pump();
+    expect(find.text('Tampilkan perkiraan omzet'), findsOneWidget);
+    final tile = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+    expect(tile.value, isFalse);
     expect(tester.takeException(), isNull);
   });
 }

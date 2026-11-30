@@ -7,6 +7,7 @@ export interface User {
 }
 export interface Store {
   id: string; name: string; timezone: string; buffer_percent: number; onboarding_done: boolean
+  show_revenue?: boolean
   created_at: string; updated_at?: string
   /** Foto profil toko ("/media/…"), null = belum ada. */
   photo_url?: string | null

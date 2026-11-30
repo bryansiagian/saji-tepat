@@ -81,6 +81,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   HelpItem(label: 'Rencana hari ini', text: 'Total porsi yang disarankan atau sudah dikonfirmasi untuk hari ini.'),
                   HelpItem(label: 'Terjual & Terbuang', text: 'Persentase terbuang dihitung dari porsi terbuang dibagi produksi pada catatan lengkap.'),
                   HelpItem(label: 'Stok habis', text: 'Menu yang stoknya habis di hari itu; sudah diperhitungkan dalam rekomendasi.'),
+                  HelpItem(label: 'Perkiraan omzet', text: 'Aktifkan di Pengaturan jika ingin melihat estimasi omzet (terjual × harga jual) di Beranda.'),
                   HelpItem(label: 'Tanda —', text: 'Berarti tidak tercatat atau belum diketahui, bukan angka nol.'),
                 ],
               ),
@@ -110,6 +111,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   List<Widget> _content(Summary sum) {
+    final showRevenue = ref.watch(sessionProvider).store?.showRevenue == true;
     final total = _plan.fold<int>(0, (a, i) => a + (i.finalQuantity ?? i.recommended ?? 0));
     final decided = _plan.where((i) => i.decided).length;
     final pending = _plan.length - decided;
@@ -178,6 +180,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ]),
         ]),
       ),
+      if (showRevenue) ...[
+        const SizedBox(height: 12),
+        _RevenueCard(revenueIdr: sum.totals.revenueIdr, wasteCostIdr: sum.totals.wasteCostIdr, days: _range),
+      ],
       const SizedBox(height: 22),
 
       // ---------- Aksi cepat ----------
@@ -204,6 +210,37 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
     ];
   }
+}
+
+class _RevenueCard extends StatelessWidget {
+  final int? revenueIdr, wasteCostIdr;
+  final int days;
+  const _RevenueCard({required this.revenueIdr, required this.wasteCostIdr, required this.days});
+  @override
+  Widget build(BuildContext context) => Panel(
+        padding: const EdgeInsets.all(16),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const IconBox(Icons.payments_outlined, bg: AppColors.brand50, fg: AppColors.brand, size: 40, iconSize: 20, radius: 12),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Perkiraan omzet · $days hari terakhir', style: const TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text(idr(revenueIdr), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: AppColors.ink)),
+              if (revenueIdr == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 3),
+                  child: Text('Isi harga jual di Menu untuk menghitung omzet.', style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                )
+              else if (wasteCostIdr != null && wasteCostIdr! > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text('Kerugian bahan terbuang: ${idr(wasteCostIdr)}', style: const TextStyle(fontSize: 12, color: AppColors.wasted, fontWeight: FontWeight.w600)),
+                ),
+            ]),
+          ),
+        ]),
+      );
 }
 
 class _QuickAction extends StatelessWidget {

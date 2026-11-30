@@ -3,7 +3,7 @@ import { mediaUrl } from '../api/client'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  LayoutDashboard, CalendarDays, ClipboardCheck, History, Upload, UtensilsCrossed, Settings, LogOut, Menu as MenuIcon, X, Camera, Store,
+  LayoutDashboard, CalendarDays, ClipboardCheck, History, Upload, UtensilsCrossed, Settings, LogOut, Menu as MenuIcon, X, Camera, Store, Home,
 } from 'lucide-vue-next'
 import Logo from './Logo.vue'
 import { useAuth } from '../stores/auth'
@@ -44,7 +44,7 @@ async function logout() {
   <div class="shell">
     <aside class="side" :class="{ open }">
       <div class="side-top">
-        <Logo :size="38" />
+        <RouterLink to="/" class="logo-link" title="Ke halaman utama" @click="open = false"><Logo :size="38" /></RouterLink>
         <button class="btn btn-ghost btn-icon close" aria-label="Tutup menu" @click="open = false"><X :size="18" /></button>
       </div>
       <RouterLink to="/pengaturan" class="store" title="Pengaturan toko" @click="open = false">
@@ -64,6 +64,7 @@ async function logout() {
         </div>
       </nav>
       <div class="side-foot">
+        <RouterLink to="/" class="nav-item" @click="open = false"><Home :size="20" /><span>Halaman utama</span></RouterLink>
         <RouterLink to="/pengaturan" class="nav-item" active-class="active" @click="open = false"><Settings :size="20" /><span>Pengaturan</span></RouterLink>
         <button class="nav-item as-btn" @click="logout"><LogOut :size="20" /><span>Keluar</span></button>
       </div>
@@ -73,7 +74,7 @@ async function logout() {
     <div class="main">
       <header class="topbar">
         <button class="btn btn-ghost btn-icon" aria-label="Buka menu" @click="open = true"><MenuIcon :size="20" /></button>
-        <Logo :size="30" />
+        <RouterLink to="/" class="logo-link" title="Ke halaman utama"><Logo :size="30" /></RouterLink>
       </header>
       <RouterView v-slot="{ Component }">
         <Transition name="fade" mode="out-in">
@@ -98,6 +99,7 @@ async function logout() {
   background: var(--surface); border-right: 1px solid var(--line); padding: 22px 16px 18px; gap: 18px;
 }
 .side-top { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; }
+.logo-link { display: inline-flex; text-decoration: none !important; color: inherit; }
 .close { display: none; }
 .store {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2);

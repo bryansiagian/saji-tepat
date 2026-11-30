@@ -132,11 +132,16 @@ class LiveCameraState extends State<LiveCamera> with WidgetsBindingObserver {
     } else if (c == null || !c.value.isInitialized) {
       body = const Center(child: CircularProgressIndicator(color: Colors.white70));
     } else {
-      // Pratinjau memenuhi kotak (crop tengah), orientasi potret.
+      // Pratinjau memenuhi kotak (crop tengah), orientasi potret tanpa bar hitam.
       final size = c.value.previewSize;
       body = size == null
           ? CameraPreview(c)
-          : FittedBox(fit: BoxFit.cover, child: SizedBox(width: size.height, height: size.width, child: CameraPreview(c)));
+          : ClipRect(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(width: size.height, height: size.width, child: CameraPreview(c)),
+              ),
+            );
     }
     final dark = _error == null;
     return ClipRRect(

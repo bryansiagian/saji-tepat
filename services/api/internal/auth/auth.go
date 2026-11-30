@@ -57,9 +57,9 @@ type StoreRow interface {
 func loadStore(ctx context.Context, q StoreRow, userID string) (Store, error) {
 	var st Store
 	var photo *string
-	err := q.QueryRow(ctx, `SELECT id, name, timezone, buffer_percent, onboarding_done, created_at, photo
+	err := q.QueryRow(ctx, `SELECT id, name, timezone, buffer_percent, onboarding_done, show_revenue, created_at, photo
 		FROM stores WHERE owner_user_id=$1`, userID).
-		Scan(&st.ID, &st.Name, &st.Timezone, &st.BufferPercent, &st.OnboardingDone, &st.CreatedAt, &photo)
+		Scan(&st.ID, &st.Name, &st.Timezone, &st.BufferPercent, &st.OnboardingDone, &st.ShowRevenue, &st.CreatedAt, &photo)
 	st.PhotoURL = media.URL(photo)
 	return st, err
 }
@@ -70,6 +70,7 @@ type Store struct {
 	Timezone       string    `json:"timezone"`
 	BufferPercent  int       `json:"buffer_percent"`
 	OnboardingDone bool      `json:"onboarding_done"`
+	ShowRevenue    bool      `json:"show_revenue"`
 	PhotoURL       *string   `json:"photo_url"`
 	CreatedAt      time.Time `json:"created_at"`
 }
@@ -162,8 +163,8 @@ func (s *Service) Register(c *gin.Context) {
 			return err
 		}
 		if err := tx.QueryRow(c, `INSERT INTO stores (owner_user_id, name, timezone) VALUES ($1,$2,$3)
-			RETURNING id, name, timezone, buffer_percent, onboarding_done, created_at`, u.ID, req.StoreName, req.Timezone).
-			Scan(&st.ID, &st.Name, &st.Timezone, &st.BufferPercent, &st.OnboardingDone, &st.CreatedAt); err != nil {
+			RETURNING id, name, timezone, buffer_percent, onboarding_done, show_revenue, created_at`, u.ID, req.StoreName, req.Timezone).
+			Scan(&st.ID, &st.Name, &st.Timezone, &st.BufferPercent, &st.OnboardingDone, &st.ShowRevenue, &st.CreatedAt); err != nil {
 			return err
 		}
 		if err := category.SeedDefaults(c, tx, st.ID); err != nil {

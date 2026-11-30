@@ -83,7 +83,9 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final menus = ref.watch(sessionProvider).menus;
+    final session = ref.watch(sessionProvider);
+    final menus = session.menus;
+    final showRevenue = session.store?.showRevenue == true;
     final byId = {for (final m in menus) m.id: m};
     final recs = _records;
     return Scaffold(
@@ -112,7 +114,7 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
                     ),
                   )
                 else ...[
-                  _hero(DaySummary(widget.date, recs), byId),
+                  _hero(DaySummary(widget.date, recs), byId, showRevenue: showRevenue),
                   const SizedBox(height: 20),
                   Row(children: [
                     Text('Per menu', style: Theme.of(context).textTheme.titleMedium),
@@ -120,7 +122,7 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
                     Text('${recs.length} dicatat', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                   ]),
                   const SizedBox(height: 10),
-                  for (final r in recs) ...[_menuCard(r, byId[r.menuId]), const SizedBox(height: 10)],
+                  for (final r in recs) ...[_menuCard(r, byId[r.menuId], showRevenue: showRevenue), const SizedBox(height: 10)],
                   _missingMenus(menus.where((m) => m.active && !recs.any((r) => r.menuId == m.id)).toList()),
                 ],
               ]),
@@ -129,7 +131,7 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
   }
 
   // ---------- Ringkasan hari ----------
-  Widget _hero(DaySummary s, Map<String, Menu> byId) {
+  Widget _hero(DaySummary s, Map<String, Menu> byId, {required bool showRevenue}) {
     if (s.closed) {
       return const Panel(
         child: Row(children: [
@@ -142,7 +144,7 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
     int? revenue, wasteCost;
     for (final r in s.open) {
       final m = byId[r.menuId];
-      if (m?.priceIdr != null && r.sold != null) revenue = (revenue ?? 0) + r.sold! * m!.priceIdr!;
+      if (showRevenue && m?.priceIdr != null && r.sold != null) revenue = (revenue ?? 0) + r.sold! * m!.priceIdr!;
       if (m?.costIdr != null && r.wasted != null) wasteCost = (wasteCost ?? 0) + r.wasted! * m!.costIdr!;
     }
     final st = s.sellThrough;
@@ -187,7 +189,7 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
         if (revenue != null || wasteCost != null) ...[
           Divider(height: 28, color: Colors.white.withValues(alpha: 0.15)),
           Row(children: [
-            if (revenue != null) _heroMoney('Pendapatan', idr(revenue)),
+            if (revenue != null) _heroMoney('Perkiraan omzet', idr(revenue)),
             if (wasteCost != null) _heroMoney('Kerugian bahan terbuang', idr(wasteCost)),
           ]),
         ],
@@ -224,8 +226,10 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
     return Pill.amber('Surplus $u');
   }
 
-  Widget _menuCard(DailyRecord r, Menu? m) {
+  Widget _menuCard(DailyRecord r, Menu? m, {required bool showRevenue}) {
     final st = (r.produced != null && r.sold != null && r.produced! > 0) ? r.sold! / r.produced! : null;
+    final showMenuRev = showRevenue && m?.priceIdr != null && r.sold != null;
+    final showMenuLoss = m?.costIdr != null && (r.wasted ?? 0) > 0;
     return Material(
       color: AppColors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.line)),
@@ -275,12 +279,12 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
                   Text('${(st * 100).round()}% laku', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.ink2)),
                 ]),
               ],
-              if (m?.priceIdr != null && r.sold != null || m?.costIdr != null && (r.wasted ?? 0) > 0) ...[
+              if (showMenuRev || showMenuLoss) ...[
                 const SizedBox(height: 10),
                 Wrap(spacing: 14, children: [
-                  if (m?.priceIdr != null && r.sold != null)
-                    Text('Pendapatan ${idr(r.sold! * m!.priceIdr!)}', style: const TextStyle(fontSize: 12, color: AppColors.ink2, fontWeight: FontWeight.w600)),
-                  if (m?.costIdr != null && (r.wasted ?? 0) > 0)
+                  if (showMenuRev)
+                    Text('Perkiraan omzet ${idr(r.sold! * m!.priceIdr!)}', style: const TextStyle(fontSize: 12, color: AppColors.ink2, fontWeight: FontWeight.w600)),
+                  if (showMenuLoss)
                     Text('Rugi bahan ${idr(r.wasted! * m!.costIdr!)}', style: const TextStyle(fontSize: 12, color: AppColors.danger, fontWeight: FontWeight.w600)),
                 ]),
               ],

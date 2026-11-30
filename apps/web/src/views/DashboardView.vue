@@ -191,7 +191,7 @@ async function exportExcel() {
                 </RouterLink>
               </div>
               <div v-else class="calm"><span class="icon-box t-ok"><Check :size="17" /></span> Semua aman hari ini</div>
-              <div class="side-foot">
+              <div v-if="auth.store?.show_revenue" class="side-foot">
                 <span>Perkiraan omzet</span>
                 <b class="num">{{ idr(t.revenue_idr) }}</b>
               </div>

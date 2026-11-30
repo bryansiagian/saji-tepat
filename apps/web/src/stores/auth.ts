@@ -70,7 +70,7 @@ export const useAuth = defineStore('auth', {
     async updateMe(patch: Partial<Pick<User, 'name'>>) {
       this.user = await api.patch<User>('/api/v1/me', patch)
     },
-    async updateStore(patch: Partial<Pick<Store, 'name' | 'timezone' | 'buffer_percent' | 'onboarding_done'>>) {
+    async updateStore(patch: Partial<Pick<Store, 'name' | 'timezone' | 'buffer_percent' | 'onboarding_done' | 'show_revenue'>>) {
       this.store = await api.patch<Store>('/api/v1/store', patch)
     },
     async logout() {

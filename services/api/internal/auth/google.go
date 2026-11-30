@@ -217,9 +217,9 @@ func (s *Service) GoogleAuth(c *gin.Context) {
 			return err
 		}
 		if err := tx.QueryRow(c, `INSERT INTO stores (owner_user_id, name, timezone) VALUES ($1,$2,$3)
-			RETURNING id, name, timezone, buffer_percent, onboarding_done, created_at`,
+			RETURNING id, name, timezone, buffer_percent, onboarding_done, show_revenue, created_at`,
 			u.ID, storeName, req.Timezone).
-			Scan(&st.ID, &st.Name, &st.Timezone, &st.BufferPercent, &st.OnboardingDone, &st.CreatedAt); err != nil {
+			Scan(&st.ID, &st.Name, &st.Timezone, &st.BufferPercent, &st.OnboardingDone, &st.ShowRevenue, &st.CreatedAt); err != nil {
 			return err
 		}
 		if err := category.SeedDefaults(c, tx, st.ID); err != nil {

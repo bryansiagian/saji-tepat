@@ -853,9 +853,19 @@ func TestUpdateProfileAndStore(t *testing.T) {
 		t.Fatalf("nama toko harus diperbarui: %v", body["name"])
 	}
 
+	// Default show_revenue harus false, dan bisa diubah lewat PATCH /store
+	if body["show_revenue"] != false {
+		t.Fatalf("default show_revenue harus false: %v", body["show_revenue"])
+	}
+	code, body = a.do("PATCH", "/api/v1/store", map[string]any{"show_revenue": true})
+	expect(t, code, 200, body, "aktifkan show_revenue")
+	if body["show_revenue"] != true {
+		t.Fatalf("show_revenue harus berubah ke true: %v", body["show_revenue"])
+	}
+
 	code, me := a.do("GET", "/api/v1/me", nil)
 	expect(t, code, 200, me, "get me setelah update")
-	if me["user"].(map[string]any)["name"] != "Bu Sari Baru" || me["store"].(map[string]any)["name"] != "Warung Bu Sari" {
+	if me["user"].(map[string]any)["name"] != "Bu Sari Baru" || me["store"].(map[string]any)["name"] != "Warung Bu Sari" || me["store"].(map[string]any)["show_revenue"] != true {
 		t.Fatalf("perubahan /me tidak tersimpan: %v", me)
 	}
 }

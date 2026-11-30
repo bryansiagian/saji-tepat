@@ -31,6 +31,21 @@ const pwBusy = ref(false)
 const showPw = ref(false)
 const googleBusy = ref(false)
 const googleErr = ref('')
+const revBusy = ref(false)
+
+async function toggleRevenue(e: Event) {
+  const checked = (e.target as HTMLInputElement).checked
+  revBusy.value = true
+  try {
+    await auth.updateStore({ show_revenue: checked })
+    toast(checked ? 'Perkiraan omzet ditampilkan.' : 'Perkiraan omzet disembunyikan.')
+  } catch (err) {
+    ;(e.target as HTMLInputElement).checked = !!auth.store?.show_revenue
+    toast(errMsg(err), 'error')
+  } finally {
+    revBusy.value = false
+  }
+}
 
 // ---------- Foto profil toko ----------
 const photoBusy = ref(false)
@@ -143,6 +158,7 @@ async function logout() {
             { label: 'Profil & Toko', text: 'Atur foto toko, nama pemilik, nama usaha, buffer produksi, dan zona waktu.' },
             { label: 'Buffer produksi', text: 'Cadangan porsi di atas estimasi dasar agar tidak cepat kehabisan saat ramai (0% berarti tanpa cadangan; langsung berlaku untuk saran Rencana Produksi berikutnya).' },
             { label: 'Zona waktu toko', text: 'Menentukan batas pergantian tanggal \'hari ini\' sesuai lokasi operasional (WIB/WITA/WIT) untuk Rekap Harian, Dashboard, dan Rencana Produksi.' },
+            { label: 'Tampilkan perkiraan omzet', text: 'Secara default dimatikan. Jika diaktifkan, perkiraan omzet ditampilkan di Dashboard Web dan aplikasi mobile.' },
             { label: 'Keamanan', text: 'Tautkan akun Google atau ubah kata sandi akun kapan saja; sesi lain akan otomatis keluar saat sandi diganti.' },
           ]"
         />
@@ -214,6 +230,19 @@ async function logout() {
       </section>
 
       <div class="stack">
+        <section class="card">
+          <div class="card-head">
+            <h2>Tampilan</h2>
+          </div>
+          <label class="toggle-row" :class="{ busy: revBusy }">
+            <div class="tg-text">
+              <b>Tampilkan perkiraan omzet</b>
+              <small>Default nonaktif. Aktifkan untuk melihat estimasi omzet di Dashboard, Beranda, dan Riwayat.</small>
+            </div>
+            <input type="checkbox" class="switch" :checked="!!auth.store?.show_revenue" :disabled="revBusy" @change="toggleRevenue" />
+          </label>
+        </section>
+
         <section class="card">
           <div class="card-head">
             <h2>Akun Google</h2>
@@ -295,4 +324,21 @@ async function logout() {
 .g-info { display: flex; flex-direction: column; min-width: 0; }
 .g-info b { font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-info small { font-size: 0.78rem; color: var(--brand-700); }
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer; }
+.toggle-row.busy { opacity: 0.65; cursor: wait; }
+.tg-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tg-text b { font-size: 0.94rem; }
+.tg-text small { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
+.switch {
+  appearance: none; -webkit-appearance: none; flex: none;
+  width: 44px; height: 24px; border-radius: 99px; background: var(--line-strong);
+  position: relative; cursor: pointer; transition: background 0.18s ease;
+}
+.switch::after {
+  content: ''; position: absolute; top: 3px; left: 3px;
+  width: 18px; height: 18px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.22); transition: transform 0.18s ease;
+}
+.switch:checked { background: var(--brand); }
+.switch:checked::after { transform: translateX(20px); }
 </style>
