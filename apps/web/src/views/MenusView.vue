@@ -380,7 +380,7 @@ async function removeAlias(id: string) {
 
     <Modal v-if="catOpen && !catToDelete" title="Kelola kategori" @close="closeCats">
       <form class="cat-add" @submit.prevent="addCategory">
-        <input v-model="newCat" class="input" placeholder="Nama kategori baru" maxlength="40" aria-label="Nama kategori baru" />
+        <input v-model="newCat" class="input" placeholder="Kategori baru, mis. Makanan berat" maxlength="40" aria-label="Nama kategori baru" />
         <button class="btn btn-primary" type="submit" :disabled="!newCat.trim()"><Plus :size="16" /> Tambah</button>
       </form>
       <p v-if="catErr" class="err">{{ catErr }}</p>

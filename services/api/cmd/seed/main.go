@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/sajitepat/api/internal/category"
 	"github.com/sajitepat/api/internal/config"
 	"github.com/sajitepat/api/internal/db"
 	"github.com/sajitepat/api/migrations"
@@ -85,10 +86,34 @@ func main() {
 			VALUES ($1,'Kantin Bu Sari','Asia/Jakarta',5,true) RETURNING id`, uid).Scan(&sid); err != nil {
 			return err
 		}
+		if err := category.SeedDefaults(ctx, tx, sid); err != nil {
+			return err
+		}
+		catID := map[string]string{}
+		crows, err := tx.Query(ctx, `SELECT id, name FROM menu_categories WHERE store_id=$1`, sid)
+		if err != nil {
+			return err
+		}
+		for crows.Next() {
+			var cid, cname string
+			if err := crows.Scan(&cid, &cname); err != nil {
+				crows.Close()
+				return err
+			}
+			catID[cname] = cid
+		}
+		crows.Close()
+		if err := crows.Err(); err != nil {
+			return err
+		}
 		for mi, m := range menus {
+			catName := "Makanan"
+			if m.name == "Es Teh Manis" {
+				catName = "Minuman"
+			}
 			var mid string
-			if err := tx.QueryRow(ctx, `INSERT INTO menus (store_id, name, price_idr, cost_per_portion_idr, capacity)
-				VALUES ($1,$2,$3,$4,$5) RETURNING id`, sid, m.name, m.price, m.cost, m.capacity).Scan(&mid); err != nil {
+			if err := tx.QueryRow(ctx, `INSERT INTO menus (store_id, category_id, name, price_idr, cost_per_portion_idr, capacity)
+				VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, sid, catID[catName], m.name, m.price, m.cost, m.capacity).Scan(&mid); err != nil {
 				return err
 			}
 			for _, a := range m.aliases {
@@ -140,7 +165,7 @@ func main() {
 				}
 			}
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO audit_events (store_id, actor_user_id, type, metadata) VALUES ($1,$2,'seed.simulation','{"note":"data sintetis untuk demo"}')`, sid, uid)
+		_, err = tx.Exec(ctx, `INSERT INTO audit_events (store_id, actor_user_id, type, metadata) VALUES ($1,$2,'seed.simulation','{"note":"data sintetis untuk demo"}')`, sid, uid)
 		return err
 	})
 	if err != nil {

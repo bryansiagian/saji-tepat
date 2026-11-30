@@ -3,6 +3,7 @@
 package category
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -20,6 +21,17 @@ import (
 )
 
 type Handler struct{ Pool *pgxpool.Pool }
+
+// SeedDefaults membuat kategori bawaan (Makanan, Minuman) untuk toko baru.
+// Karena disimpan sebagai baris data biasa, penjual bebas mengedit, menghapus, atau menambah kategori lain.
+func SeedDefaults(ctx context.Context, exec interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, storeID string) error {
+	_, err := exec.Exec(ctx, `INSERT INTO menu_categories (store_id, name, sort_order)
+		VALUES ($1, 'Makanan', 0), ($1, 'Minuman', 1)
+		ON CONFLICT DO NOTHING`, storeID)
+	return err
+}
 
 type Category struct {
 	ID        string    `json:"id"`

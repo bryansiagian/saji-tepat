@@ -107,7 +107,7 @@ class _CategorySheetState extends ConsumerState<CategorySheet> {
               maxLength: 40,
               textCapitalization: TextCapitalization.words,
               onSubmitted: (_) => _add(),
-              decoration: InputDecoration(hintText: 'Kategori baru, mis. Minuman', counterText: '', errorText: _err),
+              decoration: InputDecoration(hintText: 'Kategori baru, mis. Makanan berat', counterText: '', errorText: _err),
             ),
           ),
           const SizedBox(width: 8),

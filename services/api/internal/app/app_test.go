@@ -314,19 +314,32 @@ func TestMenuCategories(t *testing.T) {
 	a := register(t, h, "kat-a@contoh.id")
 	b := register(t, h, "kat-b@contoh.id")
 
-	code, body := a.do("POST", "/api/v1/menu-categories", map[string]any{"name": "Minuman"})
-	expect(t, code, 201, body, "buat kategori minuman")
-	drinkID := body["id"].(string)
-	code, body = a.do("POST", "/api/v1/menu-categories", map[string]any{"name": " Makanan "})
-	expect(t, code, 201, body, "buat kategori makanan")
-	foodID := body["id"].(string)
+	// Toko baru otomatis mendapat kategori bawaan Makanan & Minuman.
+	code, body := a.do("GET", "/api/v1/menu-categories", nil)
+	expect(t, code, 200, body, "daftar kategori awal")
+	initCats := body["categories"].([]any)
+	if len(initCats) != 2 || initCats[0].(map[string]any)["name"] != "Makanan" || initCats[1].(map[string]any)["name"] != "Minuman" {
+		t.Fatalf("kategori awal salah: %v", initCats)
+	}
+	foodID := initCats[0].(map[string]any)["id"].(string)
+	drinkID := initCats[1].(map[string]any)["id"].(string)
+
+	// Penjual tetap bisa menambah kategori kustom, misalnya Makanan berat.
+	code, body = a.do("POST", "/api/v1/menu-categories", map[string]any{"name": " Makanan berat "})
+	expect(t, code, 201, body, "buat kategori kustom")
+	heavyID := body["id"].(string)
 	code, body = a.do("POST", "/api/v1/menu-categories", map[string]any{"name": "makanan"})
 	expect(t, code, 422, body, "kategori duplikat")
 	code, body = a.do("POST", "/api/v1/menu-categories", map[string]any{"name": "   "})
 	expect(t, code, 422, body, "nama kosong")
 
-	// Urutkan: Makanan dulu, lalu Minuman.
-	code, body = a.do("PUT", "/api/v1/menu-categories/order", map[string]any{"ids": []string{foodID, drinkID}})
+	// Kategori bawaan bisa diubah namanya lalu dikembalikan / diurutkan ulang.
+	code, body = a.do("PATCH", "/api/v1/menu-categories/"+heavyID, map[string]any{"name": "Pembuka"})
+	expect(t, code, 200, body, "ubah nama kategori")
+	if body["name"] != "Pembuka" {
+		t.Fatalf("nama baru: %v", body["name"])
+	}
+	code, body = a.do("PUT", "/api/v1/menu-categories/order", map[string]any{"ids": []string{foodID, drinkID, heavyID}})
 	expect(t, code, 200, body, "reorder")
 	cats := body["categories"].([]any)
 	if cats[0].(map[string]any)["name"] != "Makanan" {
@@ -454,16 +467,13 @@ func TestImportAutoMenusAndColumns(t *testing.T) {
 	today := tz.Today()
 	ds := func(back int) string { return today.AddDate(0, 0, -back).Format("02/01/2006") }
 
-	code, body := a.do("POST", "/api/v1/menu-categories", map[string]any{"name": "Minuman"})
-	expect(t, code, 201, body, "kategori minuman")
-
 	// Urutan kolom acak, judul kolom tidak dikenali alias: A=buang, B=menu, C=masak?, D=tgl, E=laku
 	csv := "kolom_a,kolom_b,kolom_c,kolom_d,kolom_e\n" +
 		"1,Es Teh Manis,80," + ds(2) + ",74\n" +
 		"2,Ayam Geprek,40," + ds(1) + ",37\n" +
 		"0,Ayam Geprek,40," + ds(2) + ",40\n" +
 		"3,es teh manis,85," + ds(1) + ",79\n"
-	code, body = a.upload("/api/v1/imports/csv/preview", "file", "acak.csv", []byte(csv), nil)
+	code, body := a.upload("/api/v1/imports/csv/preview", "file", "acak.csv", []byte(csv), nil)
 	expect(t, code, 200, body, "preview kolom acak")
 	m := body["mapping"].(map[string]any)
 	want := map[string]string{"business_date": "kolom_d", "menu_name": "kolom_b", "produced": "kolom_c", "sold": "kolom_e", "wasted": "kolom_a"}

@@ -16,6 +16,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/sajitepat/api/internal/audit"
+	"github.com/sajitepat/api/internal/category"
 	"github.com/sajitepat/api/internal/httpx"
 	"github.com/sajitepat/api/internal/mailer"
 	"github.com/sajitepat/api/internal/media"
@@ -139,6 +140,9 @@ func (s *Service) Register(c *gin.Context) {
 		if err := tx.QueryRow(c, `INSERT INTO stores (owner_user_id, name, timezone) VALUES ($1,$2,$3)
 			RETURNING id, name, timezone, buffer_percent, onboarding_done, created_at`, u.ID, req.StoreName, req.Timezone).
 			Scan(&st.ID, &st.Name, &st.Timezone, &st.BufferPercent, &st.OnboardingDone, &st.CreatedAt); err != nil {
+			return err
+		}
+		if err := category.SeedDefaults(c, tx, st.ID); err != nil {
 			return err
 		}
 		return audit.Log(c, tx, st.ID, u.ID, "auth.register", nil)
