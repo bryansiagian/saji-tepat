@@ -1,6 +1,11 @@
 package importcsv
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"github.com/xuri/excelize/v2"
+)
 
 func TestReadTableSemicolonAndMapping(t *testing.T) {
 	data := []byte("\xef\xbb\xbfTanggal;Menu;Terjual;Dibuat\n01/11/2026;Nasi Goreng;45;50\n\n02/11/2026;NG;52;\n")
@@ -72,5 +77,55 @@ func TestParseBoolStatusWords(t *testing.T) {
 	}
 	if _, err := ParseBool("mungkin"); err == nil {
 		t.Error("kata tak dikenal harus tetap error")
+	}
+}
+
+func TestReadExcelAndDates(t *testing.T) {
+	f := excelize.NewFile()
+	defer f.Close()
+	sh := f.GetSheetName(0)
+	_ = f.SetCellValue(sh, "A1", "Laporan Penjualan Harian") // banner judul tunggal
+	// Baris 2 kosong
+	head := []string{"Tgl", "Makanan/Minuman", "Stok", "Laku", "Buang", "Status", ""}
+	_ = f.SetSheetRow(sh, "A3", &head)
+
+	// Baris 4: cell tanggal bertipe Excel date serial format mm-dd-yy (NumFmt 14) agar dipastikan aman dari terbalik MM/DD.
+	dateStyle, err := f.NewStyle(&excelize.Style{NumFmt: 14})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	_ = f.SetCellValue(sh, "A4", d)
+	_ = f.SetCellStyle(sh, "A4", "A4", dateStyle)
+	row4Rest := []any{"Mie Gomak", 30, 27, 1, "-"}
+	_ = f.SetSheetRow(sh, "B4", &row4Rest)
+	row5 := []any{"02/12/2026", "Es Milo", 45, 40, 2, "habis"}
+	_ = f.SetSheetRow(sh, "A6", &row5) // sengaja ada baris 5 kosong
+
+	buf, err := f.WriteToBuffer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tb, err := ReadFile("rekap.xlsx", buf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tb.Headers) != 6 {
+		t.Fatalf("headers = %v (ingin 6, kolom kosong di kanan harus dibuang)", tb.Headers)
+	}
+	if len(tb.Rows) != 2 {
+		t.Fatalf("rows = %d, ingin 2", len(tb.Rows))
+	}
+	if tb.Rows[0][0] != "2026-12-01" || tb.Rows[0][1] != "Mie Gomak" {
+		t.Fatalf("row 0 = %v", tb.Rows[0])
+	}
+	if tb.RowNumbers[0] != 4 || tb.RowNumbers[1] != 6 {
+		t.Fatalf("row numbers = %v, ingin [4 6]", tb.RowNumbers)
+	}
+	if _, err := ReadFile("lama.xls", []byte("dummy")); err == nil {
+		t.Fatal(".xls lama harus ditolak dengan pesan jelas")
+	}
+	if _, err := ReadFile("dok.pdf", []byte("dummy")); err == nil {
+		t.Fatal(".pdf harus ditolak")
 	}
 }

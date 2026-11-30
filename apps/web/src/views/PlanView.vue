@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { ChevronLeft, ChevronRight, CalendarDays, UtensilsCrossed, Trophy, Search, X, SlidersHorizontal, Tag } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, CalendarDays, UtensilsCrossed, Trophy, SlidersHorizontal } from 'lucide-vue-next'
 import RecommendationCard from '../components/RecommendationCard.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Modal from '../components/Modal.vue'
 import HelpTip from '../components/HelpTip.vue'
+import FilterToolbar from '../components/FilterToolbar.vue'
 import { api, errMsg } from '../api/client'
 import type { Backtest, Recommendation, RecommendationList } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -137,30 +138,19 @@ watch(btDays, () => btMenu.value && openBacktest(btMenu.value))
       <RouterLink to="/menu" class="btn btn-primary">Kelola menu</RouterLink>
     </EmptyState>
     <template v-else-if="data">
-    <div class="toolbar">
-      <div class="search card">
-        <Search :size="18" />
-        <input v-model="q" class="search-in" placeholder="Cari menu…" aria-label="Cari menu" />
-        <button v-if="q" class="clear" aria-label="Hapus pencarian" @click="q = ''"><X :size="16" /></button>
-      </div>
-      <div class="filter-box card">
-        <Tag :size="16" />
-        <select v-model="cat" class="filter-sel" aria-label="Filter kategori">
-          <option value="">Semua kategori</option>
-          <option v-for="c in auth.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
-          <option v-if="hasUncategorized && auth.categories.length" value="none">Tanpa kategori</option>
-        </select>
-      </div>
-      <div class="filter-box card">
-        <SlidersHorizontal :size="16" />
-        <select v-model="statusFilter" class="filter-sel" aria-label="Filter status">
-          <option value="all">Semua status</option>
-          <option value="pending">Menunggu</option>
-          <option value="decided">Dikonfirmasi</option>
-          <option value="overridden">Diubah</option>
-        </select>
-      </div>
-    </div>
+    <FilterToolbar v-model:q="q" v-model:category="cat" :categories="auth.categories" :has-uncategorized="hasUncategorized" show-category>
+      <template #right>
+        <div class="ftb-box card">
+          <SlidersHorizontal :size="16" />
+          <select v-model="statusFilter" class="ftb-sel" aria-label="Filter status">
+            <option value="all">Semua status</option>
+            <option value="pending">Menunggu</option>
+            <option value="decided">Dikonfirmasi</option>
+            <option value="overridden">Diubah</option>
+          </select>
+        </div>
+      </template>
+    </FilterToolbar>
     <p v-if="!shown.length" class="muted">Tidak ada menu yang cocok.</p>
     <div class="grid grid-2">
       <RecommendationCard v-for="it in shown" :key="it.id + it.target_date" :item="it" @updated="onUpdated" @backtest="openBacktest" />
@@ -218,20 +208,8 @@ watch(btDays, () => btMenu.value && openBacktest(btMenu.value))
 .pg { height: 6px; border-radius: 99px; background: var(--brand-100); overflow: hidden; }
 .pg div { height: 100%; background: var(--brand); border-radius: 99px; transition: width 0.3s; }
 .note { margin-bottom: 16px; }
-.toolbar { display: flex; gap: 12px; margin-bottom: 14px; align-items: stretch; }
-.search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 48px; color: var(--muted); }
-.search:focus-within { border-color: var(--brand); box-shadow: var(--focus); }
-.search-in { flex: 1; border: 0; outline: none; background: transparent; font: inherit; font-size: 0.94rem; color: var(--ink); min-width: 0; }
-.clear { border: 0; background: var(--surface-2); border-radius: 50%; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; color: var(--muted); flex: none; }
-.filter-box { display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 48px; color: var(--muted); min-width: 0; }
-.filter-box:focus-within { border-color: var(--brand); box-shadow: var(--focus); }
-.filter-sel { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--ink); cursor: pointer; }
 .hl { background: var(--brand-50); }
 .bt-note { margin-top: 12px; }
 @media (max-width: 1100px) { .plan-top { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 640px) {
-  .date-in { width: 100%; }
-  .toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .search, .filter-box { flex: none; width: 100%; height: 48px; }
-}
+@media (max-width: 640px) { .date-in { width: 100%; } }
 </style>

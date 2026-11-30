@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { UploadCloud, Download, FileSpreadsheet, CheckCircle2, AlertTriangle, Copy, RefreshCw, Plus, Link2, XCircle, Check, Table2, ChevronRight, Sparkles } from 'lucide-vue-next'
 import { api, errMsg } from '../api/client'
 import HelpTip from '../components/HelpTip.vue'
+import MenuAvatar from '../components/MenuAvatar.vue'
 import type { ImportItem, ImportSummary, Menu, Preview } from '../api/types'
 import { useAuth } from '../stores/auth'
 import { dateTime, num } from '../lib/format'
@@ -40,6 +41,15 @@ function drop(e: DragEvent) {
   if (f) start(f)
 }
 function start(f: File) {
+  const ext = f.name.split('.').pop()?.toLowerCase() ?? ''
+  if (ext === 'xls') {
+    toast('Format .xls lama belum didukung. Simpan ulang ke .xlsx atau .csv.', 'error')
+    return
+  }
+  if (!['csv', 'txt', 'xlsx'].includes(ext)) {
+    toast('Format file harus Excel (.xlsx) atau CSV (.csv).', 'error')
+    return
+  }
   file.value = f
   mapping.value = {}
   result.value = null
@@ -122,8 +132,10 @@ async function addAlias(name: string) {
   }
 }
 
-async function template() {
-  try { await api.download('/api/v1/imports/csv/template', 'template-sajitepat.csv') } catch (e) { toast(errMsg(e), 'error') }
+async function template(fmt: 'xlsx' | 'csv' = 'xlsx') {
+  const name = fmt === 'xlsx' ? 'template-sajitepat.xlsx' : 'template-sajitepat.csv'
+  const url = fmt === 'xlsx' ? '/api/v1/imports/csv/template?format=xlsx' : '/api/v1/imports/csv/template'
+  try { await api.download(url, name) } catch (e) { toast(errMsg(e), 'error') }
 }
 </script>
 
@@ -131,13 +143,14 @@ async function template() {
   <div class="page">
     <div class="page-head">
       <div class="title-help">
-        <h1>Impor CSV</h1>
+        <h1>Impor Excel / CSV</h1>
         <HelpTip
-          title="Panduan Impor CSV"
+          title="Panduan Impor Excel / CSV"
           :items="[
+            { label: 'Format file', text: 'Mendukung Excel (.xlsx) dan CSV (.csv pemisah koma atau titik koma).' },
             { label: 'Kolom wajib', text: 'Tanggal, nama menu (atau alias), dan terjual.' },
             { label: 'Kolom opsional', text: 'Diproduksi, terbuang, stok habis, catatan, dan kategori menu.' },
-            { label: 'Pemetaan AI', text: 'Pemisah koma (,) atau titik koma (;). Jika judul kolom tidak standar, AI membaca isi tabel untuk memetakan kolom & menyarankan kategori menu baru.' },
+            { label: 'Pemetaan AI', text: 'Jika judul kolom tidak standar, AI membaca isi tabel untuk memetakan kolom & menyarankan kategori menu baru secara otomatis.' },
             { label: 'Kosong ≠ 0', text: 'Sel yang kosong dianggap tidak diketahui, bukan 0.' },
           ]"
         >
@@ -153,7 +166,10 @@ async function template() {
           </div>
         </HelpTip>
       </div>
-      <button class="btn btn-ghost" @click="template"><Download :size="17" /> Unduh template</button>
+      <div class="row tpl-actions">
+        <button class="btn btn-ghost" @click="template('xlsx')"><Download :size="17" /> Template Excel</button>
+        <button class="btn btn-ghost" @click="template('csv')"><Download :size="17" /> Template CSV</button>
+      </div>
     </div>
 
     <ol class="steps card">
@@ -167,10 +183,10 @@ async function template() {
     <!-- 1. Upload -->
     <section v-if="!preview" class="stack">
       <label class="drop card" :class="{ drag }" @dragover.prevent="drag = true" @dragleave="drag = false" @drop.prevent="drop">
-        <input type="file" accept=".csv,text/csv" class="sr-only" @change="pick" />
+        <input type="file" accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="sr-only" @change="pick" />
         <span class="drop-ic"><UploadCloud :size="30" /></span>
-        <b>{{ loading ? 'Membaca file…' : 'Tarik file CSV ke sini atau klik untuk memilih' }}</b>
-        <span class="muted small">Maks. 3.000 baris · 5 MB</span>
+        <b>{{ loading ? 'AI sedang membaca & memetakan file…' : 'Tarik file Excel (.xlsx) atau CSV ke sini atau klik untuk memilih' }}</b>
+        <span class="muted small">Judul kolom bebas, AI membaca & mengisinya otomatis · Maks. 3.000 baris · 5 MB</span>
       </label>
       <RouterLink to="/riwayat?isi=1" class="alt card">
         <span class="icon-box" style="background: var(--brand-50); color: var(--brand)"><Table2 :size="18" /></span>
@@ -202,7 +218,10 @@ async function template() {
 
       <div class="grid grid-3 prev-grid">
         <section class="card">
-          <div class="card-head"><div><h2>Pemetaan kolom</h2></div></div>
+          <div class="card-head">
+            <div><h2>Pemetaan kolom</h2></div>
+            <span v-if="preview.auto_mapped.length" class="badge green"><Sparkles :size="12" /> {{ preview.ai_source && preview.ai_source !== 'aturan' ? 'Diisi AI' : 'Otomatis' }}</span>
+          </div>
           <div class="stack">
             <div v-for="(label, f) in FIELD_LABEL" :key="f" class="map-row">
               <span class="label">{{ label }} <Sparkles v-if="preview.auto_mapped.includes(f)" :size="12" class="auto-ic" aria-label="dikenali dari isi kolom" /></span>
@@ -253,7 +272,12 @@ async function template() {
                 <tr v-for="r in rows" :key="r.row_number" :class="{ bad: r.errors.length, dup: r.duplicate }">
                   <td class="muted">{{ r.row_number }}</td>
                   <td class="nowrap">{{ r.parsed?.business_date || r.raw[mapping.business_date] || '—' }}</td>
-                  <td>{{ r.menu_name || '—' }}</td>
+                  <td>
+                    <div class="m-cell">
+                      <MenuAvatar v-if="r.parsed?.menu_id" :menu-id="r.parsed.menu_id" :name="r.menu_name" :size="24" :radius="7" />
+                      <span>{{ r.menu_name || '—' }}</span>
+                    </div>
+                  </td>
                   <td class="r num">{{ r.parsed ? num(r.parsed.sold) : r.raw[mapping.sold] }}</td>
                   <td class="r num">{{ r.parsed ? num(r.parsed.produced) : r.raw[mapping.produced] }}</td>
                   <td class="r num">{{ r.parsed ? num(r.parsed.wasted) : r.raw[mapping.wasted] }}</td>
@@ -279,7 +303,7 @@ async function template() {
         <div v-if="preview.summary.duplicates" class="dup-choice">
           <span class="label">{{ preview.summary.duplicates }} tanggal sudah punya rekap:</span>
           <label class="check"><input v-model="dupAction" type="radio" value="skip" /> Lewati (pertahankan data lama)</label>
-          <label class="check"><input v-model="dupAction" type="radio" value="replace" /> Ganti dengan data CSV</label>
+          <label class="check"><input v-model="dupAction" type="radio" value="replace" /> Ganti dengan data file</label>
         </div>
         <button class="btn btn-primary" :disabled="committing || !preview.summary.valid" @click="commit">
           <CheckCircle2 :size="17" /> {{ committing ? 'Menyimpan…' : 'Konfirmasi & simpan' }}
@@ -352,4 +376,6 @@ a.alt svg:last-child { color: var(--muted); }
 .new-title { display: flex; align-items: center; gap: 6px; color: var(--brand-700); margin-bottom: 4px; }
 .auto-ic { color: var(--accent); vertical-align: -1px; }
 .badge.blue { background: var(--info-50); color: var(--info); }
+.tpl-actions { gap: 8px; flex-wrap: wrap; }
+.m-cell { display: flex; align-items: center; gap: 8px; }
 </style>

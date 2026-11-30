@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Table2, Pencil, Trash2, Save, Camera, History as HistoryIcon, Search, Upload, ShoppingBag, Trash, PackageX, CalendarCheck } from 'lucide-vue-next'
+import { Table2, Pencil, Trash2, Save, Camera, History as HistoryIcon, Upload, ShoppingBag, Trash, PackageX, CalendarCheck, UtensilsCrossed, CalendarDays } from 'lucide-vue-next'
 import NumField from '../components/NumField.vue'
 import TriState from '../components/TriState.vue'
 import Modal from '../components/Modal.vue'
 import EmptyState from '../components/EmptyState.vue'
 import HelpTip from '../components/HelpTip.vue'
+import FilterToolbar from '../components/FilterToolbar.vue'
+import MenuAvatar from '../components/MenuAvatar.vue'
 import { api, ApiError, errMsg } from '../api/client'
 import type { DailyRecord, RecordInput } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -100,7 +102,6 @@ function setRange(n: number) {
   to.value = auth.today
   from.value = addDays(auth.today, -(n - 1))
 }
-const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
 const menuIdx = computed(() => new Map(auth.menus.map((m, i) => [m.id, i])))
 
 // ---------- Edit satu rekap ----------
@@ -207,13 +208,13 @@ async function saveGrid() {
             { label: 'Pengelompokan tanggal', text: 'Semua rekap per menu per hari dikelompokkan berdasarkan tanggal.' },
             { label: 'Tanda —', text: 'Angka kosong berarti tidak diketahui (berbeda dari angka 0).' },
             { label: 'Tanggal tanpa rekap', text: 'Hari tanpa catatan dianggap toko libur/tutup dan tidak menurunkan rata-rata rekomendasi.' },
-            { label: 'Tambah data cepat', text: 'Gunakan Isi manual untuk banyak hari sekaligus, Scan buku untuk foto catatan, atau Impor CSV dari spreadsheet.' },
+            { label: 'Tambah data cepat', text: 'Gunakan Isi manual untuk banyak hari sekaligus, Scan buku untuk foto catatan, atau Impor Excel / CSV dari spreadsheet.' },
           ]"
         />
       </div>
       <div class="row">
         <RouterLink to="/scan" class="btn btn-ghost"><Camera :size="17" /> Scan buku</RouterLink>
-        <RouterLink to="/impor" class="btn btn-ghost"><Upload :size="17" /> Impor CSV</RouterLink>
+        <RouterLink to="/impor" class="btn btn-ghost"><Upload :size="17" /> Impor Excel / CSV</RouterLink>
         <button class="btn btn-primary" @click="openGrid"><Table2 :size="17" /> Isi manual</button>
       </div>
     </div>
@@ -225,28 +226,36 @@ async function saveGrid() {
       <div class="kpi card"><span class="icon-box" style="background: var(--stockout-50); color: var(--c-stockout)"><PackageX :size="18" /></span><div><small>Stok habis</small><b class="num">{{ totals.stockout }}<em>× menu</em></b></div></div>
     </div>
 
-    <div class="filters card">
-      <div class="field"><label>Rentang cepat</label>
-        <div class="seg">
+    <FilterToolbar v-model:q="q" placeholder="Cari menu atau catatan…">
+      <template #left>
+        <div class="ftb-box card">
+          <UtensilsCrossed :size="16" />
+          <select v-model="menuFilter" class="ftb-sel" aria-label="Filter menu">
+            <option value="">Semua menu</option>
+            <option v-for="m in auth.menus" :key="m.id" :value="m.id">{{ m.name }}</option>
+          </select>
+        </div>
+      </template>
+      <template #right>
+        <div class="seg card" aria-label="Rentang cepat">
           <button v-for="n in [7, 14, 30, 60]" :key="n" type="button" :class="{ on: rangeDays === n && to === auth.today }" @click="setRange(n)">{{ n }} hari</button>
         </div>
-      </div>
-      <div class="field"><label>Dari</label><input v-model="from" type="date" class="input sm" :max="to" /></div>
-      <div class="field"><label>Sampai</label><input v-model="to" type="date" class="input sm" :max="auth.today" /></div>
-      <div class="field"><label>Menu</label>
-        <select v-model="menuFilter" class="input sm">
-          <option value="">Semua menu</option>
-          <option v-for="m in auth.menus" :key="m.id" :value="m.id">{{ m.name }}</option>
-        </select>
-      </div>
-      <div class="field grow"><label>Cari</label>
-        <div class="search"><Search :size="15" /><input v-model="q" class="input sm" placeholder="Menu atau catatan" /></div>
-      </div>
-    </div>
+        <label class="ftb-box card date-box">
+          <CalendarDays :size="15" />
+          <span class="dlbl">Dari</span>
+          <input v-model="from" type="date" class="ftb-sel date-in" :max="to" aria-label="Dari tanggal" />
+        </label>
+        <label class="ftb-box card date-box">
+          <CalendarDays :size="15" />
+          <span class="dlbl">Sampai</span>
+          <input v-model="to" type="date" class="ftb-sel date-in" :max="auth.today" aria-label="Sampai tanggal" />
+        </label>
+      </template>
+    </FilterToolbar>
 
     <section class="card pad-0">
       <div v-if="loading" class="skeleton" style="height: 300px; margin: 16px" />
-      <EmptyState v-else-if="!shown.length" :icon="HistoryIcon" title="Tidak ada rekap pada periode ini" text="Ubah filter, atau tambahkan data lewat isi manual / impor CSV." />
+      <EmptyState v-else-if="!shown.length" :icon="HistoryIcon" title="Tidak ada rekap pada periode ini" text="Ubah filter, atau tambahkan data lewat isi manual / impor Excel / CSV." />
       <div v-else class="table-wrap">
         <table class="table hist">
           <colgroup>
@@ -272,7 +281,7 @@ async function saveGrid() {
               </td>
               <td>
                 <div class="menu-cell">
-                  <span class="av" :class="(menuIdx.get(r.menu_id) ?? 0) % 2 ? 'g' : 'o'">{{ initials(r.menu_name) }}</span>
+                  <MenuAvatar :menu-id="r.menu_id" :name="r.menu_name" :tone="(menuIdx.get(r.menu_id) ?? 0) % 2 ? 'g' : 'o'" :size="30" :radius="9" />
                   <span class="mn">{{ r.menu_name }}</span>
                 </div>
               </td>
@@ -368,9 +377,12 @@ async function saveGrid() {
 .kpi small { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
 .kpi b { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
 .kpi em { font-style: normal; font-size: 0.78rem; color: var(--muted); font-weight: 600; letter-spacing: 0; }
-.seg { display: inline-flex; background: var(--line); border-radius: 10px; padding: 3px; gap: 2px; height: 36px; }
-.seg button { border: 0; background: transparent; font: inherit; font-size: 0.8rem; font-weight: 700; color: var(--muted); padding: 0 10px; border-radius: 8px; cursor: pointer; }
-.seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+.seg { display: inline-flex; align-items: center; background: var(--surface); border-radius: 14px; padding: 4px; gap: 2px; height: 46px; }
+.seg button { border: 0; background: transparent; font: inherit; font-size: 0.82rem; font-weight: 700; color: var(--muted); padding: 0 11px; height: 100%; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+.seg button.on { background: var(--brand-50); color: var(--brand-700); }
+.date-box { gap: 6px; }
+.dlbl { font-size: 0.78rem; font-weight: 650; color: var(--muted); }
+.date-in { font-weight: 650; width: 128px; }
 .menu-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .mn { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hist { table-layout: fixed; min-width: 980px; }
@@ -388,16 +400,7 @@ async function saveGrid() {
 .src { font-size: 0.76rem; font-weight: 700; color: var(--ink-2); }
 .src.orange { color: var(--accent-700); }
 .src.blue { color: var(--info); }
-.av { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-size: 0.7rem; font-weight: 800; flex: none; }
-.av.o { background: var(--accent-50); color: var(--accent-700); }
-.av.g { background: var(--brand-50); color: var(--brand); }
 @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.filters { display: flex; gap: 12px; padding: 12px 14px; margin-bottom: 14px; flex-wrap: wrap; align-items: flex-end; }
-.filters .field { min-width: 140px; }
-.filters .grow { flex: 1; }
-.search { position: relative; }
-.search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-.search .input { padding-left: 32px; }
 .nowrap { white-space: nowrap; }
 .note-cell { max-width: 160px; color: var(--muted); font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scan-card { margin-bottom: 14px; }

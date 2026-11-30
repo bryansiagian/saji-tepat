@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
+import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/category_chips.dart';
 import '../../widgets/common.dart';
@@ -138,39 +140,27 @@ class _PlanScreenState extends State<PlanScreen> {
             if (items.isNotEmpty) ...[
               _Progress(decided: decided, total: items.length),
               const SizedBox(height: 14),
-              // ---------- Cari + filter kategori ----------
-              TextField(
+              // ---------- Cari + filter kategori + pilih menu (1 baris) ----------
+              SearchFilterBar(
                 controller: _search,
-                onChanged: _setQuery,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Cari',
-                  isDense: true,
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                  suffixIcon: _q.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Hapus pencarian',
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          onPressed: () {
-                            _search.clear();
-                            _setQuery('');
-                          },
-                        ),
+                query: _q,
+                onQueryChanged: _setQuery,
+                onClearQuery: () {
+                  _search.clear();
+                  _setQuery('');
+                },
+                hintText: 'Cari...',
+                categories: catOpts,
+                selectedCategory: _cat,
+                onCategoryChanged: _setCat,
+                trailing: _MenuPicker(
+                  items: shown,
+                  selected: _selected,
+                  allKey: _all,
+                  onPick: (id) => setState(() => _selected = id),
                 ),
               ),
-              const SizedBox(height: 10),
-              if (catOpts.isNotEmpty) ...[
-                CategoryChips(options: catOpts, selected: _cat, onPick: _setCat),
-                const SizedBox(height: 10),
-              ],
-              _MenuChips(
-                items: shown,
-                selected: _selected,
-                allKey: _all,
-                onPick: (id) => setState(() => _selected = id),
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
             ],
             if (_loading && _items == null)
               const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))
@@ -188,8 +178,19 @@ class _PlanScreenState extends State<PlanScreen> {
               )
             else if (_selected == _all)
               _AllMenus(items: shown, onPick: (id) => setState(() => _selected = id))
-            else if (sel != null)
+            else if (sel != null) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _selected = _all),
+                  icon: const Icon(Icons.arrow_back_rounded, size: 17),
+                  label: Text('Semua menu (${shown.length})'),
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                ),
+              ),
+              const SizedBox(height: 6),
               _RecDetail(key: ValueKey(sel.id + sel.targetDate + (sel.finalQuantity?.toString() ?? '')), item: sel, onChanged: _onChanged, onReload: _load),
+            ],
           ]),
         ),
       ),
@@ -283,54 +284,73 @@ class _Progress extends StatelessWidget {
       );
 }
 
-class _MenuChips extends StatelessWidget {
+class _MenuPicker extends StatelessWidget {
   final List<Recommendation> items;
   final String? selected;
   final String allKey;
   final ValueChanged<String> onPick;
-  const _MenuChips({required this.items, required this.selected, required this.allKey, required this.onPick});
-
-  Widget _chip(String label, bool on, VoidCallback tap, {bool done = false, bool all = false}) => Material(
-        color: on ? AppColors.ink : AppColors.surface,
-        shape: StadiumBorder(side: on ? BorderSide.none : const BorderSide(color: AppColors.lineStrong)),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: tap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (all) ...[Icon(Icons.view_list_rounded, size: 15, color: on ? Colors.white : AppColors.brand), const SizedBox(width: 6)],
-              if (done) ...[Icon(Icons.check_circle_rounded, size: 15, color: on ? Colors.white : AppColors.brand), const SizedBox(width: 6)],
-              Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: on ? Colors.white : AppColors.ink2)),
-            ]),
-          ),
-        ),
-      );
+  const _MenuPicker({required this.items, required this.selected, required this.allKey, required this.onPick});
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 40,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: items.length + 1,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (context, i) {
-            if (i == 0) return _chip('Semua (${items.length})', selected == allKey, () => onPick(allKey), all: true);
-            final it = items[i - 1];
-            return _chip(it.menuName, it.id == selected, () => onPick(it.id), done: it.decided);
-          },
+  Widget build(BuildContext context) {
+    final isAll = selected == null || selected == allKey;
+    final sel = isAll ? null : items.where((i) => i.id == selected).firstOrNull;
+    final label = sel?.menuName ?? 'Menu (${items.length})';
+
+    return FilterMenuButton<String>(
+      tooltip: 'Pilih menu',
+      icon: Icons.view_list_rounded,
+      label: label,
+      active: !isAll,
+      darkActive: true,
+      maxLabelWidth: 82,
+      onSelected: onPick,
+      items: [
+        PopupMenuItem<String>(
+          value: allKey,
+          child: Row(children: [
+            Icon(Icons.view_list_rounded, size: 16, color: isAll ? AppColors.brand : AppColors.muted),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Semua menu (${items.length})', style: TextStyle(fontWeight: isAll ? FontWeight.w700 : FontWeight.w500, fontSize: 13.5))),
+            if (isAll) const Icon(Icons.check_rounded, size: 16, color: AppColors.brand),
+          ]),
         ),
-      );
+        const PopupMenuDivider(height: 6),
+        for (final it in items)
+          PopupMenuItem<String>(
+            value: it.id,
+            child: Row(children: [
+              Icon(
+                it.decided ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                size: 16,
+                color: it.decided ? AppColors.brand : AppColors.muted,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  it.menuName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: it.id == selected ? FontWeight.w700 : FontWeight.w500, fontSize: 13.5),
+                ),
+              ),
+              if (it.id == selected) ...[const SizedBox(width: 6), const Icon(Icons.check_rounded, size: 16, color: AppColors.brand)],
+            ]),
+          ),
+      ],
+    );
+  }
 }
 
 /// Tampilan "Semua": total porsi menu yang tersaring + daftar menu (ketuk untuk membuka detail).
-class _AllMenus extends StatelessWidget {
+class _AllMenus extends ConsumerWidget {
   final List<Recommendation> items;
   final ValueChanged<String> onPick;
   const _AllMenus({required this.items, required this.onPick});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(sessionProvider);
     final total = items.fold<int>(0, (a, i) => a + (i.finalQuantity ?? i.recommended ?? 0));
     final decided = items.where((i) => i.decided).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -367,7 +387,7 @@ class _AllMenus extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
                 child: Row(children: [
-                  MenuAvatar(it.menuName, green: it.decided),
+                  MenuAvatar(it.menuName, green: it.decided, photoUrl: session.menuPhoto(it.menuId)),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -494,7 +514,7 @@ class _RecDetailState extends State<_RecDetail> {
           const Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.accent),
           const SizedBox(width: 6),
           const Expanded(
-            child: Text('REKOMENDASI SISTEM', style: TextStyle(color: AppColors.accent700, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+            child: Text('Rekomendasi sistem', style: TextStyle(color: AppColors.accent700, fontSize: 12, fontWeight: FontWeight.w800)),
           ),
           if (it.isCold) const Pill('Data belum cukup', bg: AppColors.accent50, fg: AppColors.accent700) else Pill.green('${r.validDays} hari data', icon: Icons.check_rounded),
         ]),
@@ -578,39 +598,101 @@ class _RecDetailState extends State<_RecDetail> {
         ),
       );
 
-  Widget _whyCard(Rationale r) => Panel(
-        padding: const EdgeInsets.all(18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Kenapa ${it.recommended} porsi?', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-          const SizedBox(height: 14),
-          _reasonRow(Icons.calendar_view_week_rounded, AppColors.brand50, AppColors.brand,
-              r.trendApplied && r.baseEstimate != null ? 'Biasanya ${r.method == 'statistical_weekday_median' ? '${r.weekday} laku' : 'laku'} ${num0(r.baseEstimate!.round())} porsi' : r.summary,
-              'Dihitung dari hari yang sama agar pola mingguan terbaca.'),
-          if (r.trendPercent != null) _trendRow(r),
-          if (r.closedDays > 0)
-            _reasonRow(Icons.event_busy_outlined, AppColors.surface2, AppColors.muted, '${r.closedDays} hari libur tidak dihitung',
-                r.noInputDays > 0 ? '${r.noInputDays} di antaranya tanpa rekap. Isi rekapnya kapan saja agar hari itu dihitung sebagai hari kerja.' : 'Hari yang ditandai tutup.'),
-          if (r.stockoutDays > 0)
-            _reasonRow(Icons.inventory_2_outlined, AppColors.stockout50, AppColors.stockout, '${r.stockoutDays} hari stok habis',
-                'Penjualan di hari itu hanya batas bawah permintaan${r.excludedStockoutDays > 0 ? ', ${r.excludedStockoutDays} hari tidak dipakai' : ''}.'),
-          _reasonRow(Icons.info_outline_rounded, AppColors.info50, AppColors.infoInk,
-              'Buffer ${r.bufferPercent}%${r.bufferPortions > 0 ? ' (+${r.bufferPortions} porsi)' : ''}', 'Angka bisa kamu ubah. Data riwayat tidak ikut berubah.'),
-          for (final w in r.warnings) Padding(padding: const EdgeInsets.only(bottom: 10), child: AlertBox.warn(w)),
-          const Divider(height: 20),
-          _row('Rumus', r.formula),
-          _row('Data dipakai', '${r.observationsUsed} hari · ${dayShort(r.windowFrom)} – ${dayShort(r.windowTo)}'),
-        ]),
+  Widget _whyCard(Rationale r) {
+    final baseRounded = (r.baseEstimate ?? r.estimate ?? it.recommended ?? 0).round();
+    final trendVal = !r.trendApplied || r.trendPercent == null
+        ? 'Tetap'
+        : '${r.trendPercent! > 0 ? 'Naik' : 'Turun'} ${r.trendPercent!.abs()}%';
+    return Panel(
+      padding: const EdgeInsets.all(18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Cara dapat angka ${it.recommended} porsi', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: AppColors.brand50, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.brand100)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              _calcStep('1. Pola biasa', '~$baseRounded porsi'),
+              const SizedBox(width: 6),
+              _calcStep('2. Tren', trendVal),
+              const SizedBox(width: 6),
+              _calcStep('3. Cadangan', r.bufferPortions > 0 ? '+${r.bufferPortions} porsi' : '0 porsi'),
+            ]),
+            const SizedBox(height: 10),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              const Text('Jadi, disarankan masak', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.brand700)),
+              Text('${it.recommended} porsi', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.brand700)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        _reasonRow(
+          Icons.calendar_view_week_rounded,
+          AppColors.brand50,
+          AppColors.brand,
+          r.baseEstimate != null
+              ? 'Biasanya ${r.weekday.isEmpty ? 'di hari ini' : 'hari ${r.weekday}'} laku sekitar ${num0(r.baseEstimate!.round())} porsi'
+              : r.summary,
+          r.min != null && r.max != null
+              ? 'Dari ${r.observationsUsed} ${r.weekday.isEmpty ? 'hari' : 'hari ${r.weekday}'} terakhir, paling sedikit laku ${r.min} dan paling banyak ${r.max} porsi.'
+              : 'Dihitung dari hari yang sama agar pola ramai atau sepi tiap hari terbaca.',
+        ),
+        if (r.trendPercent != null) _trendRow(r),
+        if (r.closedDays > 0)
+          _reasonRow(
+            Icons.event_busy_outlined,
+            AppColors.surface2,
+            AppColors.muted,
+            '${r.closedDays} hari libur atau kosong tidak ikut dihitung',
+            r.noInputDays > 0
+                ? 'Ada ${r.noInputDays} hari belum ada rekapnya. Jika toko buka hari itu, lengkapi catatannya kapan saja.'
+                : 'Hari tutup sengaja dilewati agar rata-rata hari buka tidak turun.',
+          ),
+        if (r.stockoutDays > 0)
+          _reasonRow(
+            Icons.inventory_2_outlined,
+            AppColors.stockout50,
+            AppColors.stockout,
+            '${r.stockoutDays} hari menu habis di hari itu',
+            'Menu sempat habis duluan sehingga bisa jadi masih ada pembeli yang belum kebagian. ${r.excludedStockoutDays > 0 ? '${r.excludedStockoutDays} hari tersebut dipisahkan' : 'Data hari tersebut diperhatikan'} agar saran masak tidak kekecilan.',
+          ),
+        _reasonRow(
+          Icons.info_outline_rounded,
+          AppColors.info50,
+          AppColors.infoInk,
+          'Cadangan aman +${r.bufferPercent}%${r.bufferPortions > 0 ? ' (+${r.bufferPortions} porsi)' : ''}',
+          'Porsi ekstra untuk jaga-jaga agar pelanggan tidak kehabisan. Kamu bebas mengubah angka masak kapan saja.',
+        ),
+        for (final w in r.warnings) Padding(padding: const EdgeInsets.only(bottom: 10), child: AlertBox.warn(w)),
+        const Divider(height: 20),
+        _row('Periode catatan', '${dayShort(r.windowFrom)} – ${dayShort(r.windowTo)} (${r.validDays} hari kerja)'),
+        _row('Data yang dipakai', '${r.observationsUsed} hari${r.min != null && r.max != null ? ' · ${r.min}–${r.max} porsi' : ''}'),
+      ]),
+    );
+  }
+
+  Widget _calcStep(String label, String val) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.line)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: AppColors.muted, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 2),
+            Text(val, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.ink)),
+          ]),
+        ),
       );
 
   Widget _trendRow(Rationale r) {
     final p = r.trendPercent!;
     final down = p < 0;
     final title = r.trendApplied
-        ? 'Tren ${r.trendDays.length} hari kerja terakhir: ${down ? 'turun' : 'naik'} ${p.abs()}%'
-        : 'Tren ${r.trendDays.length} hari kerja terakhir stabil (${p > 0 ? '+' : ''}$p%)';
+        ? 'Penjualan ${r.trendDays.length} hari terakhir sedang ${down ? 'sepi' : 'ramai'} (${down ? 'turun' : 'naik'} ${p.abs()}%)'
+        : 'Penjualan ${r.trendDays.length} hari kerja terakhir masih normal';
     final sub = r.trendApplied
-        ? 'Rekomendasi ikut ${down ? 'diturunkan' : 'dinaikkan'} (×${r.trendFactor!.toStringAsFixed(2)}) supaya tidak menunggu berminggu-minggu.'
-        : 'Perubahan di bawah 15% dianggap naik-turun biasa, jadi tidak dikoreksi.';
+        ? 'Saran masak ikut ${down ? 'dikurangi' : 'ditambah'} supaya sesuai kondisi beberapa hari ini.'
+        : 'Naik-turun masih wajar (di bawah 15%), jadi patokan dasarnya tidak perlu diubah.';
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _reasonRow(
         down ? Icons.trending_down_rounded : Icons.trending_up_rounded,
@@ -627,7 +709,7 @@ class _RecDetailState extends State<_RecDetail> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.line)),
-                child: Text('${dayShort(d.date)}: ${d.sold}/${d.expected.round()}',
+                child: Text('${dayShort(d.date)}: laku ${d.sold} (biasa ${d.expected.round()})',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: d.ratio < 0.85 ? AppColors.danger : (d.ratio > 1.15 ? AppColors.brand : AppColors.ink2))),
               ),
           ]),

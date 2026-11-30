@@ -282,7 +282,7 @@ class _ScanScreenState extends State<ScanScreen> {
                     const SizedBox(height: 16),
                   ],
                   if (_config != null && !enabled) ...[
-                    const AlertBox.warn('Scan sedang tidak aktif. Gunakan Rekap manual atau Impor CSV.'),
+                    const AlertBox.warn('Scan sedang tidak aktif. Gunakan Rekap manual atau Impor Excel / CSV.'),
                     const SizedBox(height: 16),
                   ],
                   if (_error != null) ...[AlertBox.danger(_error!), const SizedBox(height: 16)],

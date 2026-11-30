@@ -27,7 +27,7 @@ const groups = [
     items: [
       { to: '/menu', label: 'Menu', icon: UtensilsCrossed, short: 'Menu' },
       { to: '/scan', label: 'Scan Buku', icon: Camera, short: 'Scan' },
-      { to: '/impor', label: 'Impor CSV', icon: Upload, short: 'Impor' },
+      { to: '/impor', label: 'Impor Excel / CSV', icon: Upload, short: 'Impor' },
     ],
   },
 ]

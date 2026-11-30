@@ -8,6 +8,7 @@ import NumField from '../components/NumField.vue'
 import TriState from '../components/TriState.vue'
 import Modal from '../components/Modal.vue'
 import HelpTip from '../components/HelpTip.vue'
+import MenuAvatar from '../components/MenuAvatar.vue'
 import { api, ApiError, errMsg } from '../api/client'
 import type { DraftRow, LedgerScan, ScanConfig } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -95,6 +96,7 @@ const catOptions = computed(() => {
 
 const selectedRows = computed(() => draftRows.value.filter((r) => r.include))
 const dupCount = computed(() => selectedRows.value.filter((r) => r.duplicate).length)
+const hasPendingReview = computed(() => scans.value.some((s) => s.status === 'needs_review'))
 
 function revokeImages() {
   Object.values(imageUrls.value).forEach((u) => URL.revokeObjectURL(u))
@@ -436,6 +438,7 @@ async function confirmScan() {
             <div class="dr-top">
               <label class="check">
                 <input v-model="r.include" type="checkbox" />
+                <MenuAvatar v-if="r.menuSelect && r.menuSelect !== '__new__'" :menu-id="r.menuSelect" :name="auth.menus.find((m) => m.id === r.menuSelect)?.name || r.menuText || ''" :size="26" :radius="7" />
                 <b>Baris {{ r.index + 1 }}</b>
                 <span v-if="(activeScan.page_count ?? 1) > 1" class="muted small">· Hal. {{ r.page }}</span>
               </label>
@@ -554,18 +557,25 @@ async function confirmScan() {
       <section v-if="scans.length && !loadingList" class="card pad-0 hist-card">
         <div class="card-head pad"><h2>Riwayat scan</h2></div>
         <div class="table-wrap">
-          <table class="table">
-            <thead><tr><th>Waktu</th><th>Status</th><th class="r">Halaman</th><th class="r">Baris</th><th class="r">Aksi</th></tr></thead>
+          <table class="table hist-table" :class="{ 'has-act': hasPendingReview }">
+            <colgroup>
+              <col class="col-time" />
+              <col class="col-status" />
+              <col class="col-num" />
+              <col class="col-num" />
+              <col v-if="hasPendingReview" class="col-act" />
+            </colgroup>
+            <thead><tr><th>Waktu</th><th class="c">Status</th><th class="c">Halaman</th><th class="c">Baris</th><th v-if="hasPendingReview" class="r">Aksi</th></tr></thead>
             <tbody>
               <tr v-for="s in scans" :key="s.id">
-                <td>{{ dateTime(s.created_at) }}</td>
-                <td>
+                <td class="nowrap">{{ dateTime(s.created_at) }}</td>
+                <td class="c">
                   <span class="badge" :class="STATUS_BADGE[s.status]?.[1]">{{ STATUS_BADGE[s.status]?.[0] || s.status }}</span>
-                  <span v-if="s.error_message" class="muted small"> {{ s.error_message }}</span>
+                  <span v-if="s.error_message" class="muted small err-note"> {{ s.error_message }}</span>
                 </td>
-                <td class="r num">{{ s.page_count ?? 1 }}</td>
-                <td class="r num">{{ s.rows.length }}</td>
-                <td class="r nowrap">
+                <td class="c num">{{ s.page_count ?? 1 }}</td>
+                <td class="c num">{{ s.rows.length }}</td>
+                <td v-if="hasPendingReview" class="r nowrap">
                   <button v-if="s.status === 'needs_review'" class="btn btn-soft btn-sm" @click="openReview(s)">Tinjau</button>
                   <button v-if="s.status === 'needs_review'" class="btn btn-ghost btn-icon btn-sm" aria-label="Buang" @click="discardScan(s.id)"><Trash2 :size="15" /></button>
                 </td>
@@ -621,6 +631,18 @@ async function confirmScan() {
 .hist-card { margin-top: 18px; }
 .pad { padding: 16px 18px 6px; }
 .nowrap { white-space: nowrap; }
+.hist-table { table-layout: fixed; min-width: 520px; }
+.hist-table .col-time { width: 28%; }
+.hist-table .col-status { width: 28%; }
+.hist-table .col-num { width: 22%; }
+.hist-table.has-act .col-time { width: 26%; }
+.hist-table.has-act .col-status { width: 24%; }
+.hist-table.has-act .col-num { width: 15%; }
+.hist-table.has-act .col-act { width: 20%; }
+.hist-table th.c, .hist-table td.c { text-align: center; }
+.hist-table th:first-child, .hist-table td:first-child { padding-left: 18px; }
+.hist-table th:last-child, .hist-table td:last-child { padding-right: 18px; }
+.err-note { display: block; margin-top: 4px; }
 
 .review-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 14px; flex-wrap: wrap; }
 .danger-text { color: var(--danger); }

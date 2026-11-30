@@ -150,7 +150,7 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(color: AppColors.brand700, borderRadius: BorderRadius.circular(22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('TERJUAL', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+        Text('Terjual', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
           Text(num0(s.sold), style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w800, letterSpacing: -1.5, height: 1)),
@@ -236,7 +236,7 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              MenuAvatar(r.menuName, green: r.menuName.length.isOdd, size: 40),
+              MenuAvatar(r.menuName, green: r.menuName.length.isOdd, size: 40, photoUrl: m?.photoUrl),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

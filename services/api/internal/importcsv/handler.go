@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/xuri/excelize/v2"
 
 	"github.com/sajitepat/api/internal/ai"
 	"github.com/sajitepat/api/internal/audit"
@@ -81,33 +82,106 @@ type PreviewResponse struct {
 	Summary       Summary           `json:"summary"`
 }
 
-// Template mengunduh contoh CSV.
+// Template mengunduh contoh file CSV atau Excel (?format=xlsx) dalam bahasa Indonesia yang mudah diisi.
 func (h *Handler) Template(c *gin.Context) {
+	today := tenant.From(c).Today()
+	d3 := today.AddDate(0, 0, -3).Format("02/01/2006")
+	d2 := today.AddDate(0, 0, -2).Format("02/01/2006")
+	d1 := today.AddDate(0, 0, -1).Format("02/01/2006")
+
+	if strings.EqualFold(c.Query("format"), "xlsx") {
+		f := excelize.NewFile()
+		defer f.Close()
+		sheet := f.GetSheetName(0)
+		_ = f.SetSheetName(sheet, "Rekap Penjualan")
+		sheet = "Rekap Penjualan"
+
+		headStyle, _ := f.NewStyle(&excelize.Style{
+			Font:      &excelize.Font{Bold: true, Color: "#FFFFFF", Size: 11},
+			Fill:      excelize.Fill{Type: "pattern", Color: []string{"#1E7A4E"}, Pattern: 1},
+			Alignment: &excelize.Alignment{Vertical: "center", Horizontal: "left"},
+		})
+		guideHeadStyle, _ := f.NewStyle(&excelize.Style{
+			Font: &excelize.Font{Bold: true, Color: "#0F5135", Size: 11},
+			Fill: excelize.Fill{Type: "pattern", Color: []string{"#EAF4EE"}, Pattern: 1},
+		})
+
+		rows := [][]any{
+			{"Tanggal", "Nama Menu", "Kategori", "Diproduksi", "Terjual", "Terbuang", "Stok Habis", "Catatan"},
+			{d3, "Nasi Goreng", "Makanan", 50, 45, 3, "Tidak", ""},
+			{d2, "Es Teh Manis", "Minuman", 60, 55, 0, "Tidak", ""},
+			{d1, "Mie Ayam", "Makanan", 40, 40, 0, "Ya", "habis di hari itu"},
+			{d3, "Ayam Geprek", "Makanan", nil, 30, nil, nil, "hanya catat yang terjual"},
+		}
+		for rIdx, row := range rows {
+			axis, _ := excelize.CoordinatesToCellName(1, rIdx+1)
+			_ = f.SetSheetRow(sheet, axis, &row)
+		}
+		_ = f.SetRowHeight(sheet, 1, 24)
+		_ = f.SetCellStyle(sheet, "A1", "H1", headStyle)
+		for col, width := range map[string]float64{
+			"A": 15, "B": 22, "C": 14, "D": 14, "E": 12, "F": 12, "G": 13, "H": 28,
+		} {
+			_ = f.SetColWidth(sheet, col, col, width)
+		}
+
+		// Sheet kedua: panduan singkat berbahasa Indonesia (tidak dibaca saat impor data).
+		guide := "Panduan Pengisian"
+		_, _ = f.NewSheet(guide)
+		guideRows := [][]any{
+			{"Kolom", "Wajib?", "Cara Mengisi"},
+			{"Tanggal", "Wajib", "Tanggal jualan, contoh: 27/11/2026 atau 2026-11-27"},
+			{"Nama Menu", "Wajib", "Nama makanan/minuman, contoh: Nasi Goreng"},
+			{"Kategori", "Opsional", "Contoh: Makanan atau Minuman (menu baru otomatis masuk ke kategori ini)"},
+			{"Diproduksi", "Opsional", "Jumlah porsi yang dimasak/disiapkan hari itu (kosongkan jika tidak dicatat)"},
+			{"Terjual", "Wajib", "Jumlah porsi yang laku terjual (bilangan bulat, contoh: 45)"},
+			{"Terbuang", "Opsional", "Porsi yang benar-benar dibuang/basi (sisa layak tidak perlu dimasukkan)"},
+			{"Stok Habis", "Opsional", "Isi Ya jika stok menu habis di hari itu, Tidak jika masih ada sisa, atau kosongkan"},
+			{"Catatan", "Opsional", "Catatan bebas, misalnya: hujan deras atau ada pesanan acara"},
+			{"Tips", "-", "Kamu juga boleh mengunggah file Excel catatanmu sendiri tanpa format baku ini — AI akan membacanya otomatis."},
+		}
+		for rIdx, row := range guideRows {
+			axis, _ := excelize.CoordinatesToCellName(1, rIdx+1)
+			_ = f.SetSheetRow(guide, axis, &row)
+		}
+		_ = f.SetCellStyle(guide, "A1", "C1", guideHeadStyle)
+		_ = f.SetColWidth(guide, "A", "A", 16)
+		_ = f.SetColWidth(guide, "B", "B", 12)
+		_ = f.SetColWidth(guide, "C", "C", 74)
+
+		buf, err := f.WriteToBuffer()
+		if err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+		c.Header("Content-Disposition", `attachment; filename="template-sajitepat.xlsx"`)
+		c.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buf.Bytes())
+		return
+	}
+
 	c.Header("Content-Disposition", `attachment; filename="template-sajitepat.csv"`)
-	c.Data(http.StatusOK, "text/csv; charset=utf-8", []byte(
-		"business_date,menu_name,sold,produced,wasted,stockout,note\n"+
-			"2026-11-01,Nasi Goreng,45,50,3,false,\n"+
-			"2026-11-02,Nasi Goreng,52,60,4,false,\n"+
-			"2026-11-03,Nasi Goreng,50,50,0,true,habis jam 12\n"+
-			"2026-11-01,Ayam Geprek,30,,,,\n"))
+	csvBody := fmt.Sprintf(
+		"\xef\xbb\xbfTanggal,Nama Menu,Kategori,Diproduksi,Terjual,Terbuang,Stok Habis,Catatan\n"+
+			"%s,Nasi Goreng,Makanan,50,45,3,Tidak,\n"+
+			"%s,Es Teh Manis,Minuman,60,55,0,Tidak,\n"+
+			"%s,Mie Ayam,Makanan,40,40,0,Ya,habis di hari itu\n"+
+			"%s,Ayam Geprek,Makanan,,30,,,hanya catat yang terjual\n",
+		d3, d2, d1, d3,
+	)
+	c.Data(http.StatusOK, "text/csv; charset=utf-8", []byte(csvBody))
 }
 
-// Preview mem-parsing CSV, memvalidasi, lalu menyimpan ke staging (bukan ke rekap).
+// Preview mem-parsing CSV atau Excel (.xlsx), memvalidasi, lalu menyimpan ke staging (bukan ke rekap).
 func (h *Handler) Preview(c *gin.Context) {
 	t := tenant.From(c)
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, h.MaxBytes+1<<20)
 	fh, err := c.FormFile("file")
 	if err != nil {
-		httpx.Fail(c, httpx.BadRequest("Unggah file CSV pada field 'file' (maks. ukuran sesuai pengaturan)."))
+		httpx.Fail(c, httpx.BadRequest("Unggah file CSV atau Excel (.xlsx) pada field 'file'."))
 		return
 	}
 	if fh.Size > h.MaxBytes {
 		httpx.Fail(c, httpx.BadRequest("Ukuran file terlalu besar."))
-		return
-	}
-	ext := strings.ToLower(filepath.Ext(fh.Filename))
-	if ext != ".csv" && ext != ".txt" {
-		httpx.Fail(c, httpx.BadRequest("Format file harus .csv. Dari Excel: File → Save As → CSV."))
 		return
 	}
 	f, err := fh.Open()
@@ -121,7 +195,7 @@ func (h *Handler) Preview(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	table, err := ReadTable(data)
+	table, err := ReadFile(fh.Filename, data)
 	if err != nil {
 		httpx.Fail(c, httpx.BadRequest(err.Error()))
 		return
@@ -231,7 +305,11 @@ func (h *Handler) Preview(c *gin.Context) {
 	fileCats := map[string]map[string]int{} // Key menu baru -> kategori di file -> jumlah
 	seen := map[string]int{}
 	for i, rec := range table.Rows {
-		row := PreviewRow{RowNumber: i + 2, Raw: map[string]string{}, Errors: []RowError{}}
+		rowNum := i + 2
+		if i < len(table.RowNumbers) && table.RowNumbers[i] > 0 {
+			rowNum = table.RowNumbers[i]
+		}
+		row := PreviewRow{RowNumber: rowNum, Raw: map[string]string{}, Errors: []RowError{}}
 		for j, hd := range table.Headers {
 			if j < len(rec) {
 				row.Raw[hd] = rec[j]

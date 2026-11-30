@@ -99,8 +99,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         month = m;
         children.add(Padding(
           padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-          child: Text('${_bulan[int.parse(d.substring(5, 7)) - 1]} ${d.substring(0, 4)}'.toUpperCase(),
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.muted)),
+          child: Text('${_bulan[int.parse(d.substring(5, 7)) - 1]} ${d.substring(0, 4)}',
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.muted)),
         ));
       }
       final recs = byDate[d];
@@ -182,7 +182,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       : EmptyView(
                           icon: Icons.history,
                           title: 'Belum ada rekap $_days hari terakhir',
-                          text: 'Scan buku catatan, impor CSV, atau tambah rekap manual.',
+                          text: 'Scan buku catatan, impor Excel/CSV, atau tambah rekap manual.',
                           action: FilledButton.icon(
                               onPressed: () => context.push('/scan').then((_) => _load()), icon: const Icon(Icons.photo_camera_outlined), label: const Text('Scan buku')),
                         ),

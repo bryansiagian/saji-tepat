@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ChevronLeft, ChevronRight, Save, UtensilsCrossed, Check, AlertTriangle, Leaf, CalendarDays } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Save, UtensilsCrossed, Check, AlertTriangle, Leaf, CalendarDays, SlidersHorizontal } from 'lucide-vue-next'
 import StepperField from '../components/StepperField.vue'
 import TriState from '../components/TriState.vue'
 import EmptyState from '../components/EmptyState.vue'
 import HelpTip from '../components/HelpTip.vue'
+import FilterToolbar from '../components/FilterToolbar.vue'
+import MenuAvatar from '../components/MenuAvatar.vue'
 import { api, ApiError, errMsg } from '../api/client'
 import type { DailyRecord, RecommendationList, RecordInput } from '../api/types'
 import { useAuth } from '../stores/auth'
@@ -17,7 +19,10 @@ const auth = useAuth()
 const route = useRoute()
 const qDate = typeof route.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.date) && route.query.date <= auth.today ? route.query.date : null
 const date = ref(qDate ?? auth.today)
-const rows = ref<(RecordInput & { menu_name: string; source?: string; plan: number | null })[]>([])
+const rows = ref<(RecordInput & { menu_name: string; category_id: string | null; source?: string; plan: number | null })[]>([])
+const q = ref('')
+const cat = ref('')
+const statusFilter = ref<'all' | 'empty' | 'saved' | 'closed'>('all')
 const errors = ref<Record<string, Record<string, string>>>({})
 const loading = ref(true)
 const saving = ref(false)
@@ -37,7 +42,7 @@ async function load() {
     rows.value = menus.map((m) => {
       const r = byMenu.get(m.id)
       return {
-        menu_id: m.id, menu_name: m.name, business_date: date.value,
+        menu_id: m.id, menu_name: m.name, category_id: m.category_id ?? null, business_date: date.value,
         produced: r?.produced ?? null, sold: r?.sold ?? null, wasted: r?.wasted ?? null, stockout: r?.stockout ?? null,
         is_closed: r?.is_closed ?? false, note: r?.note ?? null, source: r?.source, plan: planBy.get(m.id) ?? null,
       }
@@ -65,9 +70,21 @@ function remaining(r: RecordInput) {
   return u !== null && r.wasted !== null ? u - r.wasted : null
 }
 
+const hasUncategorized = computed(() => rows.value.some((r) => r.category_id === null))
+const shownRows = computed(() => {
+  const t = q.value.trim().toLowerCase()
+  return rows.value.filter((r) => {
+    if (cat.value && (cat.value === 'none' ? r.category_id !== null : r.category_id !== cat.value)) return false
+    if (t && !r.menu_name.toLowerCase().includes(t)) return false
+    if (statusFilter.value === 'empty' && (!isBlank(r) || r.is_closed)) return false
+    if (statusFilter.value === 'saved' && !r.source) return false
+    if (statusFilter.value === 'closed' && !r.is_closed) return false
+    return true
+  })
+})
+watch(() => auth.categories, (cs) => { if (cat.value && cat.value !== 'none' && !cs.some((c) => c.id === cat.value)) cat.value = '' })
 const filled = computed(() => rows.value.filter((r) => !isBlank(r)))
 const progress = computed(() => (rows.value.length ? Math.round((filled.value.length / rows.value.length) * 100) : 0))
-const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
 
 /** Status kartu: periksa (error) / tersimpan / terisi (belum disimpan) / belum diisi. */
 function status(r: (typeof rows.value)[number]) {
@@ -139,7 +156,7 @@ async function save() {
             { label: 'Isi menu yang dijual saja', text: 'Menu yang dibiarkan kosong tidak dihitung dan tidak disimpan.' },
             { label: 'Kosong ≠ 0', text: 'Kosongkan angka yang tidak diketahui agar sistem tidak menganggap penjualanmu nol.' },
             { label: 'Terbuang', text: 'Hanya porsi yang benar-benar dibuang. Sisa yang masih layak (dibawa pulang, dijual besok, dibagikan) bukan terbuang.' },
-            { label: 'Stok habis', text: 'Pilih Ya jika menu habis sebelum jam jual selesai.' },
+            { label: 'Stok habis', text: 'Pilih Ya jika menu habis di hari itu.' },
           ]"
         />
       </div>
@@ -163,10 +180,25 @@ async function save() {
     <EmptyState v-else-if="!rows.length" class="card" :icon="UtensilsCrossed" title="Belum ada menu" text="Tambahkan menu terlebih dahulu.">
       <RouterLink to="/menu" class="btn btn-primary">Kelola menu</RouterLink>
     </EmptyState>
-    <div v-else class="grid grid-2">
-      <article v-for="(r, i) in rows" :key="r.menu_id" class="rr card" :class="{ closed: r.is_closed, err: errors[r.menu_id] }">
-        <header>
-          <span class="av" :class="i % 2 ? 'g' : 'o'">{{ initials(r.menu_name) }}</span>
+    <template v-else>
+      <FilterToolbar v-model:q="q" v-model:category="cat" :categories="auth.categories" :has-uncategorized="hasUncategorized" show-category>
+        <template #right>
+          <div class="ftb-box card">
+            <SlidersHorizontal :size="16" />
+            <select v-model="statusFilter" class="ftb-sel" aria-label="Filter status">
+              <option value="all">Semua status</option>
+              <option value="empty">Belum diisi</option>
+              <option value="saved">Tersimpan</option>
+              <option value="closed">Tidak dijual</option>
+            </select>
+          </div>
+        </template>
+      </FilterToolbar>
+      <p v-if="!shownRows.length" class="muted none">Tidak ada menu yang cocok dengan filter ini.</p>
+      <div v-else class="grid grid-2">
+        <article v-for="(r, i) in shownRows" :key="r.menu_id" class="rr card" :class="{ closed: r.is_closed, err: errors[r.menu_id] }">
+          <header>
+            <MenuAvatar :menu-id="r.menu_id" :name="r.menu_name" :tone="i % 2 ? 'g' : 'o'" :size="40" :radius="12" />
           <div class="hd">
             <h3>{{ r.menu_name }}</h3>
             <small>
@@ -191,13 +223,13 @@ async function save() {
 
         <div class="so" :class="{ on: r.stockout === true }">
           <div>
-            <b class="label-help">Stok habis sebelum tutup?
+            <b class="label-help">Stok habis di hari itu?
               <HelpTip
                 size="sm"
                 title="Tentang Stok Habis"
                 :items="[
-                  { label: 'Ya', text: 'Menu habis sebelum jam tutup, sehingga permintaan sebenarnya mungkin lebih tinggi dari jumlah terjual.' },
-                  { label: 'Tidak', text: 'Masih ada sisa hingga toko tutup.' },
+                  { label: 'Ya', text: 'Menu habis terjual di hari itu, sehingga permintaan sebenarnya mungkin lebih tinggi dari jumlah terjual.' },
+                  { label: 'Tidak', text: 'Masih ada sisa di hari itu.' },
                 ]"
               />
             </b>
@@ -213,7 +245,8 @@ async function save() {
           <label class="check"><input v-model="r.is_closed" type="checkbox" /> Tidak dijual hari ini</label>
         </div>
       </article>
-    </div>
+      </div>
+    </template>
 
     <div v-if="rows.length" class="bottom-bar">
       <span v-if="dirty" class="muted small">Ada perubahan yang belum disimpan</span>
@@ -236,10 +269,8 @@ async function save() {
 .rr { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
 .rr.closed { background: var(--surface-2); }
 .rr.err { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.none { margin: 0 0 14px; }
 .rr header { display: flex; gap: 12px; align-items: center; }
-.av { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 0.8rem; font-weight: 800; flex: none; }
-.av.o { background: var(--accent-50); color: var(--accent-700); }
-.av.g { background: var(--brand-50); color: var(--brand); }
 .hd { flex: 1; min-width: 0; }
 .hd h3 { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hd small { color: var(--muted); font-size: 0.78rem; }

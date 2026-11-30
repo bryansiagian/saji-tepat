@@ -11,6 +11,12 @@ class SessionState {
   const SessionState({this.ready = false, this.user, this.store, this.menus = const [], this.categories = const []});
   bool get loggedIn => user != null;
   List<Menu> get activeMenus => menus.where((m) => m.active).toList();
+  String? menuPhoto(String menuId) {
+    for (final m in menus) {
+      if (m.id == menuId) return m.photoUrl;
+    }
+    return null;
+  }
   SessionState copyWith({bool? ready, User? user, Store? store, List<Menu>? menus, List<MenuCategory>? categories, bool clear = false}) => SessionState(
         ready: ready ?? this.ready,
         user: clear ? null : (user ?? this.user),

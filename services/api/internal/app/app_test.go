@@ -24,6 +24,7 @@ import (
 	"github.com/sajitepat/api/internal/mailer"
 	"github.com/sajitepat/api/internal/tenant"
 	"github.com/sajitepat/api/migrations"
+	"github.com/xuri/excelize/v2"
 )
 
 type client struct {
@@ -529,6 +530,71 @@ func TestImportAutoMenusAndColumns(t *testing.T) {
 	}
 	if got["Es Teh Manis"] != "Minuman" || got["Ayam Geprek"] != "Lauk" {
 		t.Fatalf("menu dibuat: %v", got)
+	}
+}
+
+// Impor Excel (.xlsx): kolom tidak standar dikenali otomatis/AI, menu baru dikelompokkan ke Makanan/Minuman,
+// template .xlsx dapat diunduh, dan commit menyimpan seluruh baris + menu baru ke riwayat.
+func TestImportXLSXWithAutoMenusAndTemplate(t *testing.T) {
+	h := setup(t)
+	a := register(t, h, "xlsx@contoh.id")
+	tz := tenant.Tenant{StoreTZ: "Asia/Jakarta"}
+	d := tz.Today().AddDate(0, 0, -1)
+
+	// Unduh template .xlsx harus menghasilkan workbook valid.
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/imports/csv/template?format=xlsx", nil)
+	req.Header.Set("Authorization", "Bearer "+a.token)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Type"), "spreadsheetml") {
+		t.Fatalf("template xlsx gagal: status=%d ct=%s", w.Code, w.Header().Get("Content-Type"))
+	}
+	if _, err := excelize.OpenReader(bytes.NewReader(w.Body.Bytes())); err != nil {
+		t.Fatalf("template xlsx tidak valid: %v", err)
+	}
+
+	// Buat file .xlsx dengan judul kolom bebas & campuran Makanan / Minuman.
+	f := excelize.NewFile()
+	sh := f.GetSheetName(0)
+	dateStyle, _ := f.NewStyle(&excelize.Style{NumFmt: 14})
+	rows := [][]any{
+		{"Tgl", "Makanan/Minuman", "Stok", "Laku", "Buang", "Status"},
+		{d, "Mie Gomak", 30, 27, 1, "-"},
+		{d, "Es Milo", 45, 40, 2, "-"},
+		{d, "Milo Panas", 25, 25, 0, "habis"},
+		{d, "Rendang", 35, 31, 2, "-"},
+	}
+	for rIdx, row := range rows {
+		axis, _ := excelize.CoordinatesToCellName(1, rIdx+1)
+		_ = f.SetSheetRow(sh, axis, &row)
+		if rIdx > 0 {
+			_ = f.SetCellStyle(sh, axis, axis, dateStyle)
+		}
+	}
+	buf, err := f.WriteToBuffer()
+	_ = f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	code, body := a.upload("/api/v1/imports/csv/preview", "file", "rekap.xlsx", buf.Bytes(), nil)
+	expect(t, code, 200, body, "preview xlsx")
+	if s := body["summary"].(map[string]any); s["valid"].(float64) != 4 || s["invalid"].(float64) != 0 {
+		t.Fatalf("summary xlsx salah: %v / rows: %v", s, body["rows"])
+	}
+	cats := map[string]string{}
+	for _, x := range body["new_menus"].([]any) {
+		mm := x.(map[string]any)
+		cats[mm["name"].(string)] = mm["category"].(string)
+	}
+	if cats["Mie Gomak"] != "Makanan" || cats["Rendang"] != "Makanan" || cats["Es Milo"] != "Minuman" || cats["Milo Panas"] != "Minuman" {
+		t.Fatalf("kategori menu baru xlsx salah: %v", cats)
+	}
+
+	code, body = a.do("POST", "/api/v1/imports/"+body["import_id"].(string)+"/commit", map[string]any{})
+	expect(t, code, 200, body, "commit xlsx")
+	if s := body["summary"].(map[string]any); s["created"].(float64) != 4 || s["menus_created"].(float64) != 4 {
+		t.Fatalf("commit xlsx summary: %v", s)
 	}
 }
 

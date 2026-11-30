@@ -23,6 +23,13 @@ class MenusScreen extends ConsumerStatefulWidget {
 class _MenusScreenState extends ConsumerState<MenusScreen> {
   String _q = '';
   String _cat = '';
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   Future<void> _reload(WidgetRef ref) => ref.read(sessionProvider.notifier).loadMenus();
 
@@ -157,19 +164,20 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
               AlertBox.warn('$missingCost menu belum punya biaya bahan. Isi agar nilai makanan terbuang bisa dihitung.'),
             ],
             const SizedBox(height: 14),
-            TextField(
-              onChanged: (v) => setState(() => _q = v),
-              decoration: InputDecoration(
-                hintText: 'Cari',
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                suffixIcon: _q.isEmpty ? null : IconButton(icon: const Icon(Icons.close_rounded, size: 18), onPressed: () => setState(() => _q = '')),
-              ),
+            SearchFilterBar(
+              controller: _search,
+              query: _q,
+              onQueryChanged: (v) => setState(() => _q = v),
+              onClearQuery: () {
+                _search.clear();
+                setState(() => _q = '');
+              },
+              hintText: 'Cari menu...',
+              categories: catOpts,
+              selectedCategory: _cat,
+              onCategoryChanged: (c) => setState(() => _cat = c),
             ),
-            const SizedBox(height: 12),
-            if (catOpts.isNotEmpty) ...[
-              CategoryChips(options: catOpts, selected: _cat, onPick: (c) => setState(() => _cat = c)),
-              const SizedBox(height: 14),
-            ],
+            const SizedBox(height: 14),
             if (menus.isEmpty)
               Padding(
                   padding: const EdgeInsets.all(16),

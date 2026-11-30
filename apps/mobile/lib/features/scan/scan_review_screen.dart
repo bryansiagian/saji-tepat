@@ -408,7 +408,8 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
   Widget _rowCard(int pos, DraftRow r, List<Menu> menus) {
     final idx = _rows.where((x) => x.include).toList().indexOf(r);
     String? fe(String f) => idx >= 0 ? _fieldErr['rows[$idx].$f'] : null;
-    final menuName = r.createNew ? r.newMenu!.name : menus.where((m) => m.id == r.menuId).map((m) => m.name).firstOrNull;
+    final matched = r.menuId == null ? null : menus.where((m) => m.id == r.menuId).firstOrNull;
+    final menuName = r.createNew ? r.newMenu!.name : matched?.name;
     final open = _open.contains(r.index);
     final review = r.needsReview;
     final hasErr = ['menu_id', 'business_date', 'sold', 'produced', 'wasted'].any((f) => fe(f) != null);
@@ -451,6 +452,10 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                     Row(
                       children: [
                         Checkbox(value: r.include, onChanged: (v) => setState(() => r.include = v ?? false)),
+                        if (matched != null) ...[
+                          MenuAvatar(matched.name, green: pos.isOdd, size: 32, photoUrl: matched.photoUrl),
+                          const SizedBox(width: 10),
+                        ],
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

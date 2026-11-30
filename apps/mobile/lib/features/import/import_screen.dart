@@ -28,8 +28,13 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   String? _error;
 
   Future<void> _pick() async {
-    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['csv', 'txt']);
+    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['csv', 'txt', 'xlsx']);
     if (f == null) return;
+    final ext = f.name.contains('.') ? f.name.split('.').last.toLowerCase() : '';
+    if (ext == 'xls') {
+      setState(() => _error = 'Format .xls lama belum didukung. Simpan ulang file ke .xlsx atau .csv.');
+      return;
+    }
     _fileName = f.name;
     _bytes = await f.readAsBytes();
     _result = null;
@@ -186,16 +191,17 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     final step = _result != null ? 3 : (p != null ? 2 : 1);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Impor CSV'),
+        title: const Text('Impor Excel / CSV'),
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: 16),
             child: HelpTipButton(
-              title: 'Panduan Impor CSV',
+              title: 'Panduan Impor Excel / CSV',
               items: [
+                HelpItem(label: 'Format file', text: 'Mendukung file Excel (.xlsx) dan CSV (.csv pemisah koma atau titik koma).'),
                 HelpItem(label: 'Kolom wajib', text: 'Tanggal, nama menu (atau alias), dan terjual.'),
                 HelpItem(label: 'Kolom opsional', text: 'Diproduksi, terbuang, stok habis, catatan, dan kategori.'),
-                HelpItem(label: 'Pemetaan AI', text: 'Mendukung koma (,) dan titik koma (;). Judul kolom bebas akan dibaca AI otomatis.'),
+                HelpItem(label: 'Pemetaan AI', text: 'Judul kolom bebas akan dibaca AI otomatis untuk memetakan kolom & mengelompokkan menu baru.'),
                 HelpItem(label: 'Kosong ≠ 0', text: 'Sel kosong berarti tidak diketahui, bukan angka nol.'),
               ],
             ),
@@ -285,9 +291,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                     child: const Icon(Icons.cloud_upload_outlined, size: 30, color: AppColors.brand),
                   ),
                   const SizedBox(height: 12),
-                  Text(_busy ? 'AI sedang membaca file…' : 'Pilih file CSV', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  Text(_busy ? 'AI sedang membaca file…' : 'Pilih file Excel (.xlsx) atau CSV', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   const SizedBox(height: 4),
-                  Text(_busy ? 'Mengenali kolom & mengelompokkan menu baru' : 'Dari Excel / Google Sheets · maks. 3.000 baris',
+                  Text(_busy ? 'Mengenali kolom & mengelompokkan menu baru' : 'Dari Excel (.xlsx / .csv) atau Google Sheets · maks. 3.000 baris',
+                      textAlign: TextAlign.center,
                       style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
                   if (_busy) ...[const SizedBox(height: 12), const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))],
                 ]),
@@ -447,6 +454,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   child: Row(children: [
                     SizedBox(width: 34, child: Text('#${r.rowNumber}', style: const TextStyle(color: AppColors.muted, fontSize: 12))),
+                    if (r.parsed?['menu_id'] is String && (r.parsed!['menu_id'] as String).isNotEmpty) ...[
+                      MenuAvatar(r.menuName, green: i.isOdd, size: 30, photoUrl: ref.read(sessionProvider).menuPhoto(r.parsed!['menu_id'] as String)),
+                      const SizedBox(width: 8),
+                    ],
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(

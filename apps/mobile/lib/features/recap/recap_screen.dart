@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/validate.dart';
+import '../../widgets/category_chips.dart';
 import '../../widgets/common.dart';
 
 class RecapScreen extends ConsumerStatefulWidget {
@@ -17,14 +18,18 @@ class RecapScreen extends ConsumerStatefulWidget {
 
 class _Row {
   final String menuName;
+  final String? categoryId;
   final RecordInput input;
   final String? source;
   final int? plan;
-  _Row(this.menuName, this.input, this.source, this.plan);
+  _Row(this.menuName, this.categoryId, this.input, this.source, this.plan);
 }
 
 class _RecapScreenState extends ConsumerState<RecapScreen> {
   String _date = todayStore();
+  String _q = '';
+  String _cat = '';
+  final _search = TextEditingController();
   List<_Row> _rows = [];
   Map<String, Map<String, String>> _err = {};
   bool _loading = true, _saving = false;
@@ -36,6 +41,12 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -43,6 +54,9 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
       _err = {};
     });
     try {
+      if (ref.read(sessionProvider).menus.isEmpty) {
+        await ref.read(sessionProvider.notifier).loadMenus();
+      }
       final menus = ref.read(sessionProvider).menus;
       final res = await Future.wait([
         Api.I.get('/api/v1/daily-records', query: {'from': _date, 'to': _date}),
@@ -55,6 +69,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
           for (final m in menus.where((m) => m.active || recs.containsKey(m.id)))
             _Row(
               m.name,
+              m.categoryId,
               recs[m.id] != null ? RecordInput.from(recs[m.id]!) : RecordInput(menuId: m.id, businessDate: _date),
               recs[m.id]?.source,
               plans[m.id],
@@ -101,8 +116,13 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final session = ref.watch(sessionProvider);
     final today = todayStore();
     final filled = _rows.where((r) => !r.input.isBlank).length;
+    final q = _q.trim().toLowerCase();
+    final catOpts = categoryOptions([for (final c in session.categories) (c.id, c.name)], _rows, (_Row r) => r.categoryId);
+    final activeCat = _cat.isEmpty || _cat == 'none' || session.categories.any((c) => c.id == _cat) ? _cat : '';
+    final shown = _rows.where((r) => matchesCategory(activeCat, r.categoryId) && (q.isEmpty || r.menuName.toLowerCase().contains(q))).toList();
     return Scaffold(
       bottomNavigationBar: _rows.isEmpty
           ? null
@@ -130,7 +150,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
                   HelpItem(label: 'Isi menu yang dijual saja', text: 'Menu yang dibiarkan kosong tidak dihitung dan tidak disimpan.'),
                   HelpItem(label: 'Kosong ≠ 0', text: 'Kosongkan angka yang tidak diketahui agar tidak dianggap terjual nol.'),
                   HelpItem(label: 'Terbuang', text: 'Hanya porsi yang benar-benar dibuang. Sisa yang masih layak bukan terbuang.'),
-                  HelpItem(label: 'Stok habis', text: 'Aktifkan jika menu habis sebelum jam jual selesai.'),
+                  HelpItem(label: 'Stok habis', text: 'Aktifkan jika stok menu habis di hari itu.'),
                 ],
               ),
             ),
@@ -181,7 +201,21 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
                   ),
                 ]),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              SearchFilterBar(
+                controller: _search,
+                query: _q,
+                onQueryChanged: (v) => setState(() => _q = v),
+                onClearQuery: () {
+                  _search.clear();
+                  setState(() => _q = '');
+                },
+                hintText: 'Cari menu...',
+                categories: catOpts,
+                selectedCategory: activeCat,
+                onCategoryChanged: (c) => setState(() => _cat = c),
+              ),
+              const SizedBox(height: 14),
             ],
             if (_loading)
               const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))
@@ -189,8 +223,16 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
               ErrorView(message: _error!, onRetry: _load)
             else if (_rows.isEmpty)
               const Panel(child: EmptyView(icon: Icons.restaurant_menu, title: 'Belum ada menu', text: 'Tambahkan menu di Lainnya → Menu.'))
+            else if (shown.isEmpty)
+              Panel(
+                child: EmptyView(
+                  icon: Icons.search_off_rounded,
+                  title: 'Menu tidak ditemukan',
+                  text: _q.isNotEmpty ? 'Tidak ada menu yang cocok dengan “$_q”.' : 'Belum ada menu di kategori ini.',
+                ),
+              )
             else ...[
-              for (var k = 0; k < _rows.length; k++) Padding(padding: const EdgeInsets.only(bottom: 12), child: _card(_rows[k], k)),
+              for (var k = 0; k < shown.length; k++) Padding(padding: const EdgeInsets.only(bottom: 12), child: _card(shown[k], k, session.menuPhoto(shown[k].input.menuId))),
             ],
           ]),
         ),
@@ -222,7 +264,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
     return const Pill.blue('Terisi', icon: Icons.check_rounded);
   }
 
-  Widget _card(_Row r, int index) {
+  Widget _card(_Row r, int index, String? photoUrl) {
     final i = r.input;
     final e = _err[i.menuId] ?? const {};
     final errText = e.values.join(' ');
@@ -236,7 +278,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
           child: Row(children: [
-            MenuAvatar(r.menuName, green: index.isOdd, size: 40),
+            MenuAvatar(r.menuName, green: index.isOdd, size: 40, photoUrl: photoUrl),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -288,7 +330,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
             ],
             const SizedBox(height: 14),
             Row(children: [
-              const Expanded(child: Text('Stok habis?', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.ink2))),
+              const Expanded(child: Text('Stok habis di hari itu?', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.ink2))),
               TriStateChips(value: i.stockout, enabled: !i.isClosed, onChanged: (v) => setState(() => i.stockout = v)),
             ]),
             const SizedBox(height: 6),

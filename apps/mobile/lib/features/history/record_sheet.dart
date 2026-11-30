@@ -82,7 +82,7 @@ class _MenuSearchSheetState extends State<_MenuSearchSheet> {
                 : ListView.builder(
                     itemCount: list.length,
                     itemBuilder: (_, i) => ListTile(
-                      leading: MenuAvatar(list[i].name, green: i.isOdd, size: 36),
+                      leading: MenuAvatar(list[i].name, green: i.isOdd, size: 36, photoUrl: list[i].photoUrl),
                       title: Text(list[i].name, style: const TextStyle(fontWeight: FontWeight.w700)),
                       onTap: () => Navigator.pop(context, list[i]),
                     ),
@@ -197,7 +197,7 @@ class _RecordSheetState extends State<RecordSheet> {
             ),
           const SizedBox(height: 10),
           Row(children: [
-            const Expanded(child: Text('Stok habis sebelum tutup?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
+            const Expanded(child: Text('Stok habis di hari itu?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
             TriStateChips(value: _i.stockout, enabled: !_i.isClosed, onChanged: (v) => setState(() => _i.stockout = v)),
           ]),
           const SizedBox(height: 10),

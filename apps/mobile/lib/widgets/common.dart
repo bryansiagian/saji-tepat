@@ -289,7 +289,7 @@ class SimulasiBadge extends StatelessWidget {
         child: const Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.science_outlined, size: 13, color: Color(0xFF8F5D0F)),
           SizedBox(width: 4),
-          Text('DATA SIMULASI', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF8F5D0F), letterSpacing: 0.5)),
+          Text('Data simulasi', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF8F5D0F))),
         ]),
       );
 }

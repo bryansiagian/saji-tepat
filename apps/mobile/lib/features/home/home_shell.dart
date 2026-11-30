@@ -179,7 +179,7 @@ class InputFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'Input data: scan, impor CSV, atau manual',
+    label: 'Input data: scan, impor Excel atau CSV, atau manual',
     excludeSemantics: true,
     child: Container(
       width: 56,
@@ -326,12 +326,12 @@ class _MoreScreen extends ConsumerWidget {
           children: [
             const PageHeader(
               'Lainnya',
-              subtitle: 'Semua menu & rekapan dalam satu tempat',
+              subtitle: 'Kelola menu, unggah data, dan pengaturan toko',
               help: HelpTipButton(
                 title: 'Menu Lainnya',
                 items: [
-                  HelpItem(label: 'Rekapan & Rencana', text: 'Akses cepat ke Rekap harian, Riwayat penjualan, Rencana produksi, dan Beranda.'),
-                  HelpItem(label: 'Input & Data', text: 'Scan buku catatan dengan AI, Impor CSV/Excel, serta kelola Menu & kategori.'),
+                  HelpItem(label: 'Menu & Data', text: 'Kelola daftar menu dan kategori, scan buku catatan dengan AI, atau impor file Excel/CSV.'),
+                  HelpItem(label: 'Akun & Pengaturan', text: 'Ubah profil toko, persentase cadangan masak, zona waktu, dan buka versi web.'),
                 ],
               ),
             ),
@@ -355,39 +355,15 @@ class _MoreScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 18),
-            const SectionHeader('Rekapan & Rencana'),
+            const SectionHeader('Menu & Data'),
             const SizedBox(height: 10),
             tile(
-              Icons.edit_note_rounded,
-              'Rekap harian',
-              'Input produksi, terjual, terbuang, dan stok habis hari ini',
-              () => homeTab.value = 2,
-              color: AppColors.brand,
+              Icons.restaurant_menu_outlined,
+              'Menu & kategori',
+              'Tambah, ubah, kelompokkan, dan atur alias menu',
+              () => context.push('/menu'),
+              color: AppColors.warn,
             ),
-            tile(
-              Icons.history_rounded,
-              'Riwayat penjualan',
-              'Lihat, ubah, atau tambah catatan penjualan per tanggal',
-              () => homeTab.value = 3,
-              color: AppColors.brand700,
-            ),
-            tile(
-              Icons.calendar_today_rounded,
-              'Rencana produksi',
-              'Cek rekomendasi porsi & konfirmasi jumlah masak',
-              () => homeTab.value = 1,
-              color: AppColors.accent700,
-            ),
-            tile(
-              Icons.home_rounded,
-              'Dashboard ringkasan',
-              'Ringkasan penjualan, terbuang, dan tren 7 hari',
-              () => homeTab.value = 0,
-              color: AppColors.infoInk,
-            ),
-            const SizedBox(height: 10),
-            const SectionHeader('Input & Data'),
-            const SizedBox(height: 10),
             tile(
               Icons.photo_camera_rounded,
               'Scan buku catatan (AI)',
@@ -401,13 +377,6 @@ class _MoreScreen extends ConsumerWidget {
               'Unggah file riwayat, kolom dipetakan otomatis',
               () => context.push('/impor'),
               color: AppColors.infoInk,
-            ),
-            tile(
-              Icons.restaurant_menu_outlined,
-              'Menu & kategori',
-              'Tambah, ubah, kelompokkan, dan atur alias menu',
-              () => context.push('/menu'),
-              color: AppColors.warn,
             ),
             const SizedBox(height: 10),
             const SectionHeader('Akun & Lainnya'),

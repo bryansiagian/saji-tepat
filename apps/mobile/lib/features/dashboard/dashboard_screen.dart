@@ -80,7 +80,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 items: [
                   HelpItem(label: 'Rencana hari ini', text: 'Total porsi yang disarankan atau sudah dikonfirmasi untuk hari ini.'),
                   HelpItem(label: 'Terjual & Terbuang', text: 'Persentase terbuang dihitung dari porsi terbuang dibagi produksi pada catatan lengkap.'),
-                  HelpItem(label: 'Stok habis', text: 'Menu yang habis sebelum jam jual selesai; sudah diperhitungkan dalam rekomendasi.'),
+                  HelpItem(label: 'Stok habis', text: 'Menu yang stoknya habis di hari itu; sudah diperhitungkan dalam rekomendasi.'),
                   HelpItem(label: 'Tanda —', text: 'Berarti tidak tercatat atau belum diketahui, bukan angka nol.'),
                 ],
               ),
@@ -162,7 +162,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           const Icon(Icons.info_outline_rounded, size: 15, color: AppColors.accent700),
           const SizedBox(width: 6),
           Expanded(
-            child: Text('${last.stockoutMenus} menu habis sebelum tutup — rekomendasi hari ini sudah memperhitungkannya',
+            child: Text('${last.stockoutMenus} menu habis di hari itu — rekomendasi hari ini sudah memperhitungkannya',
                 style: const TextStyle(color: AppColors.accent700, fontSize: 12, fontWeight: FontWeight.w600)),
           ),
         ]),
@@ -208,7 +208,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         child: Column(children: [
           for (var i = 0; i < _plan.length; i++) ...[
             if (i > 0) const Divider(height: 1),
-            _PlanRow(rec: _plan[i], index: i, onTap: () => homeTab.value = 1),
+            _PlanRow(rec: _plan[i], index: i, photoUrl: ref.watch(sessionProvider).menuPhoto(_plan[i].menuId), onTap: () => homeTab.value = 1),
           ],
           if (_plan.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Belum ada menu aktif.', style: TextStyle(color: AppColors.muted))),
         ]),
@@ -286,7 +286,7 @@ class _Hero extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Text('HARI INI', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.9)),
+              Text('Hari ini', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12.5, fontWeight: FontWeight.w700)),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -438,26 +438,18 @@ class _WeekBars extends StatelessWidget {
 class _PlanRow extends StatelessWidget {
   final Recommendation rec;
   final int index;
+  final String? photoUrl;
   final VoidCallback onTap;
-  const _PlanRow({required this.rec, required this.index, required this.onTap});
+  const _PlanRow({required this.rec, required this.index, this.photoUrl, required this.onTap});
   @override
   Widget build(BuildContext context) {
-    final words = rec.menuName.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    final ini = words.length >= 2 ? '${words[words.length - 2][0]}${words.last[0]}'.toUpperCase() : rec.menuName.substring(0, 1).toUpperCase();
-    final odd = index.isOdd;
     final qty = rec.finalQuantity ?? rec.recommended;
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: odd ? AppColors.brand50 : AppColors.accent50, borderRadius: BorderRadius.circular(12)),
-            child: Text(ini, style: TextStyle(color: odd ? AppColors.brand : AppColors.accent700, fontWeight: FontWeight.w800, fontSize: 13)),
-          ),
+          MenuAvatar(rec.menuName, green: index.isOdd, size: 44, photoUrl: photoUrl),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

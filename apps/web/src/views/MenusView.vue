@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Plus, Pencil, Trash2, X, Tag, UtensilsCrossed, Save, Power, Wallet, Gauge, Search, Layers, ArrowUp, ArrowDown, Check } from 'lucide-vue-next'
+import { Plus, Pencil, Trash2, X, Tag, UtensilsCrossed, Save, Power, Wallet, Gauge, Layers, ArrowUp, ArrowDown, Check, SlidersHorizontal } from 'lucide-vue-next'
 import Modal from '../components/Modal.vue'
 import NumField from '../components/NumField.vue'
 import MoneyField from '../components/MoneyField.vue'
 import EmptyState from '../components/EmptyState.vue'
-import CategoryFilter from '../components/CategoryFilter.vue'
+import FilterToolbar from '../components/FilterToolbar.vue'
 import PhotoPicker from '../components/PhotoPicker.vue'
 import HelpTip from '../components/HelpTip.vue'
-import { api, ApiError, errMsg, mediaUrl, photoForm } from '../api/client'
+import MenuAvatar from '../components/MenuAvatar.vue'
+import { api, ApiError, errMsg, photoForm } from '../api/client'
 import type { Category, Menu } from '../api/types'
 import { useAuth } from '../stores/auth'
 import { idr } from '../lib/format'
@@ -23,8 +24,6 @@ const fields = ref<Record<string, string>>({})
 const saving = ref(false)
 const aliasInput = reactive<Record<string, string>>({})
 const toDelete = ref<Menu | null>(null)
-
-const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
 /** Margin kotor per porsi (harga − biaya bahan), hanya bila keduanya diisi. */
 function margin(m: Menu) {
   if (m.price_idr === null || m.cost_per_portion_idr === null || m.price_idr <= 0) return null
@@ -33,11 +32,14 @@ function margin(m: Menu) {
 }
 const q = ref('')
 const cat = ref('')
-/** Cari berdasarkan nama menu atau alias di buku catatan, lalu saring per kategori. */
+const statusFilter = ref<'all' | 'active' | 'inactive'>('all')
+const hasUncategorized = computed(() => auth.menus.some((m) => m.category_id === null))
+/** Cari berdasarkan nama menu atau alias di buku catatan, saring per kategori & status. */
 const shownMenus = computed(() => {
   const t = q.value.trim().toLowerCase()
   return auth.menus.filter((m) =>
     (!cat.value || (cat.value === 'none' ? m.category_id === null : m.category_id === cat.value)) &&
+    (statusFilter.value === 'all' || (statusFilter.value === 'active' ? m.active : !m.active)) &&
     (!t || m.name.toLowerCase().includes(t) || m.aliases.some((a) => a.alias.toLowerCase().includes(t))))
 })
 const activeCount = computed(() => auth.menus.filter((m) => m.active).length)
@@ -278,19 +280,24 @@ async function removeAlias(id: string) {
         <div class="sum card"><span class="icon-box" style="background: var(--accent-50); color: var(--accent-700)"><Wallet :size="18" /></span><div><small>Rata-rata margin bahan</small><b class="num">{{ avgMargin === null ? '—' : Math.round(avgMargin) + '%' }}</b></div></div>
       </div>
 
-      <div class="search card">
-        <Search :size="18" />
-        <input v-model="q" class="search-in" placeholder="Cari" aria-label="Cari menu" />
-        <button v-if="q" class="clear" aria-label="Hapus pencarian" @click="q = ''"><X :size="16" /></button>
-      </div>
-      <CategoryFilter v-model="cat" :categories="auth.categories" :items="auth.menus" />
-      <p v-if="q && !shownMenus.length" class="muted none">Tidak ada menu yang cocok dengan “{{ q }}”.</p>
-      <p v-else-if="cat && !shownMenus.length" class="muted none">Belum ada menu di kategori ini.</p>
+      <FilterToolbar v-model:q="q" v-model:category="cat" :categories="auth.categories" :has-uncategorized="hasUncategorized" show-category>
+        <template #right>
+          <div class="ftb-box card">
+            <SlidersHorizontal :size="16" />
+            <select v-model="statusFilter" class="ftb-sel" aria-label="Filter status">
+              <option value="all">Semua status</option>
+              <option value="active">Menu aktif</option>
+              <option value="inactive">Nonaktif</option>
+            </select>
+          </div>
+        </template>
+      </FilterToolbar>
+      <p v-if="(q || cat || statusFilter !== 'all') && !shownMenus.length" class="muted none">Tidak ada menu yang cocok dengan filter ini.</p>
 
       <div class="grid grid-3">
         <article v-for="(m, i) in shownMenus" :key="m.id" class="menu card" :class="{ off: !m.active }">
           <header>
-            <div class="mi" :class="i % 2 ? 'g' : 'o'"><img v-if="m.photo_url" :src="mediaUrl(m.photo_url) ?? ''" :alt="`Foto ${m.name}`" loading="lazy" /><template v-else>{{ initials(m.name) }}</template></div>
+            <MenuAvatar :name="m.name" :photo-url="m.photo_url" :tone="i % 2 ? 'g' : 'o'" :size="44" :radius="13" />
             <div class="mt">
               <h3>{{ m.name }}</h3>
               <div class="meta">
@@ -432,15 +439,6 @@ async function removeAlias(id: string) {
 .menu { display: flex; flex-direction: column; gap: 14px; }
 .menu.off { opacity: 0.75; background: var(--surface-2); }
 .menu header { display: flex; gap: 12px; align-items: flex-start; }
-.mi { width: 44px; height: 44px; border-radius: 13px; font-weight: 800; font-size: 0.88rem; display: grid; place-items: center; flex: none; }
-.mi { overflow: hidden; }
-.mi img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.mi.o { background: var(--accent-50); color: var(--accent-700); }
-.mi.g { background: var(--brand-50); color: var(--brand); }
-.search { display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 50px; margin-bottom: 16px; color: var(--muted); }
-.search:focus-within { border-color: var(--brand); box-shadow: var(--focus); }
-.search-in { flex: 1; border: 0; outline: none; background: transparent; font: inherit; font-size: 0.95rem; color: var(--ink); }
-.clear { border: 0; background: var(--surface-2); border-radius: 50%; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; color: var(--muted); }
 .none { margin: 0 0 16px; }
 .summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
 .sum { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
