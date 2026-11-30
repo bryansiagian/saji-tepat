@@ -1,17 +1,17 @@
 # Product Requirements Document (PRD) — SajiTepat
 
-> **Status:** v1.2 — disepakati & diimplementasikan (MVP P0 + Smart Ledger Scan P1)  
-> **Tanggal:** 25 November 2026 (revisi 26 November 2026)  
+> **Status:** v1.3 — disepakati & diimplementasikan penuh (MVP P0 + P1 + penyempurnaan pra-submission)  
+> **Tanggal:** 25 November 2026 (revisi akhir 30 November 2026)  
 > **Kompetisi:** SEVENT X 2026 — Software Development  
 > **Subtema utama:** SDG 12 — Responsible Consumption and Production  
 > **Subtema pendukung:** SDG 2 — Zero Hunger (dampak potensial, bukan klaim hasil)  
 > **Aktor sistem:** Penjual/pengelola usaha saja; tanpa pelanggan atau pre-order  
-> **Kategori submission yang direkomendasikan:** **Mobile** (Flutter Android/APK); web Vue adalah aplikasi pendamping (CRUD penuh tanpa kamera), bukan karya kategori kedua  
+> **Kategori submission yang direkomendasikan:** **Mobile** (Flutter Android/APK); web Vue adalah aplikasi pendamping dengan fitur lengkap setara mobile, bukan karya kategori kedua  
 > **Tim:** 4 orang — nama dan pembagian final ditetapkan kemudian
 
 ## 1. Ringkasan produk
 
-**SajiTepat** membantu pengelola kantin dan katering kecil memutuskan *berapa porsi makanan perlu disiapkan*, mencatat hasil produksi dan penjualan, serta mengukur makanan yang terbuang. Pengguna dapat memasukkan riwayat melalui CSV, tabel manual, atau **Smart Ledger Scan** (foto buku catatan → ekstraksi Vision AI → koreksi manual → simpan). Seluruh fitur operasional hanya digunakan oleh penjual/pengelola; tidak ada akun, pemesanan, atau antarmuka pelanggan.
+**SajiTepat** membantu pengelola kantin dan katering kecil memutuskan *berapa porsi makanan perlu disiapkan*, mencatat hasil produksi dan penjualan, serta mengukur makanan yang terbuang. Pengguna dapat memasukkan riwayat melalui **Excel (`.xlsx`) / CSV** berbantuan AI, tabel manual, atau **Smart Ledger Scan** (foto buku catatan multi-halaman → ekstraksi **Gemini 4 Hydrogen** → koreksi manual → simpan). Seluruh fitur operasional hanya digunakan oleh penjual/pengelola; tidak ada akun, pemesanan, atau antarmuka pelanggan.
 
 **Proposisi nilai:** mengubah catatan operasional yang tersebar menjadi rekomendasi produksi yang transparan, bisa dikoreksi, dan dievaluasi. Produk ini **bukan** kasir/POS penuh, marketplace surplus, atau chatbot generik.
 
@@ -67,23 +67,23 @@
 ## 5. Ruang lingkup: prioritas yang tidak ambigu
 
 ### P0 — wajib untuk submission
-- Autentikasi penjual dan isolasi data antar toko.
-- CRUD menu, harga opsional, biaya bahan per porsi opsional.
-- Input histori **manual** berbentuk tabel dan **CSV** dengan preview, mapping kolom, validasi, serta deteksi duplikat.
-- Input rekap harian `produced`, `sold`, `wasted`, `stockout` dan catatan (angka yang tidak diketahui boleh `null`).
-- Rekomendasi produksi deterministik berbasis histori valid; fallback saat cold-start; pengguna dapat override dengan alasan.
-- Dashboard tren sederhana dan laporan selisih produksi/penjualan/waste, berlabel jelas.
-- Flutter Android sebagai alur penjual utama dan Vue web dengan CRUD yang sama (menu, rekap, riwayat, impor CSV, rencana, laporan) kecuali foto scan, memakai API yang sama.
-- API Go, PostgreSQL, error handling, tes alur kritis, deployment dan build APK.
+- Autentikasi penjual (email + kata sandi dengan verifikasi OTP Gmail, **Masuk/Daftar dengan Google**, serta **Tautkan/Putuskan akun Google** di Pengaturan) dan isolasi data antar toko.
+- CRUD menu lengkap dengan **kategori menu** (bawaan *Makanan* & *Minuman*, dapat ditambah/ubah/hapus/urutkan), **foto menu & foto profil toko**, harga opsional, dan biaya bahan per porsi opsional.
+- Input histori **manual** berbentuk tabel dan impor **Excel (`.xlsx`) / CSV** dengan template berbahasa Indonesia, pemetaan kolom otomatis berbantuan AI (**Gemini 4 Hydrogen**), preview, validasi per baris, pembuatan menu/kategori baru otomatis saat disetujui, serta deteksi duplikat.
+- Input rekap harian `produced`, `sold`, `wasted`, `stockout` (*stok habis di hari itu*), hari libur (`is_closed`), dan catatan (angka yang tidak diketahui boleh `null`).
+- Rekomendasi produksi statistik (`stat-v2`) berbasis histori valid, koreksi tren otomatis, fallback saat cold-start, buffer, kapasitas, uji mundur (*backtest*), dan override dengan alasan.
+- Dashboard tren harian, donut chart **Komposisi** (*Produksi* & *Per menu*), daftar *Perlu perhatian* yang dapat digulir, dan rincian per menu (*Terjual*, *Masih layak*, *Terbuang*, *Biaya terbuang*).
+- Flutter Android sebagai alur penjual utama dan Vue web dengan fitur penuh yang setara (termasuk *Smart Ledger Scan*, CRUD menu/kategori/foto, rekap, riwayat, impor Excel/CSV, rencana, laporan, dan halaman publik `/privasi`), memakai satu API `/api/v1` yang sama.
+- API Go, PostgreSQL 17, error handling berbahasa Indonesia, tes alur kritis, deployment Docker + Nginx, dan build APK.
 
 ### P1 — fitur unggulan jika P0 telah stabil
-- **Smart Ledger Scan:** foto satu halaman → vision/OCR → ekstraksi terstruktur → layar review/edit → konfirmasi eksplisit → simpan.
-- Ekspor CSV laporan dan perbandingan backtest prediksi dengan baseline sederhana.
-- Template impor sederhana dan penyimpanan alias nama menu dari buku catatan.
+- **Smart Ledger Scan:** unggah 1–10 foto halaman buku sekaligus → **Gemini 4 Hydrogen** membaca & memetakan baris + menyarankan menu/kategori baru → layar review/edit berdampingan dengan gambar → konfirmasi eksplisit → simpan.
+- Ekspor laporan **Excel (`.xlsx`)** dan **CSV**, serta perbandingan backtest prediksi dengan baseline sederhana.
+- Template impor `.xlsx` / `.csv` berbahasa Indonesia dan penyimpanan alias nama menu dari buku catatan.
 - Evaluasi kualitas Smart Ledger Scan (akurasi field dan waktu koreksi) dengan sampel berizin.
 
 ### P2 — sesudah lomba
-- Integrasi POS, Excel lanjutan, paste massal, multi-toko, staff roles, notifikasi, foto multi-halaman/batch OCR.
+- Integrasi POS, paste massal, multi-toko, staff roles, dan notifikasi pengingat.
 - Model CatBoost/LightGBM yang dilatih dari data nyata jika memiliki jumlah observasi dan variabilitas cukup.
 - Perkiraan interval prediksi/ketidakpastian yang terkalibrasi.
 - Offline-first, multi-platform iOS, inventori bahan dan resep, serta integrasi sistem kasir penjual yang telah ada.
@@ -93,24 +93,24 @@
 ## 6. User journey
 
 ### UJ-01 — Onboarding penjual baru
-1. Daftar/login, buat toko (nama dan zona waktu `Asia/Jakarta`).
-2. Tambah 1–3 menu aktif beserta satuan `porsi`.
-3. Pilih `Saya punya CSV`, `Saya punya buku catatan`, `Isi manual`, atau `Mulai tanpa histori`.
+1. Daftar/login (via **Google** atau **email + kata sandi + OTP Gmail**), lalu atur profil toko (nama usaha, foto toko opsional, dan zona waktu WIB/WITA/WIT).
+2. Tambah 1–3 menu aktif beserta kategori (*Makanan*/*Minuman*/kustom) dan foto opsional.
+3. Pilih `Impor Excel / CSV`, `Scan buku catatan`, `Isi manual`, atau `Mulai tanpa histori`.
 4. Lakukan input atau lewati. Dashboard menunjukkan status kelengkapan data.
 5. Buat rencana produksi pertama berdasarkan rekomendasi atau input manual jika cold-start.
 
-### UJ-02 — CSV dan input manual
-1. Penjual memilih menu/periode, unggah CSV atau mengisi grid tanggal/terjual/produksi/waste/stockout.
-2. Pratinjau memetakan nama kolom dan menampilkan error per baris.
-3. Baris duplikat menawarkan *skip/replace* dengan konfirmasi dan audit; tidak ada overwrite diam-diam.
+### UJ-02 — Impor Excel / CSV dan input manual
+1. Penjual memilih unggah file **Excel (`.xlsx`) / CSV** (memakai file pribadi atau **template berbahasa Indonesia** dari aplikasi) atau mengisi tabel manual.
+2. Backend memetakan kolom secara otomatis lewat alias bahasa Indonesia/Inggris dan **Gemini 4 Hydrogen** bila judul kolom bebas, serta menyarankan kategori untuk menu baru.
+3. Pratinjau menampilkan hasil pemetaan, error per baris, dan opsi *skip/replace* untuk baris duplikat; tidak ada overwrite diam-diam.
 4. Simpan hanya baris valid; nilai kosong tetap `null`, bukan `0`.
 
 ### UJ-03 — Smart Ledger Scan
-1. Pilih toko dan foto halaman buku; aplikasi menyarankan pencahayaan & posisi kamera.
-2. Backend mengirim file kepada adapter Vision AI; respons harus berbentuk struktur tervalidasi.
-3. Review menampilkan gambar referensi, tiap baris hasil, lokasi/teks asli bila tersedia, serta status `needs_review`.
-4. Penjual memperbaiki tanggal/menu/jumlah, memilih entri yang layak disimpan.
-5. Konfirmasi eksplisit menyimpan draft menjadi riwayat. Jika AI gagal, gunakan manual/CSV.
+1. Pilih toko dan foto/unggah **1–10 halaman** buku catatan (tersedia di **Android & Web**).
+2. Backend mengirim gambar ke **Gemini 4 Hydrogen** dengan validasi skema JSON ketat; menu belum terdaftar otomatis dikenali sebagai kandidat menu baru beserta saran kategori.
+3. Review menampilkan gambar referensi per halaman, tiap baris hasil, lokasi/teks asli, serta status `needs_review`.
+4. Penjual memperbaiki tanggal/menu/jumlah dan menyetujui entri yang layak disimpan.
+5. Konfirmasi eksplisit menyimpan draft menjadi riwayat (dan membuat menu/kategori baru jika disetujui). Jika AI gagal, gunakan manual atau Excel/CSV.
 
 ### UJ-04 — Rencana produksi
 1. Pilih tanggal produksi dan menu.
@@ -129,18 +129,18 @@
 
 | ID | Requirement | Prioritas | Acceptance criteria |
 |---|---|---|---|
-| FR-01 | Registrasi, login, logout | P0 | Token/sesi aman; endpoint bisnis memvalidasi tenant |
-| FR-02 | CRUD menu | P0 | Tidak dapat membaca/mengubah menu toko lain |
+| FR-01 | Registrasi, login, tautan Google, logout | P0 | OTP Gmail, Google OAuth, tautkan/lepas Google di Pengaturan, buat/ubah sandi, isolasi tenant |
+| FR-02 | CRUD menu, kategori, & foto | P0 | Kategori bawaan & kustom, foto menu/toko, alias catatan; tidak dapat membaca/mengubah toko lain |
 | FR-03 | Manual history grid | P0 | Input banyak hari; tanggal kosong dan negatif ditolak sesuai aturan; `null` didukung |
-| FR-04 | Import CSV | P0 | Preview, mapping, row-level errors, duplikat, tidak menulis sebelum konfirmasi |
-| FR-05 | Rekap produksi | P0 | Menolak `sold > produced` bila keduanya diketahui; error dapat dipahami |
-| FR-06 | Rekomendasi | P0 | Menunjukkan metode, jumlah data, formula/rationale dan fallback; override tersimpan |
-| FR-07 | Laporan | P0 | Terjual ≠ terbuang; tanggal & timezone konsisten; angka dapat direkonsiliasi |
-| FR-08 | Vision scan | P1 | Output menjadi draft; tidak auto-commit; field ambigu `null`/ditandai |
+| FR-04 | Impor Excel / CSV & AI mapping | P0 | Dukung `.xlsx` & `.csv`, template Indonesia, AI **Gemini 4 Hydrogen** mapping, preview, duplikat, auto-menu |
+| FR-05 | Rekap produksi | P0 | Menolak `sold > produced` bila keduanya diketahui; error mudah dipahami |
+| FR-06 | Rekomendasi | P0 | `stat-v2` (weekday/median + koreksi tren), formula ramah awam, backtest, fallback & override tersimpan |
+| FR-07 | Laporan & ekspor | P0 | Terjual ≠ masih layak ≠ terbuang; donut komposisi, tanggal & timezone konsisten; ekspor `.xlsx` & `.csv` |
+| FR-08 | Vision scan (Gemini 4 Hydrogen) | P1 | 1–10 foto/batch di Android & Web; output menjadi draft; tidak auto-commit; field ambigu `null`/ditandai |
 | FR-09 | Tanpa aktor pelanggan | P0 | Tidak terdapat registrasi pelanggan, katalog publik, checkout, order, maupun alur pre-order |
-| FR-10 | Audit/log | P0 | Catat actor dan waktu pada perubahan histori penting; rahasia tidak masuk log |
-| FR-11 | Mobile APK | P0 | APK release dapat dipasang, login dan menjalankan alur inti |
-| FR-12 | Web penjual | P0 | URL web aktif; login, dashboard, CRUD menu/rekap/riwayat, impor CSV, rencana memakai API yang sama; scan foto hanya di Android |
+| FR-10 | Audit/log | P0 | Catat actor dan waktu pada perubahan histori penting & auth Google; rahasia tidak masuk log |
+| FR-11 | Mobile APK | P0 | APK release dapat dipasang, login Google/email, toolbar filter 1 baris, dan menjalankan alur inti |
+| FR-12 | Web penjual | P0 | Web aktif (termasuk `/privasi`); login Google/email, dashboard, CRUD menu/foto, rekap, riwayat, impor `.xlsx`/`.csv`, scan buku, rencana |
 
 ## 8. Aturan bisnis dan definisi data
 
@@ -148,8 +148,8 @@
 - `produced`: porsi makanan selesai disiapkan untuk dijual hari itu.
 - `sold`: porsi benar-benar terjual/terpenuhi (bukan hanya dipesan).
 - `wasted`: porsi yang benar-benar dibuang; **bukan semua porsi tidak terjual**.
-- `stockout`: penjualan dibatasi karena stok habis sebelum akhir jam jual (boolean/unknown).
-- `unsold`: `produced - sold`, jika kedua nilai diketahui dan konsisten.
+- `stockout`: stok menu **habis di hari itu** (boolean/unknown).
+- `unsold`: `produced - sold`, dan **masih layak** = `max(unsold - wasted, 0)` jika kedua nilai diketahui dan konsisten.
 - Catatan kosong (`null`) = tidak diketahui; `0` = diketahui tidak ada.
 - Impor historis yang hanya punya `sold` boleh diterima; fitur waste/stockout dan akurasi rekomendasi diberi tanda keterbatasan.
 - Jangan mengubah nilai data historis saat pengguna melakukan override rekomendasi.
@@ -187,17 +187,17 @@
 - Simpan `method`, `model_version`, `training_window`, `features_version`, `generated_at`, `suggested`, `override`, `actual` untuk audit.
 - Jika Python ML service gagal, Go recommendation engine menggunakan statistik; **tidak** gagal total.
 
-### 9.5 Arsitektur deployment ML
+### 9.5 Arsitektur deployment AI & ML
 - **P0:** logika statistik di Go (`internal/recommendation`); tidak perlu Python runtime.
-- **P1:** Vision AI adapter di Go (`internal/ledger/vision`), dijalankan di server saja. Provider utama **Antigravity CLI (`agy`) mode headless** (`-p --output-format json --json-schema --sandbox`) di folder sementara terisolasi; cadangan Gemini API; `mock` untuk tes. Bukan model prediksi permintaan. Lihat `docs/decisions/0003-agy-vision-provider.md`.
+- **P1:** Vision & Text AI adapter di Go (`internal/ledger/vision` dan `internal/ai`), dijalankan di server saja menggunakan **Gemini 4 Hydrogen** (dengan cadangan Gemini API dan `mock` untuk tes). Dipakai untuk *Smart Ledger Scan*, pemetaan kolom Excel/CSV, dan saran kategori menu — bukan model prediksi permintaan.
 - **P2:** `services/ml` Python (FastAPI + pandas + CatBoost), hanya komponen internal dan opsional; API Go tetap satu-satunya pintu untuk klien.
 
 ## 10. AI pembacaan buku (Smart Ledger Scan)
 
 ### Input
-- Gambar JPEG/PNG maksimal 1 halaman per request; ukuran maksimum dikonfigurasi (contoh 10 MB).
-- Penjual memilih menu/toko jika buku tidak memuat nama menu atau menulis singkatan yang ambigu.
-- Foto buku merupakan data sensitif bisnis: kirim via TLS, jangan log gambar/base64, terapkan kebijakan retensi.
+- Gambar JPEG/PNG/WEBP **1 hingga 10 halaman** per request; ukuran maksimum dikonfigurasi (default 10 MB/foto).
+- Penjual dapat meninjau atau membuat menu & kategori baru langsung dari hasil scan jika ada menu yang belum terdaftar atau tertulis sebagai alias/singkatan.
+- Foto buku merupakan data sensitif bisnis: kirim via TLS, jangan log gambar/base64, terapkan kebijakan retensi (default 7 hari).
 
 ### Output kontrak (konseptual)
 ```json
@@ -238,59 +238,58 @@
 flowchart LR
   F[Flutter Android - Penjual] --> G[Go REST API]
   V[Vue Web - Penjual] --> G
-  G --> P[(PostgreSQL)]
+  G --> P[(PostgreSQL 17)]
   G --> R[Go Recommendation Engine]
-  G --> O[Vision Adapter P1]
-  O --> X[agy CLI / Gemini]
+  G --> O[AI Adapter P1]
+  O --> X[Gemini 4 Hydrogen]
   G -. P2 only .-> M[Python ML Service]
 ```
 
-**Pilihan utama:** modular monolith Go, PostgreSQL, satu API versioned `/api/v1`, satu sumber otoritas business rules. Tidak menggunakan microservices/queue kompleks untuk MVP.
+**Pilihan utama:** modular monolith Go, PostgreSQL 17, satu API versioned `/api/v1`, satu sumber otoritas business rules. Tidak menggunakan microservices/queue kompleks untuk MVP.
 
 ### Paket dan komponen teknis
-- Backend: Go (modular monolith), Gin atau `net/http` + router; `pgx`/`sqlc` atau query eksplisit; migrasi SQL.
-- Database: PostgreSQL; unique constraints, indeks `store_id/menu_id/business_date`, transaksi untuk import commit.
-- Mobile: Flutter + Dart, state management sederhana (Riverpod), HTTP client, camera/image picker, secure storage.
-- Web: Vue 3 + TypeScript + Vite, Vue Router, Pinia, form validation.
+- Backend: Go `1.26` + Gin `v1.12.0` (modular monolith), `pgx/v5`, `excelize/v2`, migrasi SQL tertanam (`0001`–`0009`).
+- Database: PostgreSQL `17`; unique constraints, indeks `store_id/menu_id/business_date`, transaksi untuk import commit & auth Google.
+- Mobile: Flutter `3.38.3` + Dart `3.11.0`, Riverpod, `go_router`, `google_sign_in`, `fl_chart`, camera/image picker, secure storage.
+- Web: Vue `3.5` + TypeScript `6.0` + Vite `8`, Vue Router, Pinia, Chart.js, Google Identity Services.
 - ML pasca-MVP: Python + pandas + scikit-learn metrics + CatBoost.
-- Deployment: satu layanan API dan Postgres; web statis; Android APK release; provider vision lewat env server.
+- Deployment: Docker & Docker Compose di server Ubuntu (API Go + PostgreSQL 17 + Nginx `1.27-alpine` + backup otomatis); Android APK release.
 
 ## 12. Desain data konseptual
 
 | Entity | Kolom inti | Catatan |
 |---|---|---|
-| `users` | id, email, password_hash, created_at | Tidak simpan plain password |
-| `stores` | id, owner_user_id, name, timezone | Tenant |
-| `menus` | id, store_id, name, price_idr, cost_per_portion_idr, active | Unik nama dalam toko sesuai aturan |
-| `daily_records` | id, store_id, menu_id, business_date, produced, sold, wasted, stockout, note, source | Unique(store, menu, date), nullable counts |
-| `imports` | id, store_id, type, status, created_by, created_at | Staging + audit |
+| `users` | id, email, name, password_hash *(nullable)*, google_sub *(unik)*, google_email, created_at | Mendukung login OTP/sandi & Google |
+| `stores` | id, owner_user_id, name, timezone, buffer_percent, onboarding_done, photo | Tenant + foto profil toko |
+| `menu_categories` | id, store_id, name, sort_order | Bawaan Makanan/Minuman + kustom |
+| `menus` | id, store_id, category_id, name, price_idr, cost_per_portion_idr, capacity, photo, active | Unik nama dalam toko + foto menu |
+| `daily_records` | id, store_id, menu_id, business_date, produced, sold, wasted, stockout, is_closed, note, source | Unique(store, menu, date), nullable counts |
+| `imports` | id, store_id, type, status, created_by, created_at | Staging Excel/CSV + audit |
 | `import_rows` | id, import_id, row_number, parsed_json, errors_json, reviewed | Tidak langsung menjadi records |
-| `ledger_scans` | id, store_id, image_object_key, provider, status, created_at, expires_at | Retensi foto terbatas |
+| `ledger_scans` | id, store_id, image_object_key, page_count, provider, status, created_at, expires_at | Multi-halaman, retensi foto terbatas |
 | `recommendations` | id, store_id, menu_id, target_date, method, predicted, recommended, overridden, rationale_json | Snapshot reproducible |
 | `audit_events` | id, store_id, actor_user_id, type, metadata, created_at | Hindari PII/secret dalam metadata |
 
 Catatan: `sold` adalah agregat harian per menu; tidak ada tabel pesanan pelanggan. Identitas sumber (`manual`, `csv`, `vision_confirmed`) disimpan untuk audit.
 
-## 13. API kontrak awal (usulan, belum terimplementasi)
+## 13. API kontrak terimplementasi (`/api/v1`)
 
 | Method | Endpoint | Kegunaan |
 |---|---|---|
-| POST | `/api/v1/auth/register` | Daftar |
-| POST | `/api/v1/auth/login` | Login |
-| GET/POST | `/api/v1/menus` | List/tambah menu |
-| PATCH/DELETE | `/api/v1/menus/:id` | Edit/nonaktifkan menu |
-| GET/PUT | `/api/v1/daily-records` | Query/upsert rekap dengan validasi |
-| POST | `/api/v1/imports/csv/preview` | Validasi & staging CSV |
-| POST | `/api/v1/imports/:id/commit` | Simpan baris disetujui |
-| POST | `/api/v1/ledger-scans` | Upload & proses satu foto (P1) |
-| GET | `/api/v1/ledger-scans/:id` | Hasil scan untuk review (P1) |
-| POST | `/api/v1/ledger-scans/:id/confirm` | Simpan hasil review (P1) |
-| GET | `/api/v1/recommendations?date=...` | Daftar rekomendasi menu |
-| POST | `/api/v1/recommendations/:id/override` | Simpan keputusan penjual |
-| GET | `/api/v1/reports/summary?from=...&to=...` | Ringkasan dashboard |
-| GET | `/healthz` | Liveness |
+| POST | `/api/v1/auth/register/otp` · `/auth/register` · `/auth/login` · `/auth/logout` | Daftar (OTP), masuk, keluar |
+| POST / DELETE | `/api/v1/auth/google` · `/auth/google/link` | Masuk/daftar Google & tautkan/lepas akun |
+| POST | `/api/v1/auth/password` · `GET/PATCH /api/v1/me` | Buat/ubah sandi & profil pemilik |
+| GET/PATCH/PUT/DELETE | `/api/v1/store` · `/api/v1/store/photo` | Pengaturan & foto profil toko |
+| GET/POST/PATCH/DELETE | `/api/v1/menus` · `/menus/:id/photo` · `/menus/:id/aliases` | Menu, foto menu, & alias |
+| GET/POST/PATCH/PUT/DELETE | `/api/v1/menu-categories` | Kategori menu & urutan |
+| GET/PUT/DELETE | `/api/v1/daily-records` | Query/upsert rekap dengan validasi |
+| GET/POST | `/api/v1/imports/csv/template` · `/imports/csv/preview` · `/imports/:id/commit` | Template, preview AI, & commit Excel/CSV |
+| GET/POST/DELETE | `/api/v1/ledger-scans` · `/ledger-scans/:id` · `/ledger-scans/:id/confirm` | Smart Ledger Scan multi-halaman (P1) |
+| GET/POST | `/api/v1/recommendations` · `/backtest` · `/:id/override` · `/:id/reset` | Rekomendasi `stat-v2`, backtest, & override |
+| GET | `/api/v1/reports/summary` · `/reports/export.csv` · `/reports/export.xlsx` | Ringkasan dashboard & ekspor laporan |
+| GET | `/healthz` | Liveness & kesiapan layanan |
 
-Gunakan HTTP status konsisten (400/401/403/404/409/422/429/500) dan struktur error `{ "code": "VALIDATION_ERROR", "message": "...", "fields": {...} }`. Kontrak rinci didefinisikan dengan OpenAPI ketika implementasi dimulai.
+Gunakan HTTP status konsisten (400/401/403/404/409/422/429/500) dan struktur error `{ "code": "VALIDATION_ERROR", "message": "...", "fields": {...} }`. Kontrak rinci didefinisikan di `packages/api-contract/openapi.yaml`.
 
 ## 14. Non-functional requirements
 
@@ -356,25 +355,25 @@ Berdasarkan *SEVENT X — Software Development Rulebook*, hlm. 3–4, 6, 9, 12�
 
 ## 19. Definition of Done — MVP
 
-- [ ] Seorang penjual dapat daftar, tambah menu, dan mengisi data tanpa bantuan developer.
-- [ ] Dua toko tidak bisa mengakses atau mengubah data satu sama lain.
-- [ ] CSV dan input manual memvalidasi data sebelum tersimpan.
-- [ ] Riwayat yang hilang tidak diubah menjadi nol.
-- [ ] Rekomendasi mempunyai dasar/peringatan; cold start tidak menghasilkan angka palsu.
-- [ ] Penjual dapat menyimpan override dan rekap produksi aktual.
-- [ ] Dashboard membedakan tidak terjual vs terbuang.
-- [ ] Alur kritis mempunyai tes otomatis dan demo live.
-- [ ] APK release terpasang di perangkat uji; backend reachable dan web pendamping aktif.
-- [ ] Proposal, surat orisinalitas, repositori publik, video demo, dan data demo siap.
+- [x] Seorang penjual dapat daftar (via Google atau email + OTP), tambah menu & kategori, dan mengisi data tanpa bantuan developer.
+- [x] Dua toko tidak bisa mengakses atau mengubah data satu sama lain (teruji integration test).
+- [x] Impor Excel/CSV (dengan template Indonesia & AI mapping) serta input manual memvalidasi data sebelum tersimpan.
+- [x] Riwayat yang hilang tidak diubah menjadi nol.
+- [x] Rekomendasi (`stat-v2`) mempunyai dasar/peringatan ramah awam; cold start tidak menghasilkan angka palsu.
+- [x] Penjual dapat menyimpan override dan rekap produksi aktual.
+- [x] Dashboard membedakan terjual, masih layak, dan terbuang (termasuk donut komposisi & ekspor `.xlsx`/`.csv`).
+- [x] Alur kritis mempunyai tes otomatis Go, Vue, dan Flutter.
+- [x] APK release & build web tersedia serta backend siap dijalankan via Docker Compose.
+- [ ] Proposal, surat orisinalitas, video demo, dan uji lapangan bersama mitra kantin difinalkan.
 
-## 20. Pertanyaan terbuka untuk disepakati tim
+## 20. Keputusan & status terkini
 
-1. Apakah ada mitra kantin/katering yang bersedia berbagi data dengan persetujuan? *(Belum; demo memakai data simulasi berlabel.)*
-2. Apakah penjual lebih mudah merekap per menu di akhir hari atau mengimpor data dari catatan yang sudah tersedia? *(Keduanya disediakan; perlu uji pengguna.)*
-3. Model akun: satu toko/satu pemilik untuk lomba, kemudian multi-staff? *(Diputuskan: satu toko/satu pemilik untuk lomba.)*
-4. Provider Vision AI apa yang tersedia? *(Diputuskan: Antigravity CLI `agy`; uji awal ±35–45 detik/halaman, sampel kecil.)*
-5. Apakah timeline memungkinkan Flutter dan Vue? *(Diputuskan: keduanya; Vue CRUD penuh tanpa kamera.)*
-6. Siapa pemilik deployment, validasi data, dan verifikasi submission? *(Deployment: server Ubuntu tim + Vercel; lihat `docs/deployment.md`.)*
+1. Apakah ada mitra kantin/katering yang bersedia berbagi data dengan persetujuan? *(Belum; demo memakai data simulasi berlabel jelas.)*
+2. Apakah penjual lebih mudah merekap per menu di akhir hari atau mengimpor data dari catatan yang sudah tersedia? *(Keduanya disediakan: rekap harian, impor Excel/CSV berbantuan AI, dan Smart Ledger Scan 1–10 halaman.)*
+3. Model akun: satu toko/satu pemilik untuk lomba, kemudian multi-staff? *(Diputuskan: satu toko/satu pemilik untuk lomba, mendukung masuk via OTP email, kata sandi, maupun Google OAuth & tautan akun Google.)*
+4. Provider AI apa yang dipakai? *(Diputuskan: **Gemini 4 Hydrogen** melalui adapter AI di server backend.)*
+5. Apakah cakupan web & mobile dibedakan? *(Diputuskan: Flutter Mobile menjadi submission utama, sedangkan Vue Web menyediakan seluruh fitur CRUD, impor Excel/CSV, hingga Smart Ledger Scan dengan API yang sama.)*
+6. Siapa pemilik deployment dan verifikasi submission? *(Deployment: Docker Compose di server Ubuntu tim; lihat `docs/deployment.md`.)*
 
 ---
 
@@ -385,4 +384,4 @@ Berdasarkan *SEVENT X — Software Development Rulebook*, hlm. 3–4, 6, 9, 12�
 - Vue quick start: https://vuejs.org/guide/quick-start.html
 - CatBoost documentation: https://catboost.ai/docs/
 
-> Dokumen ini adalah spesifikasi **target**, bukan klaim bahwa sistem telah dibangun atau diuji.
+> Dokumen ini mencerminkan kondisi implementasi SajiTepat per 30 November 2026 (seluruh fitur P0 dan P1 telah dibangun dan teruji secara otomatis; dampak pengurangan waste di lapangan belum diuji secara empiris).

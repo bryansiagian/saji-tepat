@@ -26,26 +26,27 @@ Aplikasi **tidak** menyamakan makanan tidak terjual dengan food waste. Jumlah ya
 
 ### Solusi yang ditawarkan
 
-1. **Input fleksibel:** CSV (koma/titik koma, pemetaan kolom otomatis), tabel manual, atau mulai tanpa histori.
-2. **Smart Ledger Scan (P1):** foto buku → dibaca AI (Antigravity CLI) → koreksi dan persetujuan pengguna → data tersimpan.
-3. **Rekomendasi produksi transparan:** statistik yang dapat diuji, lengkap dengan alasan; mode cold-start ketika histori belum cukup.
-4. **Rekap harian:** catat `diproduksi`, `terjual`, `terbuang`, dan `stok habis`.
-5. **Dashboard:** bandingkan angka riil, pola, dan estimasi kerugian bahan (jika biaya tersedia).
-6. **Operasional satu aktor:** seluruh data dan rekomendasi dikelola penjual tanpa akun atau pemesanan pelanggan.
+1. **Masuk & daftar fleksibel:** dukung **Google Sign-In**, pendaftaran email + **OTP Gmail**, serta **tautkan / lepas akun Google** di halaman Pengaturan.
+2. **Input fleksibel:** impor **Excel (`.xlsx`) & CSV** (template berbahasa Indonesia, pemetaan kolom & pengelompokan kategori otomatis oleh **Gemini 4 Hydrogen**), tabel manual, atau mulai tanpa histori.
+3. **Smart Ledger Scan (P1):** foto/unggah **1–10 halaman** buku catatan (tersedia di Android & Web) → dibaca AI (**Gemini 4 Hydrogen**) → koreksi, konfirmasi menu baru, dan persetujuan pengguna → data tersimpan.
+4. **Rekomendasi produksi transparan:** statistik (`stat-v2`) yang dapat diuji, lengkap dengan alasan bahasa sehari-hari; mode cold-start ketika histori belum cukup.
+5. **Rekap harian & foto menu:** catat `diproduksi`, `terjual`, `terbuang`, dan `stok habis di hari itu`, lengkap dengan foto toko, foto tiap menu, serta kategori kustom.
+6. **Dashboard & laporan:** grafik produksi harian, donut chart **Komposisi** (*Produksi* & *Per menu*), peringatan terbuang/habis, rincian *Masih layak*, serta ekspor **Excel (`.xlsx`)** & **CSV**.
+7. **Operasional satu aktor:** seluruh data dan rekomendasi dikelola penjual tanpa akun atau pemesanan pelanggan.
 
 ## Tech stack
 
 | Layer | Teknologi | Alasan |
 |---|---|---|
-| Backend API | **Go 1.26** + Gin, pgx | API cepat, sederhana, type-safe, modular monolith |
+| Backend API | **Go 1.26** + Gin `v1.12.0`, `pgx/v5`, `excelize/v2` | API cepat, type-safe, modular monolith |
 | Database | **PostgreSQL 17** | Integritas transaksi, constraint porsi, index data historis |
-| Mobile penjual | **Flutter (Dart)** + Riverpod, go_router, fl_chart | Android APK, foto buku, input rekap di ponsel |
-| Web penjual | **Vue 3 + TypeScript + Vite** + Pinia, Chart.js | CRUD lengkap seperti mobile (tanpa kamera), responsif |
+| Mobile penjual | **Flutter 3.38.3 (Dart 3.11.0)** + Riverpod, `go_router`, `google_sign_in`, `fl_chart` | Android APK, Google Sign-In, foto buku, input ringkas 1 baris |
+| Web penjual | **Vue 3.5 + TypeScript 6.0 + Vite 8** + Pinia, Chart.js, Google Identity Services | Fitur setara mobile (termasuk scan foto & impor `.xlsx`/`.csv`), responsif |
 | Recommendation MVP | **Go statistical engine** (`stat-v2`) | Dapat dijelaskan, tidak perlu training/inference eksternal |
-| Vision AI (P1) | **Antigravity CLI (`agy`)** headless via adapter Go; cadangan Gemini API | Digitalisasi buku; selalu melalui review manusia |
+| AI Engine (P1) | **Gemini 4 Hydrogen** (adapter AI di server) | *Smart Ledger Scan* multi-halaman, pemetaan kolom Excel/CSV, saran kategori menu |
 | ML lanjutan (P2) | **Python + CatBoost / scikit-learn** | Evaluasi prediksi berbasis data historis yang memadai |
 | API contract | REST JSON `/api/v1` + [OpenAPI](packages/api-contract/openapi.yaml) | Satu kontrak bagi Flutter dan Vue |
-| CI / tests | GitHub Actions, `go test`, `flutter test`, Vitest | Menjaga stabilitas MVP |
+| Infra & container | **Docker 29.9 + Docker Compose v5.6 + Nginx 1.27** di **Ubuntu 26.04 LTS** | Satu perintah deploy & backup otomatis PostgreSQL |
 
 **Mengapa ada Python jika backend memakai Go?** Go tetap menjadi API utama dan sumber aturan bisnis. Python hanya dipakai di kemudian hari untuk eksperimen/train model ML tabular. Saat MVP, rekomendasi berjalan langsung di Go: tidak ada kebutuhan Python service atau GPU.
 
@@ -55,32 +56,32 @@ Aplikasi **tidak** menyamakan makanan tidak terjual dengan food waste. Jumlah ya
 flowchart LR
     A[Flutter Android - Penjual] --> API[Go REST API]
     B[Vue Web - Penjual] --> API
-    API --> DB[(PostgreSQL)]
+    API --> DB[(PostgreSQL 17)]
     API --> S[Go Recommendation Engine]
-    API -. P1 .-> OCR[Vision Adapter]
-    OCR --> V[agy CLI / Gemini]
+    API -. P1 .-> OCR[AI Adapter]
+    OCR --> V[Gemini 4 Hydrogen]
     API -. P2 .-> ML[Python ML Worker/Service]
 ```
 
-- **Flutter**: alur utama penjual (login, menu, input, rekomendasi, rekap; kamera untuk scan buku).
-- **Vue**: aplikasi web penjual dengan fitur yang sama seperti mobile kecuali foto scan; memakai backend dan data toko yang sama.
-- **Go**: auth, tenant isolation, import, business rules, rekomendasi, reporting, audit.
-- **PostgreSQL**: satu sumber data persisten.
-- **Vision provider**: `agy` dijalankan oleh API Go di server (folder terisolasi, `--sandbox`, output JSON schema). Kredensial **tidak** berada di aplikasi mobile atau Vue. Lihat [ADR 0003](docs/decisions/0003-agy-vision-provider.md).
+- **Flutter**: alur utama penjual (masuk Google/email, menu & kategori, foto menu/toko, input, rekomendasi, rekap, kamera untuk scan buku).
+- **Vue**: aplikasi web penjual dengan fitur penuh yang sama (termasuk scan buku multi-halaman, impor Excel/CSV, donut chart komposisi, halaman `/privasi`) memakai backend dan data toko yang sama.
+- **Go**: auth (OTP Gmail & Google OAuth), tenant isolation, upload foto/media, import Excel/CSV, business rules, rekomendasi, reporting `.xlsx`/`.csv`, audit.
+- **PostgreSQL 17**: satu sumber data persisten (migrasi `0001`–`0009`).
+- **AI provider**: **Gemini 4 Hydrogen** dipanggil oleh API Go di server dengan output JSON tervalidasi skema. Kredensial AI **tidak** berada di aplikasi mobile atau Vue.
 
 ## Alur penggunaan
 
 ```text
-Penjual daftar & membuat toko
+Penjual daftar / masuk (Google atau Email + OTP) & lengkapi toko
              │
              ▼
-       Tambahkan menu
+       Tambahkan menu & kategori
              │
              ▼
  Pilih cara masukkan data penjualan
-   ├─ Upload CSV
+   ├─ Upload Excel (.xlsx) / CSV (pemetaan AI Gemini 4 Hydrogen)
    ├─ Isi tabel manual
-   ├─ Scan buku dengan AI (Android)
+   ├─ Scan buku dengan AI (Android & Web, 1–10 halaman)
    └─ Mulai tanpa histori
              │
              ▼
@@ -96,28 +97,28 @@ Penjual daftar & membuat toko
   Penjual menyetujui / override
              │
              ▼
- Rekap diproduksi / terjual / terbuang
+ Rekap diproduksi / terjual / terbuang / habis di hari itu
              │
              ▼
-        Dashboard evaluasi
+        Dashboard & ekspor Excel/CSV
 ```
 
 ## Fitur dan status
 
 | Fitur | Prioritas | Status |
 |---|---|---|
-| Autentikasi dan toko penjual | P0 | ✅ JWT + sesi yang bisa dicabut, isolasi data per toko |
-| CRUD menu | P0 | ✅ Aktif/nonaktif, harga, biaya per porsi, kapasitas |
+| Autentikasi, Google OAuth, & tautan akun | P0 | ✅ OTP Gmail + **Google Sign-In** + **Tautkan/Putuskan Google** + Buat/Ubah sandi + JWT |
+| CRUD menu, kategori, & foto | P0 | ✅ Kategori bawaan & kustom, foto profil toko & foto menu di semua halaman, alias, kapasitas |
 | Input manual histori | P0 | ✅ Grid per tanggal (web) dan form per hari (mobile) |
-| Import CSV | P0 | ✅ Preview, pemetaan kolom, error per baris, duplikat, konfirmasi |
-| Rekap harian | P0 | ✅ Produksi, terjual, terbuang, stockout, hari tutup |
-| Rekomendasi statistik | P0 | ✅ Median weekday/agregat, cold start, buffer, kapasitas, override |
-| Dashboard | P0 | ✅ Tren, tidak terjual vs terbuang, biaya bahan terbuang |
-| Android APK release | P0 | ✅ Build rilis tersedia (signing via `key.properties`) |
-| Vue web | P0 | ✅ Fitur penuh kecuali scan |
-| Smart Ledger Scan | P1 | ✅ 1 foto/halaman via `agy`, review wajib (Android) |
-| Ekspor CSV, backtest, alias menu | P1 | ✅ |
-| Audit log | P0 | ✅ Perubahan rekap mencatat nilai lama & baru |
+| Impor Excel (`.xlsx`) & CSV berbantuan AI | P0 | ✅ Template Indonesia (`.xlsx`/`.csv`), AI **Gemini 4 Hydrogen** mapping, auto-kategori, duplikat |
+| Rekap harian | P0 | ✅ Produksi, terjual, terbuang, habis di hari itu, hari libur |
+| Rekomendasi statistik | P0 | ✅ `stat-v2` (median weekday + koreksi tren), formula ramah awam, cold start, buffer, override |
+| Dashboard | P0 | ✅ Tren harian, donut **Komposisi** (*Produksi* & *Per menu* dengan toggle), *Perlu perhatian* scroll, biaya terbuang |
+| Android APK release | P0 | ✅ APK & Google Sign-In + toolbar filter 1 baris |
+| Vue web | P0 | ✅ Fitur penuh (termasuk scan foto, `/privasi`, filter toolbar seragam) |
+| Smart Ledger Scan | P1 | ✅ **1–10 foto/halaman** via **Gemini 4 Hydrogen**, deteksi menu baru, review wajib (Android & Web) |
+| Ekspor Excel/CSV, backtest, alias menu | P1 | ✅ Ekspor `.xlsx` & `.csv` |
+| Audit log | P0 | ✅ Perubahan rekap & tautan akun mencatat jejak audit |
 | Tanpa modul pelanggan | Keputusan produk | Tidak ada katalog publik, checkout, pesanan, atau pre-order |
 | Model CatBoost | P2 | Belum — hanya bila data valid dan akurasi melampaui baseline |
 | POS integration / offline-first | P2 | Belum — setelah validasi bisnis |
@@ -150,15 +151,15 @@ Penjual daftar & membuat toko
 ## Smart Ledger Scan — desain aman
 
 ```text
-Foto catatan → Upload (consent) → agy (headless, sandbox) → JSON draft
-                                                    ↓
-                                     Validasi ulang di backend
-                                                    ↓
-                                     Tabel koreksi pengguna
-                                                    ↓
-                                      Konfirmasi eksplisit
-                                                    ↓
-                                     Database (vision_confirmed)
+Foto catatan (1–10 hal.) → Upload (consent) → Gemini 4 Hydrogen → JSON draft
+                                                      ↓
+                                       Validasi ulang di backend
+                                                      ↓
+                                       Tabel koreksi & menu baru
+                                                      ↓
+                                        Konfirmasi eksplisit
+                                                      ↓
+                                       Database (vision_confirmed)
 ```
 
 Aturan penting:
@@ -166,27 +167,27 @@ Aturan penting:
 - Angka/tanggal tidak jelas diberi penanda dan perlu diperiksa.
 - Field tidak diketahui disimpan `null`, bukan nol.
 - Tidak ada penyimpanan otomatis dari OCR tanpa verifikasi; koreksi pengguna dicatat untuk evaluasi kualitas.
-- Fallback CSV/manual tetap tersedia jika provider gagal.
+- Fallback Excel/CSV & manual tetap tersedia jika provider gagal.
 - Gambar bisnis diproses dengan izin, TLS, retensi terbatas (default 7 hari), dan hanya bisa dilihat pemilik toko.
-- Kuota scan per toko per 24 jam (default 20) dan rate limit unggahan.
+- Kuota scan per toko per 24 jam (default 20 halaman) dan rate limit unggahan.
 
-## Format CSV
+## Format Excel (.xlsx) & CSV
 
-Untuk setiap menu dan tanggal, kolom wajib minimum adalah `business_date`, `menu_name`, `sold`. Nama kolom bahasa Indonesia (`tanggal`, `menu`, `terjual`, `diproduksi`, `terbuang`, `stok_habis`, `catatan`) dan pemisah `;` dari Excel Indonesia juga dikenali otomatis.
+Aplikasi menyediakan tombol unduh **Template Excel** (`.xlsx`, lengkap dengan sheet *Panduan Pengisian*) dan **Template CSV** dalam bahasa Indonesia. Untuk setiap menu dan tanggal, kolom wajib minimum adalah **Tanggal**, **Nama Menu**, dan **Terjual** (judul kolom bahasa Inggris seperti `business_date`, `menu_name`, `sold` maupun judul bebas tetap dikenali otomatis oleh **Gemini 4 Hydrogen**):
 
 ```csv
-business_date,menu_name,sold,produced,wasted,stockout
-2026-11-01,Nasi Goreng,45,50,3,false
-2026-11-02,Nasi Goreng,52,60,4,false
-2026-11-03,Nasi Goreng,50,50,0,true
-2026-11-01,Ayam Geprek,30,,,
+Tanggal,Nama Menu,Kategori,Diproduksi,Terjual,Terbuang,Stok Habis,Catatan
+27/11/2026,Nasi Goreng,Makanan,50,45,3,Tidak,
+28/11/2026,Es Teh Manis,Minuman,60,55,0,Tidak,
+29/11/2026,Mie Ayam,Makanan,40,40,0,Ya,habis di hari itu
+27/11/2026,Ayam Geprek,Makanan,,30,,,hanya catat yang terjual
 ```
 
 - Angka contoh adalah **data sintetis ilustratif**, bukan hasil observasi lapangan. Contoh lain: [`docs/demo/contoh-riwayat-simulasi.csv`](docs/demo/contoh-riwayat-simulasi.csv).
-- Kolom `produced`, `wasted`, dan `stockout` boleh kosong jika tak diketahui.
-- `false` berarti diketahui tidak stok habis; kosong berarti tidak diketahui.
-- Tanggal `YYYY-MM-DD` atau `DD/MM/YYYY`; nama menu boleh berupa alias (mis. `NG`).
-- Pastikan `sold <= produced` jika keduanya diketahui. Untuk MVP, `wasted <= produced - sold`.
+- Kolom `Diproduksi`, `Terbuang`, `Stok Habis`, `Kategori`, dan `Catatan` boleh kosong jika tak diketahui.
+- `Tidak` berarti stok masih ada / normal, `Ya` berarti stok habis di hari itu; kosong berarti tidak diketahui.
+- Tanggal `YYYY-MM-DD` atau `DD/MM/YYYY`; nama menu boleh berupa alias (mis. `NG`), dan menu baru otomatis dibuat beserta saran kategorinya.
+- Pastikan `Terjual <= Diproduksi` jika keduanya diketahui. Untuk MVP, `Terbuang <= Diproduksi - Terjual`.
 - Unit adalah jumlah **porsi**, bukan nominal rupiah; omzet tidak dapat diperlakukan sebagai porsi.
 - Impor menampilkan preview dan membutuhkan konfirmasi sebelum commit.
 
@@ -209,13 +210,13 @@ sajitepat/
 │       │   ├── auth/  tenant/   # JWT, sesi, isolasi toko
 │       │   ├── store/ menu/     # pengaturan toko, menu + alias
 │       │   ├── history/         # rekap harian + validasi porsi
-│       │   ├── importcsv/       # preview/commit CSV
-│       │   ├── ledger/vision/   # Smart Ledger Scan (agy | gemini | mock)
+│       │   ├── importcsv/       # preview/commit Excel (.xlsx) & CSV
+│       │   ├── ledger/vision/   # Smart Ledger Scan (Gemini 4 Hydrogen)
 │       │   ├── recommendation/  # mesin statistik + backtest
-│       │   ├── report/ audit/   # dashboard, ekspor, log audit
+│       │   ├── report/ audit/   # dashboard, ekspor Excel/CSV, log audit
 │       │   └── config/ db/ httpx/
-│       ├── migrations/          # SQL (disematkan ke binary)
-│       └── Dockerfile           # Go API + Antigravity CLI
+│       ├── migrations/          # SQL 0001–0009 (disematkan ke binary)
+│       └── Dockerfile           # Go API + adapter Gemini 4 Hydrogen
 ├── deploy/                      # docker-compose produksi (API + Postgres + backup)
 ├── packages/
 │   └── api-contract/            # OpenAPI schema
@@ -233,10 +234,10 @@ sajitepat/
 ### Prasyarat
 
 - Go 1.26+ (toolchain otomatis diunduh oleh `go`).
-- Flutter SDK 3.38+ dan Android SDK.
+- Flutter SDK 3.38.3+ (Dart 3.11+) dan Android SDK.
 - Node.js 22+ (LTS) dan npm.
-- PostgreSQL 15+ lokal.
-- Opsional: Antigravity CLI (`agy`) yang sudah login, untuk Smart Ledger Scan.
+- PostgreSQL 17 lokal (atau Docker).
+- Opsional: kredensial **Gemini 4 Hydrogen** untuk Smart Ledger Scan & pemetaan impor AI, serta `GOOGLE_CLIENT_ID` untuk Google Sign-In.
 
 ### Backend Go
 
@@ -283,11 +284,12 @@ DATABASE_URL=postgres://user:password@localhost:5432/sajitepat?sslmode=disable
 JWT_SECRET=replace-with-strong-random-secret
 CORS_ALLOWED_ORIGINS=http://localhost:5173
 VISION_ENABLED=true
-VISION_PROVIDER=agy               # agy | gemini | mock
-AGY_PATH=agy
+VISION_MODEL="Gemini 4 Hydrogen"
 VISION_TIMEOUT_SECONDS=180
 VISION_DAILY_LIMIT_PER_STORE=20
 VISION_IMAGE_RETENTION_DAYS=7
+# Google OAuth Client ID (Web Client ID dari Google Cloud Console untuk login & tautan akun)
+GOOGLE_CLIENT_ID=342456706355-c5g9f50m4tl7mqune4mk8etpnsskf47l.apps.googleusercontent.com
 # Email OTP pendaftaran via Gmail (App Password, bukan password Gmail). Kosong = kode dicetak di log (dev saja).
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
@@ -307,26 +309,31 @@ API + Postgres berjalan dengan Docker Compose di server Ubuntu dan dibuka lewat 
 |---|---|---|
 | POST | `/api/v1/auth/register/otp` | Kirim kode OTP verifikasi email pendaftaran |
 | POST | `/api/v1/auth/register` · `/auth/login` · `/auth/logout` | Akun & sesi (daftar wajib OTP) |
-| GET | `/api/v1/me` | Pengguna & toko saat ini |
-| GET / PATCH | `/api/v1/store` | Pengaturan toko (buffer, onboarding) |
+| POST | `/api/v1/auth/google` | Masuk atau daftar instan menggunakan Google ID Token |
+| POST / DELETE | `/api/v1/auth/google/link` | Tautkan atau putuskan tautan akun Google di Pengaturan |
+| POST | `/api/v1/auth/password` | Buat atau ubah kata sandi akun |
+| GET / PATCH | `/api/v1/me` | Pengguna & toko saat ini / ubah nama pemilik |
+| GET / PATCH | `/api/v1/store` | Pengaturan toko (buffer, zona waktu, onboarding) |
+| PUT / DELETE | `/api/v1/store/photo` | Unggah / hapus foto profil toko |
 | GET / POST | `/api/v1/menus` | List / tambah menu |
 | PATCH / DELETE | `/api/v1/menus/:id` | Ubah / hapus (nonaktif bila punya riwayat) |
+| PUT / DELETE | `/api/v1/menus/:id/photo` | Unggah / hapus foto menu |
 | POST / DELETE | `/api/v1/menus/:id/aliases` · `/menu-aliases/:id` | Alias nama menu |
 | GET / POST | `/api/v1/menu-categories` | List / tambah kategori menu |
 | PATCH / DELETE | `/api/v1/menu-categories/:id` | Ganti nama / hapus kategori (menu tetap ada) |
 | PUT | `/api/v1/menu-categories/order` | Atur urutan kategori |
 | GET / PUT | `/api/v1/daily-records` | Riwayat dan upsert rekap |
 | DELETE | `/api/v1/daily-records/:id` | Hapus rekap |
-| GET | `/api/v1/imports/csv/template` | Template CSV |
-| POST | `/api/v1/imports/csv/preview` | Validasi CSV |
+| GET | `/api/v1/imports/csv/template` | Unduh template `.xlsx` / `.csv` bahasa Indonesia |
+| POST | `/api/v1/imports/csv/preview` | Validasi & pemetaan kolom Excel/CSV (dengan AI) |
 | POST | `/api/v1/imports/:id/commit` | Simpan hasil import (idempoten) |
 | GET | `/api/v1/recommendations?date=` | Rekomendasi produksi |
 | POST | `/api/v1/recommendations/:id/override` · `/reset` | Setujui / ubah keputusan |
 | GET | `/api/v1/recommendations/backtest` | Uji mundur vs baseline |
-| GET | `/api/v1/reports/summary` · `/reports/export.csv` | Dashboard & ekspor |
-| GET / POST | `/api/v1/ledger-scans` | Riwayat / unggah foto (P1) |
+| GET | `/api/v1/reports/summary` · `/reports/export.csv` · `/reports/export.xlsx` | Dashboard & ekspor Excel/CSV |
+| GET / POST | `/api/v1/ledger-scans` | Riwayat / unggah 1–10 foto (P1) |
 | GET / DELETE | `/api/v1/ledger-scans/:id` | Hasil scan / buang draft |
-| POST | `/api/v1/ledger-scans/:id/confirm` | Simpan setelah review |
+| POST | `/api/v1/ledger-scans/:id/confirm` | Simpan setelah review (termasuk menu baru) |
 | GET | `/api/v1/audit-events` | Log audit |
 | GET | `/healthz` | Status layanan |
 
@@ -347,7 +354,7 @@ Detail request/response: [`packages/api-contract/openapi.yaml`](packages/api-con
 - **Go**: unit test validasi porsi, `null` vs nol, mesin rekomendasi (cold start, weekday, stockout, buffer, kapasitas, tanpa kebocoran data masa depan), parser CSV, parser output AI; integration test end-to-end terhadap PostgreSQL (isolasi tenant, CSV preview/commit idempoten, override, laporan, scan, logout).
 - **Vue**: Vitest untuk validasi dan format.
 - **Flutter**: test validasi, model, dan widget input angka.
-- **Vision**: diuji manual dengan foto sintetis lewat `agy` (sampel kecil; bukan klaim akurasi).
+- **Vision & AI Text**: diuji otomatis untuk parser/validasi JSON dan fallback aturan kata kunci, serta diuji dengan foto sintetis lewat **Gemini 4 Hydrogen** (sampel kecil; bukan klaim akurasi).
 - E2E manual: daftar → menu → impor → rekomendasi → rekap → laporan.
 
 ## Roadmap SEVENT X 2026
@@ -356,10 +363,10 @@ Detail request/response: [`packages/api-contract/openapi.yaml`](packages/api-con
 |---|---|
 | 25 Nov | Scope, desain, arsitektur dan kontrak data ✅ |
 | 26 Nov | Go API + PostgreSQL, Vue, Flutter, Smart Ledger Scan ✅ |
-| 27 Nov | Deploy server + Vercel, uji di HP Android |
-| 28 Nov | Hardening, uji pengguna bila memungkinkan |
-| 29 Nov | Proposal, orisinalitas, video ≤5 menit |
-| 30 Nov | Submission dan verifikasi link/file |
+| 27 Nov | Deploy server Docker + Ubuntu, OTP email, kategori & uji di Android ✅ |
+| 28 Nov | Multi-halaman Scan AI, impor Excel (`.xlsx`), ekspor `.xlsx`, backtest ✅ |
+| 29 Nov | Foto menu/toko, penyempurnaan UX web & mobile, data simulasi ✅ |
+| 30 Nov | Google Sign-In + tautan akun, dashboard donut, template Indonesia, finalisasi submission ✅ |
 
 **Prioritas kualitas:** satu journey utama yang stabil lebih baik daripada banyak fitur setengah jadi. Jangan menambah chatbot, payment gateway, atau deep learning tanpa kebutuhan yang tervalidasi.
 
@@ -407,7 +414,7 @@ Aplikasi Vue adalah **pendamping** untuk satu karya SajiTepat yang disubmit pada
 - [Go REST API with Gin](https://go.dev/doc/tutorial/web-service-gin)
 - [Flutter — Android deployment](https://docs.flutter.dev/deployment/android)
 - [Vue — Quick Start](https://vuejs.org/guide/quick-start.html)
-- [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli)
+- [Gemini API Documentation](https://ai.google.dev/gemini-api/docs) *(model: Gemini 4 Hydrogen)*
 - [CatBoost documentation](https://catboost.ai/docs/)
 
 ## Lisensi
