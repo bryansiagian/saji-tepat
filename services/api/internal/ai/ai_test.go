@@ -39,6 +39,11 @@ func TestCategorizeUsesAIAndFallsBack(t *testing.T) {
 	if src != "fake" || got["Bakso Urat"] != "Kuah" || got["Es Teh"] != "Minuman" {
 		t.Fatalf("hasil AI: %v (%s)", got, src)
 	}
+	a = &Assistant{Provider: fakeProvider{out: []byte(`{"items":[{"menu":"Nasi Goreng","category":"Nasi Goreng"}]}`)}}
+	got, _ = a.Categorize(context.Background(), []string{"Nasi Goreng"}, nil)
+	if got["Nasi Goreng"] != "Makanan" {
+		t.Fatalf("kategori tidak boleh menyalin nama menu: %v", got)
+	}
 	a = &Assistant{Provider: fakeProvider{err: errors.New("down")}}
 	got, src = a.Categorize(context.Background(), []string{"Es Teh"}, nil)
 	if src != SourceRules || got["Es Teh"] != "Minuman" {

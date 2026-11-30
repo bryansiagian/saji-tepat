@@ -105,15 +105,29 @@ func (a *Assistant) Categorize(ctx context.Context, names, existing []string) (m
 	for _, it := range env.Items {
 		n, ok := byLower[strings.ToLower(strings.TrimSpace(it.Menu))]
 		cat := CleanCategory(it.Category, existing)
-		if ok && cat != "" {
-			out[n] = cat
-			used = true
+		if !ok || cat == "" {
+			continue
 		}
+		// Jangan biarkan AI mengulang nama menu sendiri sebagai nama kategori (kecuali kategori itu memang sudah ada).
+		if strings.EqualFold(cat, n) && !hasCategory(existing, cat) {
+			continue
+		}
+		out[n] = cat
+		used = true
 	}
 	if !used {
 		return out, SourceRules
 	}
 	return out, a.Provider.Name()
+}
+
+func hasCategory(existing []string, cat string) bool {
+	for _, e := range existing {
+		if strings.EqualFold(e, cat) {
+			return true
+		}
+	}
+	return false
 }
 
 // CleanCategory merapikan nama kategori (dan menyamakan dengan kategori yang sudah ada, tanpa beda huruf).

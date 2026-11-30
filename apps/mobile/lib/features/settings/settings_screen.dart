@@ -71,34 +71,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _unlinkGoogle(User u) async {
-    if (!u.hasPassword) {
-      showSnack(context, 'Buat kata sandi terlebih dahulu sebelum melepas akun Google.', error: true);
-      return;
-    }
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Putuskan tautan Google?'),
-        content: Text('Setelah dilepas, kamu tidak lagi masuk ke akun ini memakai ${u.googleEmail ?? "Google"} (tetap bisa masuk pakai email & kata sandi).'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Putuskan')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    setState(() => _googleBusy = true);
-    try {
-      await ref.read(sessionProvider.notifier).unlinkGoogle();
-      if (mounted) showSnack(context, 'Tautan akun Google dilepas.');
-    } catch (e) {
-      if (mounted) showSnack(context, errMsg(e), error: true);
-    } finally {
-      if (mounted) setState(() => _googleBusy = false);
-    }
-  }
-
   Future<void> _save() async {
     final owner = _ownerName.text.trim();
     final storeName = _name.text.trim();
@@ -150,7 +122,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               title: 'Tentang Pengaturan',
               items: [
                 HelpItem(label: 'Profil & Toko', text: 'Ubah foto toko, nama pemilik, nama usaha, buffer produksi, dan zona waktu.'),
-                HelpItem(label: 'Keamanan', text: 'Ubah kata sandi akun kapan saja; sesi lain akan otomatis keluar.'),
+                HelpItem(
+                  label: 'Buffer produksi',
+                  text: 'Cadangan porsi di atas estimasi dasar agar tidak cepat kehabisan saat ramai (0% berarti tanpa cadangan; langsung berlaku untuk saran Rencana Produksi berikutnya).',
+                ),
+                HelpItem(
+                  label: 'Zona waktu toko',
+                  text: 'Menentukan batas pergantian tanggal "hari ini" sesuai lokasi operasional (WIB/WITA/WIT) untuk Rekap Harian, Beranda, dan Rencana Produksi.',
+                ),
+                HelpItem(label: 'Keamanan', text: 'Tautkan akun Google atau ubah kata sandi akun kapan saja; sesi lain akan otomatis keluar saat sandi diganti.'),
               ],
             ),
           ),
@@ -273,18 +253,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               trailing: _googleBusy
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : s.user?.googleEmail != null
-                      ? Text('Putuskan', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: s.user?.hasPassword == false ? AppColors.muted : AppColors.danger))
+                      ? const Pill.green('Tertaut')
                       : const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-              onTap: _googleBusy || s.user == null
-                  ? null
-                  : () => s.user!.googleEmail != null ? _unlinkGoogle(s.user!) : _linkGoogle(),
+              onTap: _googleBusy || s.user == null || s.user!.googleEmail != null ? null : _linkGoogle,
             ),
             const Divider(height: 1),
             ListTile(
               leading: const IconBox(Icons.key_rounded, bg: AppColors.brand50, fg: AppColors.brand, size: 36, iconSize: 18, radius: 10),
               title: Text(s.user?.hasPassword == false ? 'Buat kata sandi' : 'Ubah kata sandi', style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: s.user?.hasPassword == false
-                  ? const Text('Opsional, untuk masuk pakai email atau melepas Google', style: TextStyle(fontSize: 12, color: AppColors.muted))
+                  ? const Text('Opsional, untuk masuk pakai email & kata sandi', style: TextStyle(fontSize: 12, color: AppColors.muted))
                   : null,
               trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
               onTap: () => showModalBottomSheet(

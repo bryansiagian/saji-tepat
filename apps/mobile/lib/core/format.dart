@@ -52,7 +52,7 @@ const sourceLabel = {'manual': 'Manual', 'csv': 'CSV', 'vision_confirmed': 'Scan
 const issueLabel = {
   'tanggal_kosong': 'Tanggal tidak terbaca',
   'tanggal_tidak_valid': 'Tanggal tidak valid',
-  'tahun_diasumsikan': 'Tahun diasumsikan',
+  'tahun_diasumsikan': 'Tahun diasumsikan (tidak tertulis di catatan)',
   'menu_kosong': 'Menu tidak terbaca',
   'menu_tidak_dikenal': 'Menu belum terdaftar',
   'menu_baru': 'Menu baru (ditambahkan saat simpan)',

@@ -9,7 +9,8 @@ import '../../widgets/common.dart';
 
 /// Kelola kategori menu: tambah, ganti nama, hapus, dan atur urutan (seret).
 class CategorySheet extends ConsumerStatefulWidget {
-  const CategorySheet({super.key});
+  const CategorySheet({super.key, this.focusAdd = false});
+  final bool focusAdd;
   @override
   ConsumerState<CategorySheet> createState() => _CategorySheetState();
 }
@@ -104,6 +105,7 @@ class _CategorySheetState extends ConsumerState<CategorySheet> {
           Expanded(
             child: TextField(
               controller: _new,
+              autofocus: widget.focusAdd,
               maxLength: 40,
               textCapitalization: TextCapitalization.words,
               onSubmitted: (_) => _add(),

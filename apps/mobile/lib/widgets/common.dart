@@ -640,7 +640,8 @@ class HelpTipButton extends StatelessWidget {
   final String title;
   final List<HelpItem> items;
   final bool small;
-  const HelpTipButton({super.key, required this.title, required this.items, this.small = false});
+  final Widget? extra;
+  const HelpTipButton({super.key, required this.title, required this.items, this.small = false, this.extra});
 
   void _show(BuildContext context) {
     showModalBottomSheet<void>(
@@ -649,7 +650,7 @@ class HelpTipButton extends StatelessWidget {
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       builder: (c) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -680,6 +681,11 @@ class HelpTipButton extends StatelessWidget {
                     ],
                   ),
                 ),
+              if (extra != null) ...[
+                const SizedBox(height: 4),
+                extra!,
+                const SizedBox(height: 12),
+              ],
               const SizedBox(height: 8),
               FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Mengerti')),
             ],

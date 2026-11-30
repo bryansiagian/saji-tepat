@@ -89,8 +89,9 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
     }
   }
 
-  Future<void> _categories(BuildContext context) async {
-    await showModalBottomSheet<void>(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => const CategorySheet());
+  Future<void> _categories(BuildContext context, {bool focusAdd = false}) async {
+    await showModalBottomSheet<void>(
+        context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => CategorySheet(focusAdd: focusAdd));
     final cats = ref.read(sessionProvider).categories;
     if (_cat.isNotEmpty && _cat != 'none' && !cats.any((c) => c.id == _cat)) setState(() => _cat = '');
   }
@@ -129,11 +130,52 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
           IconButton(tooltip: 'Kelola kategori', icon: const Icon(Icons.category_outlined), onPressed: () => _categories(context)),
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14)),
-              onPressed: () => _edit(context, ref),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Tambah'),
+            child: PopupMenuButton<String>(
+              tooltip: 'Tambah menu atau kategori',
+              position: PopupMenuPosition.under,
+              color: AppColors.surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: AppColors.line)),
+              onSelected: (v) {
+                if (v == 'menu') {
+                  _edit(context, ref);
+                } else if (v == 'category') {
+                  _categories(context, focusAdd: true);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'menu',
+                  child: Row(children: [
+                    Icon(Icons.restaurant_menu_rounded, size: 18, color: AppColors.brand),
+                    SizedBox(width: 10),
+                    Text('Tambah menu', style: TextStyle(fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+                PopupMenuItem(
+                  value: 'category',
+                  child: Row(children: [
+                    Icon(Icons.category_outlined, size: 18, color: AppColors.accent700),
+                    SizedBox(width: 10),
+                    Text('Tambah kategori', style: TextStyle(fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ],
+              child: Material(
+                color: AppColors.brand,
+                borderRadius: BorderRadius.circular(999),
+                clipBehavior: Clip.antiAlias,
+                child: const SizedBox(
+                  height: 40,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.add_rounded, size: 18, color: Colors.white),
+                      SizedBox(width: 6),
+                      Text('Tambah', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+                    ]),
+                  ),
+                ),
+              ),
             ),
           ),
         ],

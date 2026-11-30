@@ -168,19 +168,19 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
           final on = step == i + 1 && !done;
           return Row(mainAxisSize: MainAxisSize.min, children: [
             Container(
-              width: 26,
-              height: 26,
+              width: 22,
+              height: 22,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: on ? AppColors.brand : (done ? AppColors.brand50 : AppColors.line), shape: BoxShape.circle),
               child: done
-                  ? const Icon(Icons.check_rounded, size: 15, color: AppColors.brand)
-                  : Text('${i + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: on ? Colors.white : AppColors.muted)),
+                  ? const Icon(Icons.check_rounded, size: 14, color: AppColors.brand)
+                  : Text('${i + 1}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: on ? Colors.white : AppColors.muted)),
             ),
-            const SizedBox(width: 6),
-            Text(labels[i], style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? AppColors.ink : (done ? AppColors.brand700 : AppColors.muted))),
+            const SizedBox(width: 4),
+            Text(labels[i], style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: on ? AppColors.ink : (done ? AppColors.brand700 : AppColors.muted))),
           ]);
         }),
-        if (i < 2) Expanded(child: Container(height: 1.5, margin: const EdgeInsets.symmetric(horizontal: 8), color: step > i + 1 ? AppColors.brand100 : AppColors.line)),
+        if (i < 2) Expanded(child: Container(height: 1.5, margin: const EdgeInsets.symmetric(horizontal: 3), color: step > i + 1 ? AppColors.brand100 : AppColors.line)),
       ],
     ]);
   }
@@ -201,9 +201,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                 HelpItem(label: 'Format file', text: 'Mendukung file Excel (.xlsx) dan CSV (.csv pemisah koma atau titik koma).'),
                 HelpItem(label: 'Kolom wajib', text: 'Tanggal, nama menu (atau alias), dan terjual.'),
                 HelpItem(label: 'Kolom opsional', text: 'Diproduksi, terbuang, stok habis, catatan, dan kategori.'),
-                HelpItem(label: 'Pemetaan AI', text: 'Judul kolom bebas akan dibaca AI otomatis untuk memetakan kolom & mengelompokkan menu baru.'),
-                HelpItem(label: 'Kosong ≠ 0', text: 'Sel kosong berarti tidak diketahui, bukan angka nol.'),
+                HelpItem(label: 'Pemetaan AI', text: 'Urutan & judul kolom bebas; AI membaca isi tabel untuk memetakan kolom serta mengelompokkan menu baru.'),
+                HelpItem(label: 'Kosong ≠ 0', text: 'Sel kosong berarti tidak diketahui (bukan nol); nominal rupiah tidak dianggap porsi.'),
               ],
+              extra: _SampleFileTable(),
             ),
           ),
         ],
@@ -303,33 +304,6 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
           ),
           const SizedBox(height: 14),
           if (_error != null) ...[AlertBox.danger(_error!), const SizedBox(height: 12)],
-          Panel(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Contoh isi file', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Table(
-                  border: TableBorder.symmetric(inside: const BorderSide(color: AppColors.line2)),
-                  columnWidths: const {0: FlexColumnWidth(1.3), 1: FlexColumnWidth(1.5), 2: FlexColumnWidth(1), 3: FlexColumnWidth(1)},
-                  children: [
-                    TableRow(decoration: const BoxDecoration(color: AppColors.brand50), children: [for (final h in ['tanggal', 'menu', 'terjual', 'buang']) _cell(h, head: true)]),
-                    TableRow(children: [for (final c in ['24/11', 'Nasi Goreng', '52', '2']) _cell(c)]),
-                    TableRow(children: [for (final c in ['24/11', 'Soto Ayam', '19', '0']) _cell(c)]),
-                    TableRow(children: [for (final c in ['25/11', 'NG', '48', '']) _cell(c)]),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text('Wajib: tanggal, menu, terjual. Diproduksi, terbuang, dan stok habis boleh kosong.',
-                  style: TextStyle(fontSize: 12.5, height: 1.5, color: AppColors.ink2)),
-              const SizedBox(height: 6),
-              const Text('Urutan & judul kolom bebas: kolom dikenali dari isinya. Menu yang belum ada ditambahkan otomatis dan dikelompokkan ke kategori oleh AI.',
-                  style: TextStyle(fontSize: 12.5, height: 1.5, color: AppColors.brand700, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              const Text('Kosong = tidak diketahui (bukan 0). Nominal rupiah tidak dianggap porsi.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
-            ]),
-          ),
         ] else ...[
           Panel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -490,6 +464,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       ]),
     );
   }
+}
+
+class _SampleFileTable extends StatelessWidget {
+  const _SampleFileTable();
 
   Widget _cell(String t, {bool head = false}) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
@@ -498,4 +476,36 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 11.5, fontWeight: head ? FontWeight.w800 : FontWeight.w500, color: head ? AppColors.brand700 : AppColors.ink2)),
       );
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface2,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Contoh isi file', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: AppColors.ink)),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Table(
+              border: TableBorder.symmetric(inside: const BorderSide(color: AppColors.line2)),
+              columnWidths: const {0: FlexColumnWidth(1.3), 1: FlexColumnWidth(1.5), 2: FlexColumnWidth(1), 3: FlexColumnWidth(1)},
+              children: [
+                TableRow(decoration: const BoxDecoration(color: AppColors.brand50), children: [for (final h in ['tanggal', 'menu', 'terjual', 'buang']) _cell(h, head: true)]),
+                TableRow(children: [for (final c in ['24/11', 'Nasi Goreng', '52', '2']) _cell(c)]),
+                TableRow(children: [for (final c in ['24/11', 'Soto Ayam', '19', '0']) _cell(c)]),
+                TableRow(children: [for (final c in ['25/11', 'NG', '48', '']) _cell(c)]),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

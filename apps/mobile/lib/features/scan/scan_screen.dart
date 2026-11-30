@@ -236,7 +236,7 @@ class _ScanScreenState extends State<ScanScreen> {
             child: HelpTipButton(
               title: 'Panduan Scan Buku',
               items: [
-                HelpItem(label: 'Foto jelas', text: 'Pastikan cahaya cukup, tidak buram, dan tegak dari atas (maks. 10 halaman per scan).'),
+                HelpItem(label: 'Foto jelas', text: 'Pastikan cahaya cukup, tidak buram, dan tegak dari atas.'),
                 HelpItem(label: 'Pembacaan AI', text: 'AI membaca menu, tanggal, jumlah porsi, serta menyarankan kategori untuk menu baru.'),
                 HelpItem(label: 'Tinjau sebelum simpan', text: 'Semua hasil tetap bisa diperiksa dan dikoreksi sebelum disimpan ke riwayat.'),
               ],
@@ -244,12 +244,75 @@ class _ScanScreenState extends State<ScanScreen> {
           ),
         ],
       ),
+      bottomNavigationBar: _phase == null
+          ? SafeArea(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(top: BorderSide(color: AppColors.line)),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 54)),
+                            onPressed: enabled && _canAdd > 0 ? () => _start(ImageSource.gallery) : null,
+                            icon: const Icon(Icons.photo_library_outlined, size: 18),
+                            label: const Text('Galeri'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(48, 54),
+                              backgroundColor: _pages.isEmpty ? null : AppColors.surface,
+                              foregroundColor: _pages.isEmpty ? null : AppColors.brand,
+                              side: _pages.isEmpty ? null : const BorderSide(color: AppColors.brand, width: 1.5),
+                            ),
+                            onPressed: enabled && _canAdd > 0 ? _shoot : null,
+                            icon: const Icon(Icons.photo_camera_rounded),
+                            label: Text(_pages.isEmpty ? 'Ambil foto' : 'Foto hal. ${_pages.length + 1}'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_pages.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(minimumSize: const Size(48, 54)),
+                          onPressed: _process,
+                          icon: const Icon(Icons.auto_awesome_rounded),
+                          label: Text('Proses ${_pages.length} halaman'),
+                        ),
+                      ),
+                    ],
+                    if (enabled) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Sisa $_quotaLeft halaman hari ini',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            )
+          : null,
       body: _phase != null
           ? _progress()
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (pending.isNotEmpty) ...[
                     Material(
@@ -262,7 +325,7 @@ class _ScanScreenState extends State<ScanScreen> {
                         borderRadius: BorderRadius.circular(14),
                         onTap: () => _openReview(pending.first),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           child: Row(
                             children: [
                               const Icon(Icons.pending_actions_rounded, color: AppColors.accent700, size: 20),
@@ -279,18 +342,17 @@ class _ScanScreenState extends State<ScanScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 10),
                   ],
                   if (_config != null && !enabled) ...[
                     const AlertBox.warn('Scan sedang tidak aktif. Gunakan Rekap manual atau Impor Excel / CSV.'),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 10),
                   ],
-                  if (_error != null) ...[AlertBox.danger(_error!), const SizedBox(height: 16)],
-                  // ---------- Kamera live di kotak bidik ----------
-                  AspectRatio(
-                    aspectRatio: 3 / 4,
+                  if (_error != null) ...[AlertBox.danger(_error!), const SizedBox(height: 10)],
+                  // ---------- Kamera live memenuhi ruang tengah ----------
+                  Expanded(
                     child: enabled
-                        ? LiveCamera(key: _cam, badge: _canAdd > 0 ? 'Hal. ${_pages.length + 1}' : null)
+                        ? LiveCamera(key: _cam, badge: _canAdd > 0 ? '${_pages.length + 1}' : null)
                         : Container(
                             decoration: BoxDecoration(
                               color: AppColors.surface,
@@ -316,20 +378,20 @@ class _ScanScreenState extends State<ScanScreen> {
                   ),
                   // ---------- Halaman yang sudah difoto ----------
                   if (_pages.isNotEmpty) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             '${_pages.length} halaman siap diproses',
-                            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, letterSpacing: -0.2),
+                            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, letterSpacing: -0.2),
                           ),
                         ),
                         TextButton(onPressed: () => setState(_pages.clear), child: const Text('Hapus semua')),
                       ],
                     ),
                     SizedBox(
-                      height: 104,
+                      height: 88,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: _pages.length,
@@ -337,7 +399,7 @@ class _ScanScreenState extends State<ScanScreen> {
                         itemBuilder: (_, i) => ClipRRect(
                           borderRadius: BorderRadius.circular(12),
                           child: SizedBox(
-                            width: 78,
+                            width: 68,
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
@@ -348,7 +410,7 @@ class _ScanScreenState extends State<ScanScreen> {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                     decoration: BoxDecoration(color: AppColors.brand, borderRadius: BorderRadius.circular(99)),
-                                    child: Text('Hal. ${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                                    child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
                                   ),
                                 ),
                                 Positioned(
@@ -356,8 +418,8 @@ class _ScanScreenState extends State<ScanScreen> {
                                   top: 0,
                                   child: IconButton.filled(
                                     tooltip: 'Hapus halaman ${i + 1}',
-                                    style: IconButton.styleFrom(backgroundColor: Colors.black54, minimumSize: const Size(28, 28), padding: EdgeInsets.zero),
-                                    iconSize: 15,
+                                    style: IconButton.styleFrom(backgroundColor: Colors.black54, minimumSize: const Size(26, 26), padding: EdgeInsets.zero),
+                                    iconSize: 14,
                                     onPressed: () => setState(() => _pages.removeAt(i)),
                                     icon: const Icon(Icons.close_rounded, color: Colors.white),
                                   ),
@@ -369,50 +431,6 @@ class _ScanScreenState extends State<ScanScreen> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 54)),
-                          onPressed: enabled && _canAdd > 0 ? () => _start(ImageSource.gallery) : null,
-                          icon: const Icon(Icons.photo_library_outlined, size: 18),
-                          label: const Text('Galeri'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 2,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(48, 54),
-                            backgroundColor: _pages.isEmpty ? null : AppColors.surface,
-                            foregroundColor: _pages.isEmpty ? null : AppColors.brand,
-                            side: _pages.isEmpty ? null : const BorderSide(color: AppColors.brand, width: 1.5),
-                          ),
-                          onPressed: enabled && _canAdd > 0 ? _shoot : null,
-                          icon: const Icon(Icons.photo_camera_rounded),
-                          label: Text(_pages.isEmpty ? 'Ambil foto' : 'Foto hal. ${_pages.length + 1}'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_pages.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(minimumSize: const Size(48, 54)),
-                      onPressed: _process,
-                      icon: const Icon(Icons.auto_awesome_rounded),
-                      label: Text('Proses ${_pages.length} halaman'),
-                    ),
-                  ],
-                  const SizedBox(height: 6),
-                  if (enabled)
-                    Text(
-                      'Sisa $_quotaLeft halaman hari ini · maks. $_maxPages per scan',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.muted, fontSize: 12),
-                    ),
                 ],
               ),
             ),

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Save, LogOut, ArrowRight, Store, KeyRound, Eye, EyeOff, Camera, Trash2, Link2, Unlink } from 'lucide-vue-next'
+import { Save, LogOut, ArrowRight, Store, KeyRound, Eye, EyeOff, Camera, Trash2, Link2 } from 'lucide-vue-next'
 import PhotoPicker from '../components/PhotoPicker.vue'
 import HelpTip from '../components/HelpTip.vue'
 import GoogleSignInButton from '../components/GoogleSignInButton.vue'
@@ -126,20 +126,6 @@ async function onLinkGoogle(idToken: string) {
   }
 }
 
-async function onUnlinkGoogle() {
-  googleErr.value = ''
-  googleBusy.value = true
-  try {
-    await auth.unlinkGoogle()
-    toast('Tautan akun Google dilepas.')
-  } catch (e) {
-    googleErr.value = errMsg(e)
-    toast(googleErr.value, 'error')
-  } finally {
-    googleBusy.value = false
-  }
-}
-
 async function logout() {
   await auth.logout()
   router.push({ name: 'login' })
@@ -155,7 +141,9 @@ async function logout() {
           title="Tentang Pengaturan"
           :items="[
             { label: 'Profil & Toko', text: 'Atur foto toko, nama pemilik, nama usaha, buffer produksi, dan zona waktu.' },
-            { label: 'Keamanan', text: 'Ubah kata sandi akun kapan saja; sesi lain akan otomatis keluar saat sandi diganti.' },
+            { label: 'Buffer produksi', text: 'Cadangan porsi di atas estimasi dasar agar tidak cepat kehabisan saat ramai (0% berarti tanpa cadangan; langsung berlaku untuk saran Rencana Produksi berikutnya).' },
+            { label: 'Zona waktu toko', text: 'Menentukan batas pergantian tanggal \'hari ini\' sesuai lokasi operasional (WIB/WITA/WIT) untuk Rekap Harian, Dashboard, dan Rencana Produksi.' },
+            { label: 'Keamanan', text: 'Tautkan akun Google atau ubah kata sandi akun kapan saja; sesi lain akan otomatis keluar saat sandi diganti.' },
           ]"
         />
       </div>
@@ -239,20 +227,9 @@ async function logout() {
                 <Link2 :size="18" class="g-ic" />
                 <div class="g-info">
                   <b>{{ auth.user.google_email }}</b>
-                  <small>Bisa dipakai masuk sekali klik tanpa mengetik kata sandi.</small>
+                  <small>Sudah tertaut — bisa dipakai masuk sekali klik tanpa mengetik kata sandi.</small>
                 </div>
               </div>
-              <button
-                type="button"
-                class="btn btn-ghost danger-text"
-                :disabled="googleBusy || auth.user?.has_password === false"
-                @click="onUnlinkGoogle"
-              >
-                <Unlink :size="16" /> {{ googleBusy ? 'Memproses…' : 'Putuskan tautan Google' }}
-              </button>
-              <small v-if="auth.user?.has_password === false" class="muted">
-                Buat kata sandi di bawah terlebih dahulu sebelum melepas akun Google.
-              </small>
             </template>
             <template v-else>
               <p class="muted small">

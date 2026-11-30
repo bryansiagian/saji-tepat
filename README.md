@@ -26,7 +26,7 @@ Aplikasi **tidak** menyamakan makanan tidak terjual dengan food waste. Jumlah ya
 
 ### Solusi yang ditawarkan
 
-1. **Masuk & daftar fleksibel:** dukung **Google Sign-In**, pendaftaran email + **OTP Gmail**, serta **tautkan / lepas akun Google** di halaman Pengaturan.
+1. **Masuk & daftar fleksibel:** dukung **Google Sign-In**, pendaftaran email + **OTP Gmail**, serta **tautkan akun Google** di halaman Pengaturan.
 2. **Input fleksibel:** impor **Excel (`.xlsx`) & CSV** (template berbahasa Indonesia, pemetaan kolom & pengelompokan kategori otomatis oleh **Gemini 4 Hydrogen**), tabel manual, atau mulai tanpa histori.
 3. **Smart Ledger Scan (P1):** foto/unggah **1–10 halaman** buku catatan (tersedia di Android & Web) → dibaca AI (**Gemini 4 Hydrogen**) → koreksi, konfirmasi menu baru, dan persetujuan pengguna → data tersimpan.
 4. **Rekomendasi produksi transparan:** statistik (`stat-v2`) yang dapat diuji, lengkap dengan alasan bahasa sehari-hari; mode cold-start ketika histori belum cukup.
@@ -107,7 +107,7 @@ Penjual daftar / masuk (Google atau Email + OTP) & lengkapi toko
 
 | Fitur | Prioritas | Status |
 |---|---|---|
-| Autentikasi, Google OAuth, & tautan akun | P0 | ✅ OTP Gmail + **Google Sign-In** + **Tautkan/Putuskan Google** + Buat/Ubah sandi + JWT |
+| Autentikasi, Google OAuth, & tautan akun | P0 | ✅ OTP Gmail + **Google Sign-In** + **Tautkan Google** + Buat/Ubah sandi + JWT |
 | CRUD menu, kategori, & foto | P0 | ✅ Kategori bawaan & kustom, foto profil toko & foto menu di semua halaman, alias, kapasitas |
 | Input manual histori | P0 | ✅ Grid per tanggal (web) dan form per hari (mobile) |
 | Impor Excel (`.xlsx`) & CSV berbantuan AI | P0 | ✅ Template Indonesia (`.xlsx`/`.csv`), AI **Gemini 4 Hydrogen** mapping, auto-kategori, duplikat |
@@ -310,7 +310,7 @@ API + Postgres berjalan dengan Docker Compose di server Ubuntu dan dibuka lewat 
 | POST | `/api/v1/auth/register/otp` | Kirim kode OTP verifikasi email pendaftaran |
 | POST | `/api/v1/auth/register` · `/auth/login` · `/auth/logout` | Akun & sesi (daftar wajib OTP) |
 | POST | `/api/v1/auth/google` | Masuk atau daftar instan menggunakan Google ID Token |
-| POST / DELETE | `/api/v1/auth/google/link` | Tautkan atau putuskan tautan akun Google di Pengaturan |
+| POST | `/api/v1/auth/google/link` | Tautkan akun Google di Pengaturan |
 | POST | `/api/v1/auth/password` | Buat atau ubah kata sandi akun |
 | GET / PATCH | `/api/v1/me` | Pengguna & toko saat ini / ubah nama pemilik |
 | GET / PATCH | `/api/v1/store` | Pengaturan toko (buffer, zona waktu, onboarding) |

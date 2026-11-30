@@ -860,28 +860,33 @@ func TestGoogleAuthAndAccountLinking(t *testing.T) {
 		t.Fatalf("login ulang harus is_new=false: %v", body["is_new"])
 	}
 
-	// 3. Tidak boleh lepas Google sebelum buat kata sandi
+	// 3. Endpoint lepas tautan tidak tersedia lagi (fitur dihapus)
 	code, body = g.do("DELETE", "/api/v1/auth/google/link", nil)
-	expect(t, code, 422, body, "lepas google tanpa sandi harus ditolak")
+	expect(t, code, 404, body, "endpoint lepas google tidak ada")
 
-	// 4. Buat kata sandi awal tanpa current_password -> lalu lepas tautan Google berhasil
+	// 4. Buat kata sandi awal tanpa current_password -> has_password menjadi true & tautan Google tetap ada
 	code, body = g.do("POST", "/api/v1/auth/password", map[string]any{"new_password": "password123"})
 	expect(t, code, 204, body, "buat kata sandi awal")
-	code, body = g.do("DELETE", "/api/v1/auth/google/link", nil)
-	expect(t, code, 200, body, "lepas google setelah punya sandi")
-	if body["has_password"] != true || body["google_email"] != nil {
-		t.Fatalf("status setelah lepas tautan salah: %v", body)
+	code, body = g.do("GET", "/api/v1/me", nil)
+	expect(t, code, 200, body, "cek /me setelah buat sandi")
+	meUser := body["user"].(map[string]any)
+	if meUser["has_password"] != true || meUser["google_email"] != "google.baru@gmail.com" {
+		t.Fatalf("status setelah buat sandi salah: %v", meUser)
 	}
 
-	// 5. Pengguna lama (daftar via OTP email non-Gmail) menautkan akun Google -> lalu login via Google berhasil
+	// 5. Akun yang sudah tertaut tidak bisa menimpa tautan Google-nya; akun lama tanpa Google bisa menautkan akun Google
+	code, body = g.do("POST", "/api/v1/auth/google/link", map[string]any{"id_token": "tok-manual"})
+	expect(t, code, 422, body, "akun sudah tertaut tidak boleh menimpa google")
+
 	legacy := register(t, a.Router, "warung@yahoo.co.id")
 	code, body = legacy.do("POST", "/api/v1/auth/google/link", map[string]any{"id_token": "tok-manual"})
 	expect(t, code, 200, body, "tautkan google akun lama")
 	if body["google_email"] != "pribadi.okto@gmail.com" {
 		t.Fatalf("google_email tertaut salah: %v", body)
 	}
-	// Akun lain tidak boleh menautkan google_sub yang sudah dipakai
-	code, body = g.do("POST", "/api/v1/auth/google/link", map[string]any{"id_token": "tok-manual"})
+	// Akun lain yang belum tertaut tidak boleh menautkan google_sub yang sudah dipakai
+	legacy2 := register(t, a.Router, "warung2@yahoo.co.id")
+	code, body = legacy2.do("POST", "/api/v1/auth/google/link", map[string]any{"id_token": "tok-manual"})
 	expect(t, code, 422, body, "konflik tautan google")
 
 	// Login via Google langsung masuk ke akun warung@yahoo.co.id

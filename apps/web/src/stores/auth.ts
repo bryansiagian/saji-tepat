@@ -59,9 +59,6 @@ export const useAuth = defineStore('auth', {
     async linkGoogle(idToken: string) {
       this.user = await api.post<User>('/api/v1/auth/google/link', { id_token: idToken })
     },
-    async unlinkGoogle() {
-      this.user = await api.del<User>('/api/v1/auth/google/link')
-    },
     async loadMenus() {
       const [r, c] = await Promise.all([
         api.get<{ menus: Menu[] }>('/api/v1/menus'),

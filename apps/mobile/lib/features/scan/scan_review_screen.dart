@@ -124,11 +124,8 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
     );
   }
 
-  /// Baris yang sedang dibuka untuk diedit (baris "perlu dicek" terbuka otomatis).
-  late final Set<int> _open = {
-    for (final r in widget.scan.rows)
-      if (r.needsReview) r.index,
-  };
+  /// Baris yang sedang dibuka untuk diedit (tertutup sampai diketuk).
+  final Set<int> _open = {};
 
   @override
   Widget build(BuildContext context) {
@@ -436,7 +433,7 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
     );
 
     return Container(
-      color: review && r.include ? AppColors.accent50 : null,
+      color: AppColors.surface,
       child: Opacity(
         opacity: r.include ? 1 : 0.55,
         child: Column(
@@ -514,27 +511,56 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                         ),
                       ),
                     ],
-                    if (r.issues.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 40, top: 8),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(review ? Icons.edit_outlined : Icons.info_outline_rounded, size: 13, color: review ? AppColors.accent700 : AppColors.muted),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                [for (final is_ in r.issues) issueLabel[is_] ?? is_].join(' · '),
-                                style: TextStyle(fontSize: 12, color: review ? AppColors.accent700 : AppColors.muted, height: 1.35),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                   ],
                 ),
               ),
             ),
+            if (open && r.issues.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, 2, 16, r.include ? 12 : 16),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface2,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: review ? AppColors.accent100 : AppColors.line),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final (j, is_) in r.issues.indexed) ...[
+                        if (j > 0) const SizedBox(height: 4),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Icon(
+                                review ? Icons.info_outline_rounded : Icons.check_circle_outline_rounded,
+                                size: 14,
+                                color: review ? AppColors.accent700 : AppColors.muted,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                issueLabel[is_] ?? is_,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: review ? AppColors.accent700 : AppColors.ink2,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
             if (open && r.include)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

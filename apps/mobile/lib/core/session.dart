@@ -75,11 +75,6 @@ class Session extends StateNotifier<SessionState> {
     state = state.copyWith(user: User.fromJson(r));
   }
 
-  Future<void> unlinkGoogle() async {
-    final r = await Api.I.delete('/api/v1/auth/google/link');
-    state = state.copyWith(user: User.fromJson(r));
-  }
-
   Future<void> refreshMe() async {
     final me = await Api.I.get('/api/v1/me');
     state = state.copyWith(user: User.fromJson(me['user']), store: Store.fromJson(me['store']));

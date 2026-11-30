@@ -42,7 +42,7 @@ import Logo from '../components/Logo.vue'
       <section>
         <h2>4. Kontrol Akun &amp; Tautan Google</h2>
         <p>
-          Anda dapat menautkan atau memutuskan tautan akun Google kapan saja melalui halaman <b>Pengaturan</b> di aplikasi web maupun Android (selama akun Anda sudah memiliki kata sandi cadangan).
+          Anda dapat menautkan akun Google Anda ke akun SajiTepat melalui halaman <b>Pengaturan</b> di aplikasi web maupun Android.
         </p>
       </section>
 

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sajitepat/core/models.dart';
+import 'package:sajitepat/features/import/import_screen.dart';
+import 'package:sajitepat/features/menus/menus_screen.dart';
 import 'package:sajitepat/features/onboarding/onboarding_screen.dart';
 import 'package:sajitepat/features/scan/scan_review_screen.dart';
 import 'package:sajitepat/widgets/common.dart';
@@ -33,8 +35,16 @@ void main() {
     await tester.pump();
     expect(find.text('Tinjau hasil scan'), findsOneWidget);
     expect(find.textContaining('3 baris terbaca'), findsOneWidget);
-    // Baris "perlu dicek" terbuka otomatis → stepper tampil.
+    // Detail dan penjelasan tertutup sebelum baris diketuk.
+    expect(find.byType(PortionStepper), findsNothing);
+    expect(find.textContaining('Terjual tidak terbaca'), findsNothing);
+    // Ketuk baris untuk membuka detail, penjelasan, dan stepper.
+    await tester.ensureVisible(find.textContaining('Mie grg'));
+    await tester.pump();
+    await tester.tap(find.textContaining('Mie grg'));
+    await tester.pump();
     expect(find.byType(PortionStepper), findsWidgets);
+    expect(find.textContaining('Terjual tidak terbaca'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -900));
     await tester.pump();
     expect(tester.takeException(), isNull);
@@ -83,5 +93,35 @@ void main() {
     await tester.enterText(find.byType(TextField), '');
     await tester.pump();
     expect(v, isNull);
+  });
+
+  testWidgets('Tombol Tambah di layar Menu memunculkan opsi Tambah menu & Tambah kategori', (tester) async {
+    tester.view.physicalSize = const Size(360 * 3, 800 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: MenusScreen())));
+    await tester.pump();
+    await tester.tap(find.text('Tambah'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tambah menu'), findsOneWidget);
+    expect(find.text('Tambah kategori'), findsOneWidget);
+    await tester.tap(find.text('Tambah kategori'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kelola kategori'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Impor Excel/CSV tidak menampilkan contoh file di layar utama dan memindahkannya ke ikon tanda tanya', (tester) async {
+    tester.view.physicalSize = const Size(360 * 3, 800 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: ImportScreen())));
+    await tester.pump();
+    expect(find.text('Contoh isi file'), findsNothing);
+    await tester.tap(find.byType(HelpTipButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Panduan Impor Excel / CSV'), findsOneWidget);
+    expect(find.text('Contoh isi file'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

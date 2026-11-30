@@ -267,6 +267,14 @@ func (s *Service) LinkGoogle(c *gin.Context) {
 
 	var u User
 	err = pgx.BeginFunc(c, s.Pool, func(tx pgx.Tx) error {
+		var alreadyLinked bool
+		if err := tx.QueryRow(c, `SELECT google_sub IS NOT NULL FROM users WHERE id=$1`, t.UserID).Scan(&alreadyLinked); err != nil {
+			return err
+		}
+		if alreadyLinked {
+			return httpx.Validation("Akun SajiTepat ini sudah tertaut dengan akun Google.",
+				map[string]string{"google": "Akun ini sudah tertaut dengan akun Google."})
+		}
 		var ownerID string
 		err := tx.QueryRow(c, `SELECT id FROM users WHERE google_sub=$1 AND id<>$2`, gc.Sub, t.UserID).Scan(&ownerID)
 		if err == nil {
@@ -288,41 +296,6 @@ func (s *Service) LinkGoogle(c *gin.Context) {
 			httpx.Fail(c, httpx.Validation("Akun Google ini sudah tertaut ke akun SajiTepat lain.", map[string]string{"google": "Akun Google sudah dipakai akun lain."}))
 			return
 		}
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, u)
-}
-
-// UnlinkGoogle melepas tautan akun Google, hanya diizinkan bila pengguna sudah memiliki kata sandi.
-func (s *Service) UnlinkGoogle(c *gin.Context) {
-	t := tenant.From(c)
-	var hasPass bool
-	var hasGoogle bool
-	if err := s.Pool.QueryRow(c, `SELECT password_hash IS NOT NULL, google_sub IS NOT NULL FROM users WHERE id=$1`, t.UserID).
-		Scan(&hasPass, &hasGoogle); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	if hasGoogle && !hasPass {
-		httpx.Fail(c, httpx.Validation(
-			"Buat kata sandi terlebih dahulu sebelum melepas akun Google agar Anda tetap bisa masuk.",
-			map[string]string{"google": "Buat kata sandi terlebih dahulu sebelum melepas akun Google."},
-		))
-		return
-	}
-	var u User
-	err := pgx.BeginFunc(c, s.Pool, func(tx pgx.Tx) error {
-		row := tx.QueryRow(c, `UPDATE users SET google_sub=NULL, google_email=NULL WHERE id=$1 RETURNING `+userCols, t.UserID)
-		if err := scanUser(row, &u); err != nil {
-			return err
-		}
-		if hasGoogle {
-			return audit.Log(c, tx, t.StoreID, t.UserID, "auth.google_unlinked", nil)
-		}
-		return nil
-	})
-	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}

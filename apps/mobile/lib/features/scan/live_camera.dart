@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
+import '../../widgets/common.dart';
 
 /// Kamera live di dalam kotak bidik layar Scan. Panggil [LiveCameraState.capture] lewat GlobalKey
 /// untuk memotret. Kamera dilepas saat aplikasi ke latar belakang dan dinyalakan lagi saat kembali.
@@ -80,7 +81,11 @@ class LiveCameraState extends State<LiveCamera> with WidgetsBindingObserver {
     });
     HapticFeedback.mediumImpact();
     try {
-      return await c.takePicture();
+      final shot = await c.takePicture();
+      if (_torch) {
+        await c.setFlashMode(FlashMode.torch).catchError((_) {});
+      }
+      return shot;
     } on CameraException {
       return null;
     } finally {
@@ -98,9 +103,9 @@ class LiveCameraState extends State<LiveCamera> with WidgetsBindingObserver {
     if (c == null) return;
     try {
       await c.setFlashMode(_torch ? FlashMode.off : FlashMode.torch);
-      setState(() => _torch = !_torch);
+      if (mounted) setState(() => _torch = !_torch);
     } on CameraException {
-      // perangkat tanpa lampu kilat: abaikan
+      if (mounted) showSnack(context, 'Lampu senter tidak tersedia di kamera ini.', error: true);
     }
   }
 
@@ -140,15 +145,16 @@ class LiveCameraState extends State<LiveCamera> with WidgetsBindingObserver {
         color: dark ? Colors.black : AppColors.surface,
         child: Stack(fit: StackFit.expand, children: [
           body,
-          IgnorePointer(child: Padding(padding: const EdgeInsets.all(22), child: CustomPaint(painter: _Corners(dark ? Colors.white : AppColors.accent)))),
+          IgnorePointer(child: Padding(padding: const EdgeInsets.fromLTRB(22, 60, 22, 52), child: CustomPaint(painter: _Corners(dark ? Colors.white : AppColors.accent)))),
           if (widget.badge != null && dark)
             Positioned(
               left: 14,
               top: 14,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                constraints: const BoxConstraints(minWidth: 28),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(99)),
-                child: Text(widget.badge!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                child: Text(widget.badge!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
               ),
             ),
           if (ready)

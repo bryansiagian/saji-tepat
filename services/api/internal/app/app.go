@@ -127,7 +127,6 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 	p.POST("/auth/logout", authSvc.Logout)
 	p.POST("/auth/password", authSvc.ChangePassword)
 	p.POST("/auth/google/link", authSvc.LinkGoogle)
-	p.DELETE("/auth/google/link", authSvc.UnlinkGoogle)
 	p.GET("/me", authSvc.Me)
 	p.PATCH("/me", authSvc.UpdateMe)
 

@@ -67,7 +67,7 @@
 ## 5. Ruang lingkup: prioritas yang tidak ambigu
 
 ### P0 — wajib untuk submission
-- Autentikasi penjual (email + kata sandi dengan verifikasi OTP Gmail, **Masuk/Daftar dengan Google**, serta **Tautkan/Putuskan akun Google** di Pengaturan) dan isolasi data antar toko.
+- Autentikasi penjual (email + kata sandi dengan verifikasi OTP Gmail, **Masuk/Daftar dengan Google**, serta **Tautkan akun Google** di Pengaturan) dan isolasi data antar toko.
 - CRUD menu lengkap dengan **kategori menu** (bawaan *Makanan* & *Minuman*, dapat ditambah/ubah/hapus/urutkan), **foto menu & foto profil toko**, harga opsional, dan biaya bahan per porsi opsional.
 - Input histori **manual** berbentuk tabel dan impor **Excel (`.xlsx`) / CSV** dengan template berbahasa Indonesia, pemetaan kolom otomatis berbantuan AI (**Gemini 4 Hydrogen**), preview, validasi per baris, pembuatan menu/kategori baru otomatis saat disetujui, serta deteksi duplikat.
 - Input rekap harian `produced`, `sold`, `wasted`, `stockout` (*stok habis di hari itu*), hari libur (`is_closed`), dan catatan (angka yang tidak diketahui boleh `null`).
@@ -129,7 +129,7 @@
 
 | ID | Requirement | Prioritas | Acceptance criteria |
 |---|---|---|---|
-| FR-01 | Registrasi, login, tautan Google, logout | P0 | OTP Gmail, Google OAuth, tautkan/lepas Google di Pengaturan, buat/ubah sandi, isolasi tenant |
+| FR-01 | Registrasi, login, tautan Google, logout | P0 | OTP Gmail, Google OAuth, tautkan Google di Pengaturan, buat/ubah sandi, isolasi tenant |
 | FR-02 | CRUD menu, kategori, & foto | P0 | Kategori bawaan & kustom, foto menu/toko, alias catatan; tidak dapat membaca/mengubah toko lain |
 | FR-03 | Manual history grid | P0 | Input banyak hari; tanggal kosong dan negatif ditolak sesuai aturan; `null` didukung |
 | FR-04 | Impor Excel / CSV & AI mapping | P0 | Dukung `.xlsx` & `.csv`, template Indonesia, AI **Gemini 4 Hydrogen** mapping, preview, duplikat, auto-menu |
@@ -277,7 +277,7 @@ Catatan: `sold` adalah agregat harian per menu; tidak ada tabel pesanan pelangga
 | Method | Endpoint | Kegunaan |
 |---|---|---|
 | POST | `/api/v1/auth/register/otp` · `/auth/register` · `/auth/login` · `/auth/logout` | Daftar (OTP), masuk, keluar |
-| POST / DELETE | `/api/v1/auth/google` · `/auth/google/link` | Masuk/daftar Google & tautkan/lepas akun |
+| POST | `/api/v1/auth/google` · `/auth/google/link` | Masuk/daftar Google & tautkan akun |
 | POST | `/api/v1/auth/password` · `GET/PATCH /api/v1/me` | Buat/ubah sandi & profil pemilik |
 | GET/PATCH/PUT/DELETE | `/api/v1/store` · `/api/v1/store/photo` | Pengaturan & foto profil toko |
 | GET/POST/PATCH/DELETE | `/api/v1/menus` · `/menus/:id/photo` · `/menus/:id/aliases` | Menu, foto menu, & alias |
