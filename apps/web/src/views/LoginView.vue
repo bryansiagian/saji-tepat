@@ -11,7 +11,9 @@ import { ApiError, errMsg } from '../api/client'
 const auth = useAuth()
 const router = useRouter()
 const route = useRoute()
-const email = ref('')
+const email = ref(typeof route.query.email === 'string' ? route.query.email : '')
+/** Datang dari halaman atur ulang kata sandi yang berhasil. */
+const resetDone = route.query.reset === '1'
 const password = ref('')
 const error = ref('')
 const loading = ref(false)
@@ -58,6 +60,8 @@ async function onGoogle(idToken: string) {
     <span class="eyebrow">Selamat datang kembali</span>
     <h1>Masuk ke tokomu</h1>
     <p class="sub">Lanjutkan merencanakan porsi hari ini.</p>
+
+    <div v-if="resetDone" class="alert ok" role="status">Kata sandi berhasil diubah. Silakan masuk dengan kata sandi baru.</div>
 
     <form class="form" novalidate @submit.prevent="submit">
       <div class="field">

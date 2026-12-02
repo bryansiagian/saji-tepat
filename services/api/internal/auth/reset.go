@@ -72,8 +72,8 @@ func (s *Service) VerifyResetOTP(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"valid": true})
 }
 
-// ResetPassword mengganti kata sandi memakai kode OTP dari email. Semua sesi lama dicabut,
-// lalu pengguna langsung masuk dengan sesi baru.
+// ResetPassword mengganti kata sandi memakai kode OTP dari email. Semua sesi lama dicabut;
+// pengguna TIDAK langsung masuk, melainkan diarahkan ke halaman Masuk dengan kata sandi baru.
 func (s *Service) ResetPassword(c *gin.Context) {
 	var req resetReq
 	if err := httpx.BindJSON(c, &req); err != nil {
@@ -140,10 +140,5 @@ func (s *Service) ResetPassword(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	resp, err := s.issue(c, u, st)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, resp)
+	c.JSON(http.StatusOK, gin.H{"ok": true, "email": u.Email})
 }

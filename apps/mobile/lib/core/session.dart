@@ -77,9 +77,9 @@ class Session extends StateNotifier<SessionState> {
   Future<void> verifyResetOtp(String email, String otp) async =>
       Api.I.post('/api/v1/auth/password/forgot/verify', {'email': email, 'otp': otp});
 
-  /// Ganti kata sandi memakai kode OTP, lalu langsung masuk.
-  Future<void> resetPassword(String email, String otp, String newPassword) async => _apply(await Api.I.post(
-      '/api/v1/auth/password/reset', {'email': email, 'otp': otp, 'new_password': newPassword}));
+  /// Ganti kata sandi memakai kode OTP. Tidak langsung masuk: pengguna masuk ulang di halaman Masuk.
+  Future<void> resetPassword(String email, String otp, String newPassword) async =>
+      Api.I.post('/api/v1/auth/password/reset', {'email': email, 'otp': otp, 'new_password': newPassword});
 
   Future<void> loginWithGoogle(String idToken, {String storeName = ''}) async => _apply(await Api.I.post(
       '/api/v1/auth/google', {'id_token': idToken, 'store_name': storeName, 'timezone': 'Asia/Jakarta'}));

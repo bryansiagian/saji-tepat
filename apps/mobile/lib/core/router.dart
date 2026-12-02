@@ -42,7 +42,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/splash', pageBuilder: (_, s) => _fade(s, const SplashScreen())),
-      GoRoute(path: '/masuk', pageBuilder: (_, s) => _fade(s, const LoginScreen())),
+      GoRoute(path: '/masuk', pageBuilder: (_, s) => _fade(s, LoginScreen(initialEmail: s.uri.queryParameters['email'] ?? ''))),
       GoRoute(path: '/daftar', builder: (_, _) => const RegisterScreen()),
       GoRoute(path: '/lupa-sandi', builder: (_, s) => ForgotPasswordScreen(initialEmail: s.uri.queryParameters['email'] ?? '')),
       GoRoute(path: '/mulai', builder: (_, _) => const OnboardingScreen()),

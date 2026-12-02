@@ -314,7 +314,7 @@ API + Postgres berjalan dengan Docker Compose di server Ubuntu dan dibuka lewat 
 | POST | `/api/v1/auth/password` | Buat atau ubah kata sandi akun |
 | POST | `/api/v1/auth/password/forgot` | Lupa kata sandi: kirim kode OTP ke email terdaftar |
 | POST | `/api/v1/auth/password/forgot/verify` | Cek kode OTP reset sebelum mengisi kata sandi baru |
-| POST | `/api/v1/auth/password/reset` | Ganti kata sandi dengan OTP, cabut semua sesi lama, lalu masuk otomatis |
+| POST | `/api/v1/auth/password/reset` | Ganti kata sandi dengan OTP, cabut semua sesi lama, lalu pengguna diarahkan ke halaman Masuk |
 | GET / PATCH | `/api/v1/me` | Pengguna & toko saat ini / ubah nama pemilik |
 | GET / PATCH | `/api/v1/store` | Pengaturan toko (buffer, zona waktu, onboarding) |
 | PUT / DELETE | `/api/v1/store/photo` | Unggah / hapus foto profil toko |

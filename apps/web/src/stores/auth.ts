@@ -47,9 +47,9 @@ export const useAuth = defineStore('auth', {
       this.categories = []
     },
     /** Lupa kata sandi: ganti sandi memakai kode OTP dari email, lalu langsung masuk. */
+    /** Ganti kata sandi lewat OTP. Tidak langsung masuk: pengguna diarahkan ke halaman Masuk. */
     async resetPassword(payload: { email: string; otp: string; new_password: string }) {
-      this.applyAuth(await api.post<AuthResponse>('/api/v1/auth/password/reset', payload))
-      await this.loadMenus()
+      await api.post('/api/v1/auth/password/reset', payload)
     },
     async loginWithGoogle(idToken: string, storeName?: string) {
       const res = await api.post<AuthResponse>('/api/v1/auth/google', {

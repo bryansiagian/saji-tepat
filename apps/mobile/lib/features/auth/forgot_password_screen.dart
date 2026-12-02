@@ -8,11 +8,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/api.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
-import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
 import 'login_screen.dart';
 
-/// Lupa kata sandi, 3 langkah: email → kode OTP dari email → kata sandi baru (lalu langsung masuk).
+/// Lupa kata sandi, 3 langkah: email → kode OTP dari email → kata sandi baru (lalu kembali ke halaman Masuk).
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   final String initialEmail;
   const ForgotPasswordScreen({super.key, this.initialEmail = ''});
@@ -20,43 +19,7 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
   ConsumerState<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
-/// Satu panduan per langkah: email → kode → kata sandi baru.
-final _tours = {1: Tour('lupa_email'), 2: Tour('lupa_kode'), 3: Tour('lupa_sandi')};
-const _tourSteps = {
-  1: [
-    TourStep('email', 'Email akun', 'Masukkan email yang terdaftar di SajiTepat.'),
-    TourStep('kirim', 'Kirim kode', 'Kode OTP 6 digit dikirim ke email itu.'),
-    TourStep('masuk', 'Ingat kata sandi?', 'Kembali ke halaman Masuk.'),
-  ],
-  2: [
-    TourStep('kode', 'Kode dari email', 'Ketik 6 digit kode. Cek folder Spam atau Promosi kalau belum masuk.'),
-    TourStep('verifikasi', 'Verifikasi', 'Periksa kode, lalu lanjut membuat kata sandi baru.'),
-    TourStep('ulang', 'Kirim ulang', 'Minta kode baru setelah hitungan mundur selesai.'),
-    TourStep('kembali', 'Ubah email', 'Kembali kalau email yang dimasukkan salah.'),
-  ],
-  3: [
-    TourStep('sandi', 'Kata sandi baru', 'Minimal 8 karakter.'),
-    TourStep('ulangi', 'Ulangi kata sandi', 'Ketik sekali lagi supaya tidak salah.'),
-    TourStep('simpan', 'Simpan & masuk', 'Kata sandi diganti, perangkat lain dikeluarkan, lalu kamu langsung masuk.'),
-  ],
-};
-
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
-  Tour get _tour => _tours[_step]!;
-
-  /// Tampilkan panduan langkah yang sedang aktif (sekali saja per langkah).
-  void _autoTour() {
-    final step = _step;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _tours[step]!.autoStart(context, _tourSteps[step]!, stillValid: () => _step == step);
-    });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _autoTour();
-  }
   late final _email = TextEditingController(text: widget.initialEmail);
   final _otp = TextEditingController();
   final _pw = TextEditingController();
@@ -136,14 +99,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         _step = 2;
       });
       _startCooldown(wait);
-      _autoTour();
     });
   }
 
   Future<void> _verifyOtp() => _run(() async {
     await ref.read(sessionProvider.notifier).verifyResetOtp(_sentTo, _otp.text.trim());
     setState(() => _step = 3);
-    _autoTour();
   });
 
   Future<void> _submit() async {
@@ -155,8 +116,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       setState(() => _f = {'confirm': 'Konfirmasi kata sandi tidak sama.'});
       return;
     }
-    // Berhasil → sesi baru aktif dan router otomatis membawa ke beranda.
-    await _run(() => ref.read(sessionProvider.notifier).resetPassword(_sentTo, _otp.text.trim(), _pw.text));
+    // Berhasil → kembali ke halaman Masuk (email sudah terisi), pengguna masuk dengan kata sandi baru.
+    await _run(() async {
+      await ref.read(sessionProvider.notifier).resetPassword(_sentTo, _otp.text.trim(), _pw.text);
+      if (!mounted) return;
+      showSnack(context, 'Kata sandi berhasil diubah. Silakan masuk dengan kata sandi baru.');
+      context.go(Uri(path: '/masuk', queryParameters: {'email': _sentTo}).toString());
+    });
   }
 
   void _back() => setState(() {
@@ -188,7 +154,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       const SizedBox(height: 20),
       const FieldLabel('Email'),
       TextField(
-        key: _tours[1]!.key('email'),
         controller: _email,
         keyboardType: TextInputType.emailAddress,
         autocorrect: false,
@@ -202,7 +167,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       ),
       _errorBox(),
       const SizedBox(height: 20),
-      FilledButton(key: _tours[1]!.key('kirim'), onPressed: _busy ? null : _sendOtp, child: _busyOr('Kirim kode OTP', 'Mengirim kode…')),
+      FilledButton(onPressed: _busy ? null : _sendOtp, child: _busyOr('Kirim kode OTP', 'Mengirim kode…')),
     ],
   );
 
@@ -223,7 +188,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       ),
       const SizedBox(height: 20),
       TextField(
-        key: _tours[2]!.key('kode'),
         controller: _otp,
         autofocus: true,
         keyboardType: TextInputType.number,
@@ -243,7 +207,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       _errorBox(),
       const SizedBox(height: 20),
       FilledButton(
-        key: _tours[2]!.key('verifikasi'),
         onPressed: _busy || _otp.text.length != 6 ? null : _verifyOtp,
         child: _busyOr('Verifikasi kode', 'Memeriksa…'),
       ),
@@ -253,7 +216,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         children: [
           const Text('Tidak menerima kode?', style: TextStyle(color: AppColors.muted)),
           TextButton(
-            key: _tours[2]!.key('ulang'),
             onPressed: _cooldown > 0 || _busy ? null : _sendOtp,
             child: Text(
               _cooldown > 0 ? 'Kirim ulang ($_cooldown dtk)' : 'Kirim ulang',
@@ -285,7 +247,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         TextSpan(
           style: const TextStyle(color: AppColors.muted, height: 1.4),
           children: [
-            const TextSpan(text: 'Kode terverifikasi. Setelah disimpan, semua perangkat lain akan dikeluarkan dari akun '),
+            const TextSpan(text: 'Kode terverifikasi. Setelah disimpan, semua perangkat akan dikeluarkan dan kamu masuk lagi dengan kata sandi baru untuk akun '),
             TextSpan(text: _sentTo, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
             const TextSpan(text: '.'),
           ],
@@ -294,7 +256,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       const SizedBox(height: 20),
       const FieldLabel('Kata sandi baru'),
       TextField(
-        key: _tours[3]!.key('sandi'),
         controller: _pw,
         obscureText: _hidePw,
         autofillHints: const [AutofillHints.newPassword],
@@ -303,7 +264,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       const SizedBox(height: 14),
       const FieldLabel('Ulangi kata sandi baru'),
       TextField(
-        key: _tours[3]!.key('ulangi'),
         controller: _pw2,
         obscureText: _hidePw,
         autofillHints: const [AutofillHints.newPassword],
@@ -312,7 +272,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       ),
       _errorBox(),
       const SizedBox(height: 20),
-      FilledButton(key: _tours[3]!.key('simpan'), onPressed: _busy ? null : _submit, child: _busyOr('Simpan & masuk', 'Menyimpan…')),
+      FilledButton(onPressed: _busy ? null : _submit, child: _busyOr('Simpan kata sandi', 'Menyimpan…')),
     ],
   );
 
@@ -327,15 +287,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       child: AuthScaffold(
         title: 'Atur ulang\nkata sandi',
         subtitle: 'Verifikasi lewat kode OTP di email, lalu buat kata sandi baru.',
-        help: HelpTipButton(
-          onTour: () => _tour.start(context, _tourSteps[_step]!),
-          title: 'Atur ulang kata sandi',
-          items: const [
-            HelpItem(label: '1. Email', text: 'Masukkan email akunmu, kode dikirim ke sana.'),
-            HelpItem(label: '2. Kode', text: 'Ketik 6 digit kode dari email (berlaku 10 menit).'),
-            HelpItem(label: '3. Kata sandi baru', text: 'Buat kata sandi baru, lalu langsung masuk.'),
-          ],
-        ),
         child: AutofillGroup(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -344,7 +295,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
-                    key: _tours[2]!.key('kembali'),
                     onPressed: _busy ? null : _back,
                     icon: const Icon(Icons.arrow_back_rounded, size: 18),
                     label: Text(_step == 2 ? 'Ubah email' : 'Kembali'),
@@ -362,7 +312,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 children: [
                   const Text('Ingat kata sandimu?', style: TextStyle(color: AppColors.muted)),
                   TextButton(
-                    key: _tours[1]!.key('masuk'),
                     onPressed: () => context.canPop() ? context.pop() : context.go('/masuk'),
                     child: const Text('Masuk', style: TextStyle(fontWeight: FontWeight.w800)),
                   ),

@@ -103,11 +103,7 @@ async function submit() {
       otp: form.otp.trim(),
       new_password: form.password,
     });
-    router.push(
-      auth.store && !auth.store.onboarding_done
-        ? { name: "onboarding" }
-        : { name: "dashboard" },
-    );
+    router.push({ name: "login", query: { email: sentTo.value, reset: "1" } });
   } catch (e) {
     fail(e);
   } finally {
@@ -213,8 +209,8 @@ function back() {
     <template v-else>
       <h1>Buat kata sandi baru</h1>
       <p class="muted sub">
-        Kode terverifikasi. Setelah disimpan, semua perangkat lain akan
-        dikeluarkan dari akun <b>{{ sentTo }}</b>.
+        Kode terverifikasi. Setelah disimpan, semua perangkat akan dikeluarkan
+        dan kamu masuk lagi dengan kata sandi baru untuk akun <b>{{ sentTo }}</b>.
       </p>
       <form class="stack" novalidate @submit.prevent="submit">
         <div class="field">
@@ -243,7 +239,7 @@ function back() {
         <div v-if="error" class="alert danger" role="alert">{{ error }}</div>
         <button class="btn btn-primary btn-block" :disabled="loading">
           <KeyRound :size="18" />
-          {{ loading ? "Menyimpan…" : "Simpan & masuk" }}
+          {{ loading ? "Menyimpan…" : "Simpan kata sandi" }}
         </button>
       </form>
     </template>

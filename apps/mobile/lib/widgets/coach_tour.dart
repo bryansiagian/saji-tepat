@@ -140,22 +140,15 @@ class _TourView extends StatefulWidget {
   State<_TourView> createState() => _TourViewState();
 }
 
-class _TourViewState extends State<_TourView> with SingleTickerProviderStateMixin {
+class _TourViewState extends State<_TourView> {
   int _i = 0;
   Rect? _rect;
   bool _busy = false;
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _go(0));
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
   }
 
   /// Gulirkan bagian ke layar lalu ukur posisinya.
@@ -248,37 +241,15 @@ class _TourViewState extends State<_TourView> with SingleTickerProviderStateMixi
                         ),
                       ),
                     ),
-                    // Cincin berdenyut di sekeliling bagian yang disorot.
+                    // Garis putih tipis di sekeliling bagian yang disorot (tanpa animasi).
                     Positioned.fromRect(
                       rect: h,
                       child: IgnorePointer(
-                        child: AnimatedBuilder(
-                          animation: _pulse,
-                          builder: (_, _) {
-                            final t = _pulse.value;
-                            return Stack(clipBehavior: Clip.none, children: [
-                              Positioned.fill(
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(radius),
-                                    border: Border.all(color: Colors.white, width: 2.5),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                left: -10 * t,
-                                top: -10 * t,
-                                right: -10 * t,
-                                bottom: -10 * t,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(radius + 10 * t),
-                                    border: Border.all(color: AppColors.accent.withValues(alpha: (1 - t) * 0.9), width: 3),
-                                  ),
-                                ),
-                              ),
-                            ]);
-                          },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(radius),
+                            border: Border.all(color: Colors.white, width: 2.5),
+                          ),
                         ),
                       ),
                     ),

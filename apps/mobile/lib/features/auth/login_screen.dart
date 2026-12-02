@@ -13,10 +13,7 @@ import '../../widgets/common.dart';
 class AuthScaffold extends StatelessWidget {
   final String title, subtitle;
   final Widget child;
-
-  /// Tombol bantuan (?) di pojok kanan atas, sejajar logo.
-  final Widget? help;
-  const AuthScaffold({super.key, required this.title, required this.subtitle, required this.child, this.help});
+  const AuthScaffold({super.key, required this.title, required this.subtitle, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -60,14 +57,10 @@ class AuthScaffold extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(children: [
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 7),
-                                  child: Logo(size: 34, light: true),
-                                ),
-                                const Spacer(),
-                                ?help,
-                              ]),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 7),
+                                child: Logo(size: 34, light: true),
+                              ),
                               const SizedBox(height: 26),
                               Padding(
                                 padding: const EdgeInsets.only(right: 56),
@@ -123,13 +116,15 @@ class FieldLabel extends StatelessWidget {
 }
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  /// Diisi otomatis, mis. setelah berhasil atur ulang kata sandi.
+  final String initialEmail;
+  const LoginScreen({super.key, this.initialEmail = ''});
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _email = TextEditingController();
+  late final _email = TextEditingController(text: widget.initialEmail);
   final _pw = TextEditingController();
   bool _busy = false, _hide = true;
   String? _error;
