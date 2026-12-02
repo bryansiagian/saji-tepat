@@ -199,25 +199,67 @@ func (s *Service) mailer() mailer.Sender {
 	return s.Mailer
 }
 
+// noAutoLink menyisipkan karakter lebar-nol agar Gmail tidak mengubah alamat email
+// di badan pesan menjadi tautan biru bergaris bawah.
+func noAutoLink(email string) string {
+	e := html.EscapeString(email)
+	e = strings.ReplaceAll(e, "@", "&#8203;@&#8203;")
+	return strings.ReplaceAll(e, ".", "&#8203;.")
+}
+
 func otpMessage(email, purpose, code string, ttl time.Duration) mailer.Message {
 	mins := int(ttl.Minutes())
-	intro := "Halo, gunakan kode berikut untuk memverifikasi email"
-	ignore := "Jika kamu tidak merasa mendaftar di SajiTepat, abaikan email ini."
-	subject := "Kode verifikasi SajiTepat: "
+	title := "Verifikasi email kamu"
+	intro := "Terima kasih sudah mendaftar di SajiTepat. Masukkan kode berikut di aplikasi untuk memverifikasi email"
+	ignore := "Tidak merasa mendaftar di SajiTepat? Abaikan saja email ini, akun tidak akan dibuat."
+	subject := "Kode verifikasi SajiTepat"
 	if purpose == otpPurposeReset {
-		intro = "Halo, ada permintaan mengatur ulang kata sandi untuk akun"
-		ignore = "Jika kamu tidak meminta reset kata sandi, abaikan email ini. Kata sandimu tidak berubah."
-		subject = "Kode reset kata sandi SajiTepat: "
+		title = "Atur ulang kata sandi"
+		intro = "Ada permintaan untuk mengatur ulang kata sandi akun"
+		ignore = "Tidak meminta atur ulang kata sandi? Abaikan saja email ini. Kata sandimu tetap aman dan tidak berubah."
+		subject = "Kode atur ulang kata sandi SajiTepat"
 	}
-	text := fmt.Sprintf("%s %s.\n\nKode kamu: %s\n\nKode berlaku %d menit. Jangan berikan kode ini kepada siapa pun.\n%s",
-		intro, email, code, mins, ignore)
-	htmlBody := fmt.Sprintf(`<!doctype html><html><body style="margin:0;background:#f6f3ec;font-family:Arial,Helvetica,sans-serif;color:#1d2a22">
-<table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%%" style="max-width:460px;background:#ffffff;border-radius:16px;padding:32px" cellpadding="0" cellspacing="0">
-<tr><td style="font-size:22px;font-weight:700"><span style="color:#0f5135">Saji</span><span style="color:#e8743b">Tepat</span></td></tr>
-<tr><td style="padding-top:20px;font-size:15px;line-height:1.5">%s <b>%s</b>. Gunakan kode berikut:</td></tr>
-<tr><td align="center" style="padding:24px 0"><div style="display:inline-block;font-size:34px;font-weight:800;letter-spacing:10px;color:#0f5135;background:#e8f3ec;border-radius:12px;padding:14px 22px">%s</div></td></tr>
-<tr><td style="font-size:13px;line-height:1.5;color:#5b6b61">Kode berlaku %d menit. Jangan berikan kode ini kepada siapa pun, termasuk yang mengaku dari SajiTepat.<br><br>%s</td></tr>
-</table></td></tr></table></body></html>`, intro, html.EscapeString(email), code, mins, html.EscapeString(ignore))
-	return mailer.Message{To: email, Subject: subject + code, Text: text, HTML: htmlBody}
+	// Kode tetap tampil di pratinjau kotak masuk (preheader), tidak perlu ditaruh di judul.
+	preheader := fmt.Sprintf("Kode kamu %s, berlaku %d menit.", code, mins)
+
+	text := fmt.Sprintf("SajiTepat - %s\n\n%s %s.\n\nKode kamu: %s\n\nKode berlaku %d menit. Jangan berikan kode ini kepada siapa pun, termasuk yang mengaku dari SajiTepat.\n\n%s\n\n--\nEmail ini dikirim otomatis oleh SajiTepat. Mohon tidak membalas email ini.",
+		title, intro, email, code, mins, ignore)
+
+	htmlBody := fmt.Sprintf(`<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>%[1]s</title></head>
+<body style="margin:0;padding:0;background:#f6f3ec;font-family:Arial,Helvetica,sans-serif;color:#1d2a22;-webkit-text-size-adjust:100%%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f6f3ec">%[2]s</div>
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#f6f3ec"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="max-width:480px">
+<tr><td style="padding:0 4px 16px;font-size:22px;font-weight:700;letter-spacing:-0.3px"><span style="color:#0f5135">Saji</span><span style="color:#e8743b">Tepat</span></td></tr>
+<tr><td style="background:#ffffff;border:1px solid #e7e1d4;border-radius:18px;overflow:hidden">
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
+<tr><td style="height:6px;background:#0f5135;font-size:0;line-height:0">&nbsp;</td></tr>
+<tr><td style="padding:30px 32px 0">
+<h1 style="margin:0;font-size:22px;line-height:1.3;color:#1d2a22">%[1]s</h1>
+<p style="margin:12px 0 0;font-size:15px;line-height:1.6;color:#3d4a42">%[3]s <b style="color:#1d2a22">%[4]s</b>.</p>
+</td></tr>
+<tr><td align="center" style="padding:24px 32px">
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#eef6f1;border:1px solid #cfe5d8;border-radius:14px"><tr><td align="center" style="padding:18px 12px">
+<div style="font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#4f6b5a">Kode kamu</div>
+<div style="padding-top:8px;font-family:'Courier New',Courier,monospace;font-size:36px;font-weight:700;letter-spacing:12px;padding-left:12px;color:#0f5135">%[5]s</div>
+<div style="padding-top:8px;font-size:13px;color:#4f6b5a">Berlaku %[6]d menit</div>
+</td></tr></table>
+</td></tr>
+<tr><td style="padding:0 32px">
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#fff6ec;border-radius:12px"><tr><td style="padding:14px 16px;font-size:13px;line-height:1.55;color:#7a4a1f">
+<b>Jaga kerahasiaan kode ini.</b> Jangan berikan kepada siapa pun, termasuk yang mengaku dari SajiTepat.
+</td></tr></table>
+</td></tr>
+<tr><td style="padding:18px 32px 30px;font-size:13px;line-height:1.6;color:#5b6b61">%[7]s</td></tr>
+</table>
+</td></tr>
+<tr><td align="center" style="padding:20px 16px 0;font-size:12px;line-height:1.6;color:#8a948d">
+Masak secukupnya, laku semuanya.<br>Email ini dikirim otomatis oleh SajiTepat. Mohon tidak membalas email ini.
+</td></tr>
+</table>
+</td></tr></table>
+</body></html>`,
+		html.EscapeString(title), html.EscapeString(preheader), html.EscapeString(intro), noAutoLink(email), code, mins, html.EscapeString(ignore))
+	return mailer.Message{To: email, Subject: subject, Text: text, HTML: htmlBody}
 }

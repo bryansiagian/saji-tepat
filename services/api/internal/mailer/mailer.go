@@ -3,11 +3,13 @@ package mailer
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
-	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"mime"
+	"mime/quotedprintable"
 	"net"
 	"net/mail"
 	"net/smtp"
@@ -102,27 +104,43 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	return c.Quit()
 }
 
-// build menyusun pesan MIME multipart/alternative (teks + HTML).
+// randID menghasilkan token acak heksadesimal untuk Message-ID & batas MIME.
+func randID() string {
+	var b [12]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
+// build menyusun pesan MIME multipart/alternative (teks + HTML) dengan header lengkap
+// (Message-ID, Date, Auto-Submitted) agar tidak dicurigai filter spam.
 func build(from, fromName string, m Message) []byte {
-	boundary := fmt.Sprintf("sajitepat-%d", time.Now().UnixNano())
+	id := randID()
+	boundary := "sajitepat-" + id
+	domain := "sajitepat.local"
+	if i := strings.LastIndexByte(from, '@'); i >= 0 {
+		domain = from[i+1:]
+	}
 	var b strings.Builder
 	sender := (&mail.Address{Name: fromName, Address: from}).String()
 	b.WriteString("From: " + sender + "\r\n")
 	b.WriteString("To: " + m.To + "\r\n")
 	b.WriteString("Subject: " + mime.QEncoding.Encode("utf-8", m.Subject) + "\r\n")
 	b.WriteString("Date: " + time.Now().Format(time.RFC1123Z) + "\r\n")
+	b.WriteString("Message-ID: <" + id + "@" + domain + ">\r\n")
+	// Menandai email transaksional otomatis (bukan promosi) dan mencegah balasan otomatis.
+	b.WriteString("Auto-Submitted: auto-generated\r\n")
+	b.WriteString("X-Auto-Response-Suppress: All\r\n")
 	b.WriteString("MIME-Version: 1.0\r\n")
 	b.WriteString(`Content-Type: multipart/alternative; boundary="` + boundary + `"` + "\r\n\r\n")
 	part := func(ctype, body string) {
 		b.WriteString("--" + boundary + "\r\n")
 		b.WriteString("Content-Type: " + ctype + "; charset=utf-8\r\n")
-		b.WriteString("Content-Transfer-Encoding: base64\r\n\r\n")
-		enc := base64.StdEncoding.EncodeToString([]byte(body))
-		for len(enc) > 76 {
-			b.WriteString(enc[:76] + "\r\n")
-			enc = enc[76:]
-		}
-		b.WriteString(enc + "\r\n")
+		b.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
+		var qp strings.Builder
+		w := quotedprintable.NewWriter(&qp)
+		_, _ = w.Write([]byte(strings.ReplaceAll(body, "\n", "\r\n")))
+		_ = w.Close()
+		b.WriteString(qp.String() + "\r\n")
 	}
 	part("text/plain", m.Text)
 	if m.HTML != "" {
