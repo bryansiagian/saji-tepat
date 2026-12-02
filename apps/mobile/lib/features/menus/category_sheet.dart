@@ -5,6 +5,7 @@ import '../../core/api.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
 
 /// Kelola kategori menu: tambah, ganti nama, hapus, dan atur urutan (seret).
@@ -15,7 +16,23 @@ class CategorySheet extends ConsumerStatefulWidget {
   ConsumerState<CategorySheet> createState() => _CategorySheetState();
 }
 
+final _catTour = Tour('kategori');
+const _catSteps = [
+  TourStep('baru', 'Kategori baru', 'Ketik nama kategori, misalnya Makanan berat atau Minuman.'),
+  TourStep('tambah', 'Tambah', 'Simpan kategori baru.'),
+  TourStep('geser', 'Atur urutan', 'Tahan dan seret ikon ini untuk mengubah urutan kategori.'),
+  TourStep('ubah', 'Ganti nama & hapus', 'Ganti nama kategori, atau hapus. Menunya tidak ikut terhapus.'),
+  TourStep('selesai', 'Selesai', 'Tutup dan kembali ke daftar menu.'),
+];
+
 class _CategorySheetState extends ConsumerState<CategorySheet> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !widget.focusAdd) _catTour.autoStart(context, _catSteps);
+    });
+  }
   final _new = TextEditingController();
   String? _err;
   bool _busy = false;
@@ -97,13 +114,25 @@ class _CategorySheetState extends ConsumerState<CategorySheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Kelola kategori', style: AppText.sheetTitle),
+        Row(children: [
+          const Expanded(child: Text('Kelola kategori', style: AppText.sheetTitle)),
+          HelpTipButton(
+            small: true,
+            onTour: () => _catTour.start(context, _catSteps),
+            title: 'Kelola kategori',
+            items: const [
+              HelpItem(label: 'Urutan', text: 'Urutan kategori dipakai di daftar menu dan rencana produksi.'),
+              HelpItem(label: 'Hapus', text: 'Menghapus kategori tidak menghapus menunya.'),
+            ],
+          ),
+        ]),
         const SizedBox(height: 4),
         const Text('Seret untuk mengatur urutan. Urutan ini dipakai di daftar menu dan rencana produksi.', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
         const SizedBox(height: 14),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: TextField(
+              key: _catTour.key('baru'),
               controller: _new,
               autofocus: widget.focusAdd,
               maxLength: 40,
@@ -114,6 +143,7 @@ class _CategorySheetState extends ConsumerState<CategorySheet> {
           ),
           const SizedBox(width: 8),
           FilledButton(
+            key: _catTour.key('tambah'),
             style: FilledButton.styleFrom(minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 16)),
             onPressed: _busy ? null : _add,
             child: const Text('Tambah'),
@@ -139,6 +169,7 @@ class _CategorySheetState extends ConsumerState<CategorySheet> {
                     padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
                     child: Row(children: [
                       ReorderableDragStartListener(
+                        key: i == 0 ? _catTour.key('geser') : null,
                         index: i,
                         child: const Padding(padding: EdgeInsets.all(10), child: Icon(Icons.drag_indicator_rounded, color: AppColors.muted)),
                       ),
@@ -148,11 +179,13 @@ class _CategorySheetState extends ConsumerState<CategorySheet> {
                           Text('${c.menuCount} menu', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                         ]),
                       ),
-                      IconButton(tooltip: 'Ganti nama', icon: const Icon(Icons.edit_outlined, size: 20), onPressed: _busy ? null : () => _rename(c)),
-                      IconButton(
-                          tooltip: 'Hapus',
-                          icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.danger),
-                          onPressed: _busy ? null : () => _delete(c)),
+                      Row(key: i == 0 ? _catTour.key('ubah') : null, mainAxisSize: MainAxisSize.min, children: [
+                        IconButton(tooltip: 'Ganti nama', icon: const Icon(Icons.edit_outlined, size: 20), onPressed: _busy ? null : () => _rename(c)),
+                        IconButton(
+                            tooltip: 'Hapus',
+                            icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.danger),
+                            onPressed: _busy ? null : () => _delete(c)),
+                      ]),
                     ]),
                   ),
                 );
@@ -160,7 +193,7 @@ class _CategorySheetState extends ConsumerState<CategorySheet> {
             ),
           ),
         const SizedBox(height: 8),
-        FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Selesai')),
+        FilledButton(key: _catTour.key('selesai'), onPressed: () => Navigator.pop(context), child: const Text('Selesai')),
       ]),
     );
   }

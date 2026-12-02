@@ -8,6 +8,7 @@ import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/photo.dart';
+import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
 import '../home/home_shell.dart';
 
@@ -23,6 +24,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   List<Recommendation> _plan = [];
   String? _error;
   bool _loading = true;
+  final _tour = Tour('beranda');
+
+  List<TourStep> get _steps => [
+        const TourStep('kosong', 'Mulai dari sini', 'Belum ada data penjualan. Ketuk Tambah data untuk scan buku catatan, impor Excel/CSV, atau isi manual.'),
+        const TourStep('hero', 'Rencana hari ini', 'Total porsi yang disarankan untuk dimasak hari ini dan berapa menu yang sudah kamu konfirmasi. Ketuk tombolnya untuk membuka rencana.'),
+        const TourStep('rekap', 'Rekap kemarin', 'Berapa porsi yang diproduksi, terjual, dan terbuang pada hari terakhir yang tercatat.'),
+        const TourStep('tren', 'Tren 7 hari', 'Grafik tiap hari: hijau terjual, kuning sisa yang masih layak, merah terbuang.'),
+        const TourStep('aksi', 'Aksi cepat', 'Pintasan ke Scan buku, Rekap harian, Impor file, dan daftar Menu.'),
+        const TourStep('menu', 'Menu hari ini', 'Rekomendasi porsi tiap menu untuk hari ini. Ketuk salah satu untuk membuka Rencana.'),
+        const TourStep('help', 'Tombol bantuan', 'Di setiap halaman ada tombol ? untuk penjelasan singkat dan memutar ulang panduan ini.'),
+        const TourStep('setelan', 'Pengaturan', 'Ubah profil toko, cadangan produksi, zona waktu, dan kata sandi.'),
+        ...shellTourSteps,
+      ];
+
+  void _startTour() => _tour.start(context, _steps);
 
   @override
   void initState() {
@@ -44,6 +60,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       setState(() {
         _sum = Summary.fromJson(r[0]);
         _plan = (r[1]['items'] as List).map((e) => Recommendation.fromJson(e)).toList();
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tour.autoStart(context, _steps, stillValid: () => homeTab.value == 0);
       });
     } catch (e) {
       setState(() => _error = errMsg(e));
@@ -75,7 +94,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ]),
               ),
               const SizedBox(width: 8),
-              const HelpTipButton(
+              _tour.mark('help', HelpTipButton(
+                onTour: _startTour,
                 title: 'Tentang Beranda',
                 items: [
                   HelpItem(label: 'Rencana hari ini', text: 'Total porsi yang disarankan atau sudah dikonfirmasi untuk hari ini.'),
@@ -84,9 +104,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   HelpItem(label: 'Perkiraan omzet', text: 'Aktifkan di Pengaturan jika ingin melihat estimasi omzet (terjual × harga jual) di Beranda.'),
                   HelpItem(label: 'Tanda —', text: 'Berarti tidak tercatat atau belum diketahui, bukan angka nol.'),
                 ],
-              ),
+              )),
               const SizedBox(width: 8),
-              _RoundButton(icon: Icons.settings_outlined, tooltip: 'Pengaturan', onTap: () => context.push('/pengaturan')),
+              _tour.mark('setelan', _RoundButton(icon: Icons.settings_outlined, tooltip: 'Pengaturan', onTap: () => context.push('/pengaturan'))),
             ]),
             const SizedBox(height: 20),
             if (_loading && _sum == null)
@@ -99,7 +119,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   icon: Icons.edit_note_rounded,
                   title: 'Belum ada data penjualan',
                   text: 'Masukkan riwayat penjualan agar SajiTepat bisa memberi rekomendasi produksi.',
-                  action: FilledButton.icon(onPressed: () => showInputSheet(context), icon: const Icon(Icons.add), label: const Text('Tambah data')),
+                  action: _tour.mark('kosong', FilledButton.icon(onPressed: () => showInputSheet(context), icon: const Icon(Icons.add), label: const Text('Tambah data'))),
                 ),
               )
             else if (_sum != null)
@@ -134,14 +154,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final waste7 = w7p > 0 ? w7w / w7p * 100 : null;
 
     return [
-      _Hero(total: total, menus: _plan.length, decided: decided, pending: pending, cold: cold),
+      _tour.mark('hero', _Hero(total: total, menus: _plan.length, decided: decided, pending: pending, cold: cold)),
       const SizedBox(height: 26),
 
       // ---------- Rekap terakhir ----------
       SectionHeader('Rekap ${last.date == addDays(today, -1) ? 'kemarin' : 'terakhir'} · ${weekday(last.date).substring(0, 3)}, ${dayShort(last.date)}',
           action: 'Detail', onAction: () => homeTab.value = 3),
       const SizedBox(height: 12),
-      Row(children: [
+      _tour.mark('rekap', Row(children: [
         Expanded(child: _MiniStat(label: 'Diproduksi', value: num0(last.produced), sub: 'porsi', color: AppColors.produced, subColor: AppColors.muted)),
         const SizedBox(width: 10),
         Expanded(
@@ -157,7 +177,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 value: num0(last.wasted),
                 sub: last.produced != null && last.wasted != null && last.produced! > 0 ? pct(last.wasted! / last.produced! * 100) : 'porsi',
                 color: AppColors.wasted)),
-      ]),
+      ])),
       const SizedBox(height: 28),
 
       // ---------- Tren 7 hari ----------
@@ -166,7 +186,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         if (waste7 != null) Text('Terbuang ${pct(waste7)}', style: const TextStyle(color: AppColors.wasted, fontWeight: FontWeight.w700, fontSize: 12.5)),
       ]),
       const SizedBox(height: 12),
-      Panel(
+      _tour.mark('tren', Panel(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
         child: Column(children: [
           SizedBox(height: 140, child: _WeekBars(points: last7, today: today)),
@@ -179,7 +199,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             _Legend('Terbuang', AppColors.wasted),
           ]),
         ]),
-      ),
+      )),
       if (showRevenue) ...[
         const SizedBox(height: 12),
         _RevenueCard(revenueIdr: sum.totals.revenueIdr, wasteCostIdr: sum.totals.wasteCostIdr, days: _range),
@@ -187,18 +207,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       const SizedBox(height: 22),
 
       // ---------- Aksi cepat ----------
-      Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+      _tour.mark('aksi', Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
         _QuickAction(Icons.photo_camera_outlined, 'Scan', AppColors.accent50, AppColors.accent700, () => context.push('/scan')),
         _QuickAction(Icons.fact_check_outlined, 'Rekap', AppColors.brand50, AppColors.brand, () => homeTab.value = 2),
         _QuickAction(Icons.upload_file_outlined, 'Impor', AppColors.info50, AppColors.infoInk, () => context.push('/impor')),
         _QuickAction(Icons.restaurant_menu_outlined, 'Menu', AppColors.warn50, AppColors.warn, () => context.push('/menu')),
-      ]),
+      ])),
       const SizedBox(height: 26),
 
       // ---------- Menu hari ini ----------
       SectionHeader('Menu hari ini', action: 'Semua', onAction: () => homeTab.value = 1),
       const SizedBox(height: 12),
-      Panel(
+      _tour.mark('menu', Panel(
         padding: EdgeInsets.zero,
         child: Column(children: [
           for (var i = 0; i < _plan.length; i++) ...[
@@ -207,7 +227,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ],
           if (_plan.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Belum ada menu aktif.', style: TextStyle(color: AppColors.muted))),
         ]),
-      ),
+      )),
     ];
   }
 }

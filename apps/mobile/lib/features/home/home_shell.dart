@@ -8,6 +8,7 @@ import '../../core/api.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/photo.dart';
+import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../history/history_screen.dart';
@@ -18,8 +19,27 @@ import '../recap/recap_screen.dart';
 /// 0 Beranda · 1 Rencana · 2 Rekap (input manual) · 3 Riwayat · 4 Lainnya
 final homeTab = ValueNotifier<int>(0);
 
+/// Penanda taskbar & tombol "+" untuk panduan sorotan (dipakai di panduan Beranda).
+final shellTour = Tour('shell');
+
+/// Langkah panduan untuk taskbar (ditambahkan di akhir panduan Beranda).
+List<TourStep> get shellTourSteps => [
+  TourStep(shellTour.key('tab0'), 'Beranda', 'Ringkasan harian: rencana hari ini, rekap kemarin, dan tren 7 hari.', pad: 2),
+  TourStep(shellTour.key('tab1'), 'Rencana', 'Rekomendasi berapa porsi yang dimasak per menu. Setujui atau ubah angkanya di sini.', pad: 2),
+  TourStep(shellTour.key('fab'), 'Tambah data', 'Tombol utama untuk memasukkan penjualan: scan buku catatan, impor Excel/CSV, atau isi rekap manual.', pad: 4),
+  TourStep(shellTour.key('tab3'), 'Riwayat', 'Semua catatan penjualan per hari. Ketuk satu hari untuk melihat atau mengubah detailnya.', pad: 2),
+  TourStep(shellTour.key('tab4'), 'Lainnya', 'Kelola menu & kategori, scan buku, impor file, pengaturan toko, dan buka versi web.', pad: 2),
+];
+
 /// Tanggal target yang dibuka saat beralih ke tab Rencana (null = default tanggal aktif).
 final planDate = ValueNotifier<String?>(null);
+
+final _inputTour = Tour('tambah_data');
+const _inputSteps = [
+  TourStep('scan', 'Scan buku catatan', 'Paling cepat kalau penjualan dicatat di buku: foto halamannya, AI membaca, kamu periksa.'),
+  TourStep('impor', 'Impor CSV / Excel', 'Kalau riwayat penjualan sudah ada di Excel atau Google Sheets.'),
+  TourStep('manual', 'Input manual', 'Isi rekap hari ini langsung: diproduksi, terjual, dan terbuang.'),
+];
 
 /// Pilihan cara memasukkan data penjualan: Scan, Impor CSV, atau Input manual.
 /// Dipanggil dari tombol tengah taskbar dan dari tombol "Tambah data" di layar lain.
@@ -32,7 +52,8 @@ Future<void> showInputSheet(BuildContext context) {
     isScrollControlled: true,
     backgroundColor: AppColors.surface,
     builder: (c) {
-      Widget option(IconData icon, Color bg, Color fg, String title, String sub, VoidCallback onTap, {String? badge}) => Padding(
+      Widget option(String tag, IconData icon, Color bg, Color fg, String title, String sub, VoidCallback onTap, {String? badge}) => Padding(
+        key: _inputTour.key(tag),
         padding: const EdgeInsets.only(bottom: 10),
         child: Material(
           color: AppColors.surface,
@@ -91,18 +112,34 @@ Future<void> showInputSheet(BuildContext context) {
           ),
         ),
       );
-      return SafeArea(
+      return TourAutoStart(
+        tour: _inputTour,
+        steps: _inputSteps,
+        child: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Tambah data penjualan', style: AppText.sheetTitle),
+              Row(children: [
+                const Expanded(child: Text('Tambah data penjualan', style: AppText.sheetTitle)),
+                HelpTipButton(
+                  small: true,
+                  onTour: () => _inputTour.start(c, _inputSteps),
+                  title: 'Tambah data penjualan',
+                  items: const [
+                    HelpItem(label: 'Scan', text: 'Foto buku catatan, AI membaca.'),
+                    HelpItem(label: 'Impor', text: 'Unggah file Excel/CSV.'),
+                    HelpItem(label: 'Manual', text: 'Isi rekap harian langsung.'),
+                  ],
+                ),
+              ]),
               const SizedBox(height: 4),
               const Text('Pilih cara yang paling mudah untukmu.', style: TextStyle(color: AppColors.muted)),
               const SizedBox(height: 16),
               option(
+                'scan',
                 Icons.photo_camera_rounded,
                 AppColors.accent50,
                 AppColors.accent,
@@ -112,6 +149,7 @@ Future<void> showInputSheet(BuildContext context) {
                 badge: 'AI',
               ),
               option(
+                'impor',
                 Icons.upload_file_rounded,
                 AppColors.info50,
                 AppColors.infoInk,
@@ -121,6 +159,7 @@ Future<void> showInputSheet(BuildContext context) {
                 badge: 'AI',
               ),
               option(
+                'manual',
                 Icons.edit_note_rounded,
                 AppColors.brand50,
                 AppColors.brand,
@@ -131,6 +170,7 @@ Future<void> showInputSheet(BuildContext context) {
             ],
           ),
         ),
+      ),
       );
     },
   );
@@ -154,7 +194,7 @@ class HomeShell extends ConsumerWidget {
         return Scaffold(
           body: body,
           // Tombol tengah ditambatkan ke taskbar oleh Scaffold → posisi, ruang, dan area sentuh dihitung benar.
-          floatingActionButton: InputFab(onPressed: () => showInputSheet(context)),
+          floatingActionButton: shellTour.mark('fab', InputFab(onPressed: () => showInputSheet(context))),
           floatingActionButtonLocation: const LoweredCenterDocked(),
           bottomNavigationBar: AppBottomBar(tab: tab, onTab: (i) => homeTab.value = i, onInput: () => showInputSheet(context)),
         );
@@ -223,7 +263,7 @@ class AppBottomBar extends StatelessWidget {
     Widget item(int i, IconData icon, IconData activeIcon, String label) {
       final on = tab == i;
       return Expanded(
-        child: Semantics(
+        child: shellTour.mark('tab$i', Semantics(
           selected: on,
           button: true,
           label: label,
@@ -260,7 +300,7 @@ class AppBottomBar extends StatelessWidget {
               ],
             ),
           ),
-        ),
+        )),
       );
     }
 
@@ -297,12 +337,35 @@ Future<void> _openWeb(BuildContext context) async {
   if (!ok && context.mounted) showSnack(context, 'Tidak dapat membuka browser. Buka $kWebUrl secara manual.', error: true);
 }
 
-class _MoreScreen extends ConsumerWidget {
+class _MoreScreen extends ConsumerStatefulWidget {
   const _MoreScreen();
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_MoreScreen> createState() => _MoreScreenState();
+}
+
+class _MoreScreenState extends ConsumerState<_MoreScreen> {
+  final _tour = Tour('lainnya');
+  List<TourStep> get _steps => const [
+        TourStep('toko', 'Toko kamu', 'Nama dan foto toko yang sedang aktif. Ubah lewat Pengaturan.'),
+        TourStep('menu', 'Menu & kategori', 'Tambah atau ubah menu, harga, foto, kategori, dan alias (singkatan di buku catatan) supaya AI mengenali menunya.'),
+        TourStep('scan', 'Scan buku catatan', 'Foto halaman buku catatan penjualan, AI membaca tulisannya, lalu kamu periksa sebelum disimpan.'),
+        TourStep('impor', 'Impor CSV / Excel', 'Unggah file riwayat penjualan. Judul kolom boleh bebas, AI yang mencocokkan.'),
+        TourStep('pengaturan', 'Pengaturan', 'Profil, toko, cadangan produksi, zona waktu, kata sandi, dan memutar ulang semua panduan.'),
+        TourStep('web', 'Dashboard web', 'Buka SajiTepat versi web di browser. Datanya sama dengan aplikasi ini.'),
+      ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _tour.autoStart(context, _steps, stillValid: () => homeTab.value == 4);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final s = ref.watch(sessionProvider);
-    Widget tile(IconData icon, String title, String sub, VoidCallback onTap, {Color color = AppColors.brand}) => Padding(
+    Widget tile(String tag, IconData icon, String title, String sub, VoidCallback onTap, {Color color = AppColors.brand}) => _tour.mark(tag, Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Panel(
         padding: EdgeInsets.zero,
@@ -320,17 +383,18 @@ class _MoreScreen extends ConsumerWidget {
           onTap: onTap,
         ),
       ),
-    );
+    ));
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 64),
           children: [
-            const PageHeader(
+            PageHeader(
               'Lainnya',
               subtitle: 'Kelola menu, unggah data, dan pengaturan toko',
               help: HelpTipButton(
+                onTour: () => _tour.start(context, _steps),
                 title: 'Menu Lainnya',
                 items: [
                   HelpItem(label: 'Menu & Data', text: 'Kelola daftar menu dan kategori, scan buku catatan dengan AI, atau impor file Excel/CSV.'),
@@ -339,7 +403,7 @@ class _MoreScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Panel(
+            _tour.mark('toko', Panel(
               color: AppColors.surface2,
               child: Row(
                 children: [
@@ -356,11 +420,12 @@ class _MoreScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-            ),
+            )),
             const SizedBox(height: 18),
             const SectionHeader('Menu & Data'),
             const SizedBox(height: 10),
             tile(
+              'menu',
               Icons.restaurant_menu_outlined,
               'Menu & kategori',
               'Tambah, ubah, kelompokkan, dan atur alias menu',
@@ -368,6 +433,7 @@ class _MoreScreen extends ConsumerWidget {
               color: AppColors.warn,
             ),
             tile(
+              'scan',
               Icons.photo_camera_rounded,
               'Scan buku catatan (AI)',
               'Foto halaman buku catatan, AI membaca otomatis',
@@ -375,6 +441,7 @@ class _MoreScreen extends ConsumerWidget {
               color: AppColors.accent,
             ),
             tile(
+              'impor',
               Icons.upload_file_rounded,
               'Impor CSV / Excel (AI)',
               'Unggah file riwayat, kolom dipetakan otomatis',
@@ -385,6 +452,7 @@ class _MoreScreen extends ConsumerWidget {
             const SectionHeader('Akun & Lainnya'),
             const SizedBox(height: 10),
             tile(
+              'pengaturan',
               Icons.settings_outlined,
               'Pengaturan',
               'Nama, toko, buffer produksi, zona waktu, kata sandi',
@@ -392,6 +460,7 @@ class _MoreScreen extends ConsumerWidget {
               color: AppColors.ink2,
             ),
             tile(
+              'web',
               Icons.laptop_mac_rounded,
               'Dashboard web',
               'Buka ${Uri.parse(kWebUrl).host} di browser',

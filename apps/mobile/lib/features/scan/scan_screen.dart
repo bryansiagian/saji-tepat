@@ -8,9 +8,22 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/api.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
+import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
 import 'live_camera.dart';
 import 'scan_review_screen.dart';
+
+final _tour = Tour('scan');
+const _steps = [
+  TourStep('menunggu', 'Hasil menunggu ditinjau', 'Ada hasil scan sebelumnya yang belum kamu periksa. Ketuk untuk meninjau dan menyimpannya.'),
+  TourStep('kamera', 'Bingkai kamera', 'Arahkan kamera ke buku catatan. Usahakan satu halaman penuh masuk bingkai, terang, dan tidak miring.', radius: 26),
+  TourStep('lampu', 'Lampu', 'Nyalakan lampu HP kalau ruangan kurang terang.'),
+  TourStep('ambil', 'Ambil foto', 'Foto halaman ini. Bisa foto beberapa halaman dulu (sampai 10) sebelum diproses.'),
+  TourStep('galeri', 'Dari galeri', 'Pilih foto buku catatan yang sudah ada di HP, bisa beberapa sekaligus.'),
+  TourStep('kuota', 'Sisa kuota', 'Jumlah halaman yang masih bisa di-scan hari ini.'),
+  TourStep('halaman', 'Halaman siap diproses', 'Foto yang sudah diambil. Ketuk × untuk membuang halaman yang salah.'),
+  TourStep('proses', 'Proses dengan AI', 'AI membaca semua halaman jadi tabel. Hasilnya belum disimpan: kamu periksa dulu di halaman Tinjau.'),
+];
 
 /// Smart Ledger Scan: foto beberapa halaman buku → Proses → AI membaca semua halaman (draft)
 /// → penjual meninjau & mengonfirmasi sekali.
@@ -55,6 +68,10 @@ class _ScanScreenState extends State<ScanScreen> {
       setState(() {
         _config = r[0];
         _recent = (r[1]['scans'] as List).map((e) => LedgerScan.fromJson(e)).toList();
+      });
+      // beri waktu kamera menyala dulu supaya tombol lampu ikut dijelaskan
+      Future<void>.delayed(const Duration(milliseconds: 900), () {
+        if (mounted) _tour.autoStart(context, _steps, stillValid: () => _phase == null);
       });
     } catch (e) {
       setState(() => _error = errMsg(e));
@@ -230,10 +247,11 @@ class _ScanScreenState extends State<ScanScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Scan buku catatan'),
-        actions: const [
+        actions: [
           Padding(
-            padding: EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.only(right: 16),
             child: HelpTipButton(
+              onTour: () => _tour.start(context, _steps),
               title: 'Panduan Scan Buku',
               items: [
                 HelpItem(label: 'Foto jelas', text: 'Pastikan cahaya cukup, tidak buram, dan tegak dari atas.'),
@@ -258,17 +276,17 @@ class _ScanScreenState extends State<ScanScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: OutlinedButton.icon(
+                          child: _tour.mark('galeri', OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(minimumSize: const Size(48, 54)),
                             onPressed: enabled && _canAdd > 0 ? () => _start(ImageSource.gallery) : null,
                             icon: const Icon(Icons.photo_library_outlined, size: 18),
                             label: const Text('Galeri'),
-                          ),
+                          )),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           flex: 2,
-                          child: FilledButton.icon(
+                          child: _tour.mark('ambil', FilledButton.icon(
                             style: FilledButton.styleFrom(
                               minimumSize: const Size(48, 54),
                               backgroundColor: _pages.isEmpty ? null : AppColors.surface,
@@ -278,7 +296,7 @@ class _ScanScreenState extends State<ScanScreen> {
                             onPressed: enabled && _canAdd > 0 ? _shoot : null,
                             icon: const Icon(Icons.photo_camera_rounded),
                             label: Text(_pages.isEmpty ? 'Ambil foto' : 'Foto hal. ${_pages.length + 1}'),
-                          ),
+                          )),
                         ),
                       ],
                     ),
@@ -286,21 +304,21 @@ class _ScanScreenState extends State<ScanScreen> {
                       const SizedBox(height: 10),
                       SizedBox(
                         width: double.infinity,
-                        child: FilledButton.icon(
+                        child: _tour.mark('proses', FilledButton.icon(
                           style: FilledButton.styleFrom(minimumSize: const Size(48, 54)),
                           onPressed: _process,
                           icon: const Icon(Icons.auto_awesome_rounded),
                           label: Text('Proses ${_pages.length} halaman'),
-                        ),
+                        )),
                       ),
                     ],
                     if (enabled) ...[
                       const SizedBox(height: 8),
-                      Text(
+                      _tour.mark('kuota', Text(
                         'Sisa $_quotaLeft halaman hari ini',
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: AppColors.muted, fontSize: 12),
-                      ),
+                      )),
                     ],
                   ],
                 ),
@@ -315,7 +333,7 @@ class _ScanScreenState extends State<ScanScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (pending.isNotEmpty) ...[
-                    Material(
+                    _tour.mark('menunggu', Material(
                       color: AppColors.accent50,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -341,7 +359,7 @@ class _ScanScreenState extends State<ScanScreen> {
                           ),
                         ),
                       ),
-                    ),
+                    )),
                     const SizedBox(height: 10),
                   ],
                   if (_config != null && !enabled) ...[
@@ -352,10 +370,10 @@ class _ScanScreenState extends State<ScanScreen> {
                   // ---------- Kamera live menyesuaikan proporsi kamera tanpa bar hitam ----------
                   Expanded(
                     child: Center(
-                      child: AspectRatio(
+                      child: _tour.mark('kamera', AspectRatio(
                         aspectRatio: 0.78,
                         child: enabled
-                            ? LiveCamera(key: _cam, badge: _canAdd > 0 ? '${_pages.length + 1}' : null)
+                            ? LiveCamera(key: _cam, badge: _canAdd > 0 ? '${_pages.length + 1}' : null, torchKey: _tour.key('lampu'))
                             : Container(
                                 decoration: BoxDecoration(
                                   color: AppColors.surface,
@@ -378,7 +396,7 @@ class _ScanScreenState extends State<ScanScreen> {
                                   ],
                                 ),
                               ),
-                      ),
+                      )),
                     ),
                   ),
                   // ---------- Halaman yang sudah difoto ----------
@@ -395,7 +413,7 @@ class _ScanScreenState extends State<ScanScreen> {
                         TextButton(onPressed: () => setState(_pages.clear), child: const Text('Hapus semua')),
                       ],
                     ),
-                    SizedBox(
+                    _tour.mark('halaman', SizedBox(
                       height: 88,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
@@ -434,7 +452,7 @@ class _ScanScreenState extends State<ScanScreen> {
                           ),
                         ),
                       ),
-                    ),
+                    )),
                   ],
                 ],
               ),

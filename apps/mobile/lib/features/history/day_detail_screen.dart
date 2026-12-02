@@ -6,6 +6,7 @@ import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
 import 'record_sheet.dart';
 
@@ -44,6 +45,15 @@ class DaySummary {
   }
 }
 
+final _tour = Tour('detail_hari');
+const _steps = [
+  TourStep('ringkasan', 'Ringkasan hari ini', 'Total produksi, terjual, sisa, dan terbuang di tanggal ini.'),
+  TourStep('menu', 'Rekap per menu', 'Angka tiap menu. Ketuk kartunya untuk memperbaiki angka yang salah.'),
+  TourStep('belum', 'Menu belum dicatat', 'Menu aktif yang belum punya rekap di tanggal ini. Ketuk untuk mengisinya.'),
+  TourStep('kosong', 'Isi rekap', 'Tanggal ini belum punya rekap. Isi kalau ternyata ada penjualan.'),
+  TourStep('tambah', 'Tambah menu', 'Tambahkan rekap menu lain untuk tanggal ini.'),
+];
+
 /// Detail satu hari: ringkasan + kartu per menu (produksi, terjual, sisa/surplus, terbuang).
 class DayDetailScreen extends ConsumerStatefulWidget {
   final String date;
@@ -71,6 +81,9 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
         _records = list;
         _error = null;
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tour.autoStart(context, _steps);
+      });
     } catch (e) {
       setState(() => _error = errMsg(e));
     }
@@ -95,7 +108,16 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
           Text(dayShort(widget.date), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         ]),
         actions: [
-          IconButton(tooltip: 'Tambah menu', onPressed: () => _edit(), icon: const Icon(Icons.add_circle_outline_rounded)),
+          HelpTipButton(
+            small: true,
+            onTour: () => _tour.start(context, _steps),
+            title: 'Detail hari',
+            items: const [
+              HelpItem(label: 'Ubah angka', text: 'Ketuk kartu menu untuk memperbaiki rekapnya.'),
+              HelpItem(label: 'Tanda —', text: 'Angka kosong berarti tidak diketahui, bukan nol.'),
+            ],
+          ),
+          _tour.mark('tambah', IconButton(tooltip: 'Tambah menu', onPressed: () => _edit(), icon: const Icon(Icons.add_circle_outline_rounded))),
           const SizedBox(width: 4),
         ],
       ),
@@ -110,11 +132,11 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
                       icon: Icons.event_busy_outlined,
                       title: 'Tidak ada rekap · dianggap libur',
                       text: 'Isi rekap kapan saja; hari ini otomatis dihitung sebagai hari kerja.',
-                      action: FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add_rounded), label: const Text('Isi rekap')),
+                      action: _tour.mark('kosong', FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add_rounded), label: const Text('Isi rekap'))),
                     ),
                   )
                 else ...[
-                  _hero(DaySummary(widget.date, recs), byId, showRevenue: showRevenue),
+                  _tour.mark('ringkasan', _hero(DaySummary(widget.date, recs), byId, showRevenue: showRevenue)),
                   const SizedBox(height: 20),
                   Row(children: [
                     Text('Per menu', style: Theme.of(context).textTheme.titleMedium),
@@ -122,8 +144,11 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
                     Text('${recs.length} dicatat', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                   ]),
                   const SizedBox(height: 10),
-                  for (final r in recs) ...[_menuCard(r, byId[r.menuId], showRevenue: showRevenue), const SizedBox(height: 10)],
-                  _missingMenus(menus.where((m) => m.active && !recs.any((r) => r.menuId == m.id)).toList()),
+                  for (final (k, r) in recs.indexed) ...[
+                    k == 0 ? _tour.mark('menu', _menuCard(r, byId[r.menuId], showRevenue: showRevenue)) : _menuCard(r, byId[r.menuId], showRevenue: showRevenue),
+                    const SizedBox(height: 10),
+                  ],
+                  _tour.mark('belum', _missingMenus(menus.where((m) => m.active && !recs.any((r) => r.menuId == m.id)).toList())),
                 ],
               ]),
             ),

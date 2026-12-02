@@ -10,7 +10,10 @@ import '../../widgets/common.dart';
 class LiveCamera extends StatefulWidget {
   /// Label kecil di pojok kiri atas, mis. "Hal. 2".
   final String? badge;
-  const LiveCamera({super.key, this.badge});
+
+  /// Penanda tombol lampu untuk panduan sorotan.
+  final GlobalKey? torchKey;
+  const LiveCamera({super.key, this.badge, this.torchKey});
   @override
   State<LiveCamera> createState() => LiveCameraState();
 }
@@ -167,6 +170,7 @@ class LiveCameraState extends State<LiveCamera> with WidgetsBindingObserver {
               right: 10,
               top: 10,
               child: IconButton.filled(
+                key: widget.torchKey,
                 tooltip: _torch ? 'Matikan lampu' : 'Nyalakan lampu',
                 style: IconButton.styleFrom(backgroundColor: _torch ? AppColors.accent : Colors.black45),
                 onPressed: _toggleTorch,

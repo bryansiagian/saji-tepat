@@ -8,7 +8,21 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/validate.dart';
 import '../../widgets/category_chips.dart';
+import '../../widgets/coach_tour.dart';
+import '../home/home_shell.dart' show homeTab;
 import '../../widgets/common.dart';
+
+final _tour = Tour('rekap');
+const _steps = [
+  TourStep('tanggal', 'Tanggal rekap', 'Pilih hari yang mau direkap. Panah kiri/kanan untuk pindah sehari.'),
+  TourStep('progres', 'Progres pengisian', 'Berapa menu yang sudah diisi hari ini. Menu yang dibiarkan kosong tidak disimpan.'),
+  TourStep('filter', 'Cari & saring', 'Cari menu atau saring per kategori supaya cepat ketemu.'),
+  TourStep('angka', 'Isi angkanya', 'Diproduksi, terjual, dan terbuang. Terbuang hanya untuk porsi yang benar-benar dibuang, sisa yang masih layak tidak dihitung terbuang. Kosongkan kalau tidak tahu (kosong ≠ 0).'),
+  TourStep('pakai', 'Pakai rencana', 'Isi "diproduksi" otomatis dari rencana yang sudah disetujui.'),
+  TourStep('stok', 'Stok habis?', 'Tandai kalau menu ini habis terjual. Ini membantu rekomendasi besok jadi lebih tepat.'),
+  TourStep('tutup', 'Tidak dijual', 'Aktifkan kalau menu ini tidak dijual di hari itu, supaya tidak dianggap laku nol.'),
+  TourStep('simpan', 'Simpan rekap', 'Simpan semua menu yang sudah diisi sekaligus.'),
+];
 
 class RecapScreen extends ConsumerStatefulWidget {
   const RecapScreen({super.key});
@@ -81,6 +95,11 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+    if (mounted && _error == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tour.autoStart(context, _steps, stillValid: () => homeTab.value == 2);
+      });
+    }
   }
 
   Future<void> _save() async {
@@ -130,21 +149,22 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
               // Ruang bawah ekstra: tombol "+" taskbar menonjol ±14px ke atas, jangan sampai menutupi tombol Simpan.
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
               decoration: const BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.line))),
-              child: FilledButton(
+              child: _tour.mark('simpan', FilledButton(
                 onPressed: _saving ? null : _save,
                 child: _saving
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : Text('Simpan rekap ($filled menu)'),
-              ),
+              )),
             ),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
           onRefresh: _load,
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
-            const PageHeader(
+            PageHeader(
               'Rekap Harian',
               help: HelpTipButton(
+                onTour: () => _tour.start(context, _steps),
                 title: 'Panduan Rekap Harian',
                 items: [
                   HelpItem(label: 'Isi menu yang dijual saja', text: 'Menu yang dibiarkan kosong tidak dihitung dan tidak disimpan.'),
@@ -155,7 +175,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Row(children: [
+            _tour.mark('tanggal', Row(children: [
               _DateChip(
                 date: _date,
                 today: today,
@@ -183,10 +203,10 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
                       },
                 icon: const Icon(Icons.chevron_right_rounded),
               ),
-            ]),
+            ])),
             const SizedBox(height: 12),
             if (_rows.isNotEmpty) ...[
-              Container(
+              _tour.mark('progres', Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(color: AppColors.brand50, borderRadius: BorderRadius.circular(16)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -200,9 +220,9 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
                     child: LinearProgressIndicator(value: filled / _rows.length, minHeight: 8, backgroundColor: AppColors.brand100, color: AppColors.brand),
                   ),
                 ]),
-              ),
+              )),
               const SizedBox(height: 12),
-              SearchFilterBar(
+              _tour.mark('filter', SearchFilterBar(
                 controller: _search,
                 query: _q,
                 onQueryChanged: (v) => setState(() => _q = v),
@@ -214,7 +234,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
                 categories: catOpts,
                 selectedCategory: activeCat,
                 onCategoryChanged: (c) => setState(() => _cat = c),
-              ),
+              )),
               const SizedBox(height: 14),
             ],
             if (_loading)
@@ -266,6 +286,8 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
 
   Widget _card(_Row r, int index, String? photoUrl) {
     final i = r.input;
+    // Hanya kartu pertama yang ditandai untuk panduan.
+    Widget m(String name, Widget w) => index == 0 ? _tour.mark(name, w) : w;
     final e = _err[i.menuId] ?? const {};
     final errText = e.values.join(' ');
     return Container(
@@ -298,7 +320,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            m('angka', Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                   child: PortionStepper(
                       label: 'Diproduksi', color: AppColors.produced, value: i.produced, enabled: !i.isClosed, error: e['produced'] != null, onChanged: (v) => setState(() => i.produced = v))),
@@ -310,15 +332,15 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
               Expanded(
                   child: PortionStepper(
                       label: 'Terbuang', color: AppColors.wasted, value: i.wasted, enabled: !i.isClosed, error: e['wasted'] != null, onChanged: (v) => setState(() => i.wasted = v))),
-            ]),
+            ])),
             if (i.produced == null && r.plan != null && !i.isClosed)
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(
+                child: m('pakai', TextButton(
                   style: TextButton.styleFrom(padding: const EdgeInsets.only(top: 6), visualDensity: VisualDensity.compact),
                   onPressed: () => setState(() => i.produced = r.plan),
                   child: Text('Pakai rencana (${r.plan})', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                ),
+                )),
               ),
             if (errText.isNotEmpty) ...[
               const SizedBox(height: 10),
@@ -329,10 +351,10 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
               ]),
             ],
             const SizedBox(height: 14),
-            Row(children: [
+            m('stok', Row(children: [
               const Expanded(child: Text('Stok habis di hari itu?', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.ink2))),
               TriStateChips(value: i.stockout, enabled: !i.isClosed, onChanged: (v) => setState(() => i.stockout = v)),
-            ]),
+            ])),
             const SizedBox(height: 6),
             Row(children: [
               TextButton.icon(
@@ -342,9 +364,11 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
                 label: Text((i.note ?? '').isEmpty ? 'Catatan' : i.note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
               ),
               const Spacer(),
-              Text('Tidak dijual hari ini',
-                  style: TextStyle(fontSize: 12.5, color: i.isClosed ? AppColors.ink : AppColors.muted, fontWeight: i.isClosed ? FontWeight.w700 : FontWeight.w500)),
-              Transform.scale(scale: 0.8, child: Switch(value: i.isClosed, onChanged: (v) => setState(() => i.isClosed = v))),
+              m('tutup', Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('Tidak dijual hari ini',
+                    style: TextStyle(fontSize: 12.5, color: i.isClosed ? AppColors.ink : AppColors.muted, fontWeight: i.isClosed ? FontWeight.w700 : FontWeight.w500)),
+                Transform.scale(scale: 0.8, child: Switch(value: i.isClosed, onChanged: (v) => setState(() => i.isClosed = v))),
+              ])),
             ]),
             if (e['is_closed'] != null) Text(e['is_closed']!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
           ]),

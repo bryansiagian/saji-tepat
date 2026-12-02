@@ -71,7 +71,10 @@ async function onGoogle(idToken: string) {
         </div>
       </div>
       <div class="field">
-        <label for="pw">Kata sandi</label>
+        <div class="label-row">
+          <label for="pw">Kata sandi</label>
+          <RouterLink :to="{ name: 'forgot', query: email.trim() ? { email: email.trim() } : {} }" class="forgot">Lupa kata sandi?</RouterLink>
+        </div>
         <div class="with-icon">
           <Lock :size="18" class="lead" aria-hidden="true" />
           <PasswordInput id="pw" v-model="password" autocomplete="current-password" placeholder="Kata sandi" :invalid="!!error" />
@@ -103,6 +106,10 @@ h1 { margin: 6px 0 6px; font-size: 1.9rem; letter-spacing: -0.035em; }
 .sub { color: var(--muted); margin-bottom: 26px; }
 .form { display: flex; flex-direction: column; gap: 16px; }
 .field label { font-size: 0.86rem; }
+.label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.label-row label { font-weight: 650; color: var(--ink-2); }
+.forgot { font-size: 0.84rem; font-weight: 700; color: var(--brand); text-decoration: none; }
+.forgot:hover { text-decoration: underline; }
 
 /* Ikon di dalam kolom (input & PasswordInput) */
 .with-icon { position: relative; }

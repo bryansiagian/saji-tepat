@@ -8,11 +8,23 @@ import '../../core/models.dart';
 import 'history_search.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
+import '../home/home_shell.dart' show homeTab;
 import 'day_detail_screen.dart';
 import 'record_sheet.dart';
 
 const _bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+final _tour = Tour('riwayat');
+const _steps = [
+  TourStep('tambah', 'Tambah rekap', 'Catat penjualan untuk tanggal mana pun secara manual.'),
+  TourStep('cari', 'Cari', 'Cari nama menu, tanggal, atau kata kunci seperti "habis" untuk menemukan rekap lama.'),
+  TourStep('periode', 'Ringkasan periode', 'Total terjual, sisa yang masih layak, dan terbuang selama periode yang tampil.'),
+  TourStep('hari', 'Kartu per hari', 'Ringkasan satu hari. Batangnya: hijau terjual, kuning sisa, merah terbuang. Ketuk untuk melihat dan mengubah detail per menu.'),
+  TourStep('libur', 'Hari tanpa rekap', 'Dianggap libur dan tidak menurunkan rata-rata. Ketuk Isi kalau ternyata ada penjualan.'),
+  TourStep('muat', 'Muat lebih banyak', 'Tampilkan riwayat 30 hari sebelumnya.'),
+];
 
 /// Riwayat: satu kartu ringkasan per hari. Ketuk kartu untuk melihat detail per menu.
 class HistoryScreen extends ConsumerStatefulWidget {
@@ -50,6 +62,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     try {
       final r = await Api.I.get('/api/v1/daily-records', query: {'from': addDays(today, -(_days - 1)), 'to': today});
       setState(() => _records = (r['records'] as List).map((e) => DailyRecord.fromJson(e)).toList());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tour.autoStart(context, _steps, stillValid: () => homeTab.value == 3);
+      });
     } catch (e) {
       setState(() => _error = errMsg(e));
     } finally {
@@ -96,6 +111,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
     final children = <Widget>[];
     String? month;
+    var dayMarked = false, liburMarked = false;
     for (final d in days) {
       final m = d.substring(0, 7);
       if (m != month) {
@@ -107,9 +123,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ));
       }
       final recs = byDate[d];
+      Widget card;
+      if (recs == null) {
+        card = _liburCard(d, mark: !liburMarked);
+        liburMarked = true;
+      } else {
+        card = _dayCard(DaySummary(d, recs));
+        if (!dayMarked) card = _tour.mark('hari', card);
+        dayMarked = true;
+      }
       children.add(Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: recs == null ? _liburCard(d) : _dayCard(DaySummary(d, recs)),
+        child: card,
       ));
     }
 
@@ -122,7 +147,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             PageHeader(
               'Riwayat',
               subtitle: 'Rekap penjualan per hari',
-              help: const HelpTipButton(
+              help: HelpTipButton(
+                onTour: () => _tour.start(context, _steps),
                 title: 'Panduan Riwayat Penjualan',
                 items: [
                   HelpItem(label: 'Pengelompokan tanggal', text: 'Semua catatan dikelompokkan per hari dari terbaru ke terlama.'),
@@ -130,15 +156,15 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   HelpItem(label: 'Tanggal tanpa rekap', text: 'Dianggap libur dan tidak menurunkan rata-rata rekomendasi.'),
                 ],
               ),
-              trailing: FilledButton.icon(
+              trailing: _tour.mark('tambah', FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 42), padding: const EdgeInsets.symmetric(horizontal: 14)),
                 onPressed: () => _add(),
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text('Tambah'),
-              ),
+              )),
             ),
             const SizedBox(height: 16),
-            TextField(
+            _tour.mark('cari', TextField(
               controller: _search,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
@@ -156,9 +182,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       ),
               ),
               onChanged: (v) => setState(() => _q = v),
-            ),
+            )),
             const SizedBox(height: 12),
-            _periodCard(period, q, byId, showRevenue),
+            _tour.mark('periode', _periodCard(period, q, byId, showRevenue)),
             if (_loading && _records == null)
               const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))
             else if (_error != null && _records == null)
@@ -196,13 +222,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               const SizedBox(height: 8),
               if (_days < 365)
                 Center(
-                  child: OutlinedButton(
+                  child: _tour.mark('muat', OutlinedButton(
                     onPressed: () {
                       setState(() => _days += 30);
                       _load();
                     },
                     child: Text('Muat ${_days + 30} hari'),
-                  ),
+                  )),
                 ),
             ],
           ]),
@@ -322,7 +348,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   /// Hari tanpa rekap: dianggap libur, tetap bisa diisi kapan saja.
-  Widget _liburCard(String d) => Container(
+  Widget _liburCard(String d, {bool mark = false}) => Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: AppColors.surface2,
@@ -338,7 +364,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               Text(d == todayStore() ? 'Belum ada rekap hari ini' : 'Tidak ada rekap', style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
             ]),
           ),
-          TextButton.icon(onPressed: () => _add(date: d), icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Isi')),
+          if (mark)
+            _tour.mark('libur', TextButton.icon(onPressed: () => _add(date: d), icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Isi')))
+          else
+            TextButton.icon(onPressed: () => _add(date: d), icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Isi')),
         ]),
       );
 }

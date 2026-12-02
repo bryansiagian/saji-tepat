@@ -7,10 +7,30 @@ import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/category_chips.dart';
+import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
-import '../home/home_shell.dart' show planDate;
+import '../home/home_shell.dart' show homeTab, planDate;
 
 /// Rencana produksi: pilih tanggal → pilih menu → setujui atau ubah rekomendasi.
+/// Panduan halaman Rencana (daftar menu) dan panduan detail satu menu.
+final _tour = Tour('rencana');
+final _detailTour = Tour('rencana_detail');
+const _steps = [
+  TourStep('tanggal', 'Pilih tanggal', 'Ketuk hari lain untuk melihat rencana hari itu. Titik oranye menandai hari ini.'),
+  TourStep('kalender', 'Kalender', 'Lompat ke tanggal tertentu, sampai 14 hari ke depan.'),
+  TourStep('progres', 'Progres konfirmasi', 'Berapa menu yang sudah kamu setujui atau ubah untuk tanggal ini.'),
+  TourStep('filter', 'Cari & saring', 'Cari menu, saring per kategori, atau langsung pilih satu menu.'),
+  TourStep('total', 'Total rencana', 'Jumlah semua porsi yang direncanakan untuk tanggal ini.'),
+  TourStep('daftar', 'Daftar menu', 'Rekomendasi porsi tiap menu. Ketuk satu menu untuk melihat alasannya, lalu setujui atau ubah.'),
+];
+const _detailSteps = [
+  TourStep('rekom', 'Rekomendasi sistem', 'Jumlah porsi yang disarankan, dihitung dari penjualan di hari yang sama beberapa minggu terakhir. Batang oranye adalah rekomendasinya.'),
+  TourStep('kenapa', 'Kenapa sekian porsi?', 'Ketuk untuk melihat perhitungannya secara transparan: data yang dipakai, tren, dan cadangan.'),
+  TourStep('jumlah', 'Atur jumlah masak', 'Pakai tombol − dan + kalau kondisi di lapangan berbeda. Kalau diubah, pilih alasannya.'),
+  TourStep('setujui', 'Setujui', 'Simpan keputusanmu. Riwayat penjualan tidak ikut berubah.'),
+  TourStep('ubah', 'Sudah diputuskan', 'Menu ini sudah disetujui. Ketuk Ubah kalau mau mengganti jumlahnya.'),
+];
+
 class PlanScreen extends StatefulWidget {
   const PlanScreen({super.key});
   @override
@@ -69,6 +89,9 @@ class _PlanScreenState extends State<PlanScreen> {
         _items = items;
         if (_cat.isNotEmpty && !items.any((i) => matchesCategory(_cat, i.categoryId))) _cat = '';
         _ensureSelection();
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tour.autoStart(context, _steps, stillValid: () => homeTab.value == 1 && _selected == _all);
       });
     } catch (e) {
       setState(() => _error = errMsg(e));
@@ -139,7 +162,8 @@ class _PlanScreenState extends State<PlanScreen> {
             PageHeader(
               'Rencana Produksi',
               subtitle: '${items.length} menu · total ${num0(total)} porsi',
-              help: const HelpTipButton(
+              help: HelpTipButton(
+                onTour: () => _selected == _all ? _tour.start(context, _steps) : _detailTour.start(context, _detailSteps),
                 title: 'Cara Kerja Rencana Produksi',
                 items: [
                   HelpItem(label: 'Estimasi statistik', text: 'Rekomendasi dihitung dari pola hari yang sama ditambah koreksi tren terbaru.'),
@@ -148,16 +172,16 @@ class _PlanScreenState extends State<PlanScreen> {
                   HelpItem(label: 'Ubah jumlah', text: 'Ketuk menu untuk menyetujui atau mengubah jumlah masak tanpa mengubah riwayat.'),
                 ],
               ),
-              trailing: _CalendarButton(date: _date, max: addDays(today, 14), onPicked: _setDate),
+              trailing: _tour.mark('kalender', _CalendarButton(date: _date, max: addDays(today, 14), onPicked: _setDate)),
             ),
             const SizedBox(height: 16),
-            _DateStrip(date: _date, today: today, onPick: _setDate),
+            _tour.mark('tanggal', _DateStrip(date: _date, today: today, onPick: _setDate)),
             const SizedBox(height: 14),
             if (items.isNotEmpty) ...[
-              _Progress(decided: decided, total: items.length),
+              _tour.mark('progres', _Progress(decided: decided, total: items.length)),
               const SizedBox(height: 14),
               // ---------- Cari + filter kategori + pilih menu (1 baris) ----------
-              SearchFilterBar(
+              _tour.mark('filter', SearchFilterBar(
                 controller: _search,
                 query: _q,
                 onQueryChanged: _setQuery,
@@ -175,7 +199,7 @@ class _PlanScreenState extends State<PlanScreen> {
                   allKey: _all,
                   onPick: (id) => setState(() => _selected = id),
                 ),
-              ),
+              )),
               const SizedBox(height: 14),
             ],
             if (_loading && _items == null)
@@ -370,7 +394,7 @@ class _AllMenus extends ConsumerWidget {
     final total = items.fold<int>(0, (a, i) => a + (i.finalQuantity ?? i.recommended ?? 0));
     final decided = items.where((i) => i.decided).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
+      _tour.mark('total', Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: AppColors.brand700, borderRadius: BorderRadius.circular(18)),
         child: Row(children: [
@@ -391,9 +415,9 @@ class _AllMenus extends ConsumerWidget {
             Text('$decided dikonfirmasi', style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
           ]),
         ]),
-      ),
+      )),
       const SizedBox(height: 12),
-      Panel(
+      _tour.mark('daftar', Panel(
         padding: EdgeInsets.zero,
         child: Column(children: [
           for (final (k, it) in items.indexed) ...[
@@ -429,7 +453,7 @@ class _AllMenus extends ConsumerWidget {
             ),
           ],
         ]),
-      ),
+      )),
     ]);
   }
 }
@@ -454,6 +478,14 @@ class _RecDetailState extends State<_RecDetail> {
 
   Recommendation get it => widget.item;
   bool get _changed => _qty != it.recommended;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _detailTour.autoStart(context, _detailSteps, stillValid: () => homeTab.value == 1);
+    });
+  }
 
   @override
   void dispose() {
@@ -499,10 +531,10 @@ class _RecDetailState extends State<_RecDetail> {
   Widget build(BuildContext context) {
     final r = it.rationale;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _recCard(r),
+      _detailTour.mark('rekom', _recCard(r)),
       const SizedBox(height: 16),
       if (!it.isCold && _why) ...[_whyCard(r), const SizedBox(height: 16)],
-      if (it.decided) _decidedCard() else _decideCard(),
+      if (it.decided) _detailTour.mark('ubah', _decidedCard()) else _decideCard(),
       if (it.actual != null) ...[
         const SizedBox(height: 12),
         Container(
@@ -571,12 +603,12 @@ class _RecDetailState extends State<_RecDetail> {
         if (!it.isCold)
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(
+            child: _detailTour.mark('kenapa', TextButton.icon(
               style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
               onPressed: () => setState(() => _why = !_why),
               icon: Icon(_why ? Icons.expand_less : Icons.expand_more, size: 18),
               label: Text('Kenapa ${it.recommended} porsi?', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-            ),
+            )),
           ),
       ]),
     );
@@ -776,7 +808,7 @@ class _RecDetailState extends State<_RecDetail> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Jumlah yang akan dimasak', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
         const SizedBox(height: 12),
-        PortionStepper(value: _qty, big: true, onChanged: (v) => setState(() => _qty = v)),
+        _detailTour.mark('jumlah', PortionStepper(value: _qty, big: true, onChanged: (v) => setState(() => _qty = v))),
         if (!it.isCold && delta != 0) ...[
           const SizedBox(height: 6),
           Text('${delta > 0 ? '+' : ''}$delta dari rekomendasi',
@@ -826,13 +858,13 @@ class _RecDetailState extends State<_RecDetail> {
             const SizedBox(width: 10),
           ],
           Expanded(
-            child: FilledButton(
+            child: _detailTour.mark('setujui', FilledButton(
               style: (_changed || it.isCold) ? FilledButton.styleFrom(backgroundColor: AppColors.accent) : null,
               onPressed: _busy || _qty == null ? null : () => _decide(_qty, _reason.text),
               child: _busy
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : Text(it.isCold ? 'Simpan rencana' : (_changed ? 'Simpan ${_qty ?? ''} porsi' : 'Setujui ${_qty ?? ''} porsi')),
-            ),
+            )),
           ),
         ]),
       ]),

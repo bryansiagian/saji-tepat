@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
 import '../auth/login_screen.dart' show FieldLabel;
 import '../home/home_shell.dart';
@@ -15,7 +16,31 @@ class OnboardingScreen extends ConsumerStatefulWidget {
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
+/// Satu panduan per langkah onboarding: Usaha → Menu → Data.
+final _tours = [Tour('mulai_usaha'), Tour('mulai_menu'), Tour('mulai_data')];
+final _progressKey = GlobalKey(debugLabel: 'tour.mulai.progres');
+List<TourStep> _tourSteps(int step) => switch (step) {
+      0 => [
+          TourStep(_progressKey, 'Tiga langkah singkat', 'Isi nama usaha, tambahkan menu, lalu pilih cara memasukkan data. Kurang dari 2 menit.'),
+          const TourStep('nama', 'Nama usaha', 'Nama kantin atau katering kamu. Bisa diubah nanti di Pengaturan.'),
+          const TourStep('lanjut', 'Lanjut', 'Simpan nama usaha dan lanjut ke menu.'),
+        ],
+      1 => [
+          const TourStep('menu', 'Menu yang dijual', 'Tulis 1–3 menu utama dulu, misalnya Nasi Goreng. Harga, foto, dan kategori bisa dilengkapi nanti.'),
+          const TourStep('baris', 'Tambah baris', 'Tambah kolom isian kalau menunya lebih banyak (sampai 6).'),
+          const TourStep('simpan', 'Simpan menu', 'Simpan menu dan lanjut ke langkah terakhir.'),
+        ],
+      _ => [
+          const TourStep('buku', 'Punya buku catatan?', 'Paling disarankan: foto buku catatan penjualan, AI yang membacanya.'),
+          const TourStep('file', 'Punya file Excel/CSV?', 'Unggah riwayat penjualan dari Excel atau Google Sheets.'),
+          const TourStep('manual', 'Isi manual', 'Catat rekap harian langsung di aplikasi.'),
+          const TourStep('kosong', 'Mulai tanpa histori', 'Belum punya catatan? Mulai saja, rekomendasi muncul setelah 7 hari data.'),
+        ],
+    };
+
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+  final Set<int> _toured = {};
+  Tour get _tour => _tours[_step];
   late int _step = ref.read(sessionProvider).menus.isNotEmpty ? 2 : 0;
   late final _storeName = TextEditingController(text: ref.read(sessionProvider).store?.name ?? '');
   final List<TextEditingController> _menus = [TextEditingController(), TextEditingController()];
@@ -47,11 +72,34 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(sessionProvider);
+    // Panduan langkah ini tampil sekali, saat langkahnya pertama kali terbuka.
+    if (_toured.add(_step)) {
+      final step = _step;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tours[step].autoStart(context, _tourSteps(step), stillValid: () => _step == step);
+      });
+    }
     return Scaffold(
-      appBar: AppBar(title: const Logo(size: 30)),
+      appBar: AppBar(
+        title: const Logo(size: 30),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: HelpTipButton(
+              onTour: () => _tour.start(context, _tourSteps(_step)),
+              title: 'Mulai pakai SajiTepat',
+              items: const [
+                HelpItem(label: '1. Usaha', text: 'Nama kantin atau katering kamu.'),
+                HelpItem(label: '2. Menu', text: 'Menu utama yang dijual setiap hari.'),
+                HelpItem(label: '3. Data', text: 'Cara memasukkan penjualan: scan buku, impor file, atau manual.'),
+              ],
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 32), children: [
-          Row(children: [
+          Row(key: _progressKey, children: [
             for (var i = 0; i < 3; i++) ...[
               Container(
                 width: 28,
@@ -84,9 +132,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         const Text('Data setiap toko terpisah dan hanya bisa dilihat pemiliknya.', style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 22),
         const FieldLabel('Nama usaha'),
-        TextField(controller: _storeName, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(hintText: 'Mis. Kantin Saji Tepat')),
+        TextField(key: _tours[0].key('nama'), controller: _storeName, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(hintText: 'Mis. Kantin Saji Tepat')),
         const SizedBox(height: 26),
         FilledButton(
+          key: _tours[0].key('lanjut'),
           onPressed: _busy
               ? null
               : () => _run(() async {
@@ -108,6 +157,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: TextField(
+              key: i == 0 ? _tours[1].key('menu') : null,
               controller: _menus[i],
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(labelText: 'Menu ${i + 1}', hintText: const ['Nasi Goreng', 'Ayam Geprek', 'Es Teh'][i % 3]),
@@ -116,7 +166,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         if (_menus.length < 6)
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(onPressed: () => setState(() => _menus.add(TextEditingController())), icon: const Icon(Icons.add), label: const Text('Tambah baris')),
+            child: TextButton.icon(
+                key: _tours[1].key('baris'),
+                onPressed: () => setState(() => _menus.add(TextEditingController())),
+                icon: const Icon(Icons.add),
+                label: const Text('Tambah baris')),
           ),
         const SizedBox(height: 16),
         Row(children: [
@@ -124,6 +178,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: FilledButton(
+              key: _tours[1].key('simpan'),
               onPressed: _busy
                   ? null
                   : () => _run(() async {
@@ -142,7 +197,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ];
 
   List<Widget> _sourceStep() {
-    Widget choice(IconData icon, String title, String text, VoidCallback onTap, {bool highlight = false, Color bg = AppColors.brand50, Color fg = AppColors.brand}) => Padding(
+    Widget choice(String tag, IconData icon, String title, String text, VoidCallback onTap, {bool highlight = false, Color bg = AppColors.brand50, Color fg = AppColors.brand}) => Padding(
+          key: _tours[2].key(tag),
           padding: const EdgeInsets.only(bottom: 10),
           child: Material(
             color: highlight ? AppColors.accent50 : AppColors.surface,
@@ -177,10 +233,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       const SizedBox(height: 6),
       const Text('Pilih salah satu. Cara lain tetap bisa dipakai nanti.', style: TextStyle(color: AppColors.muted)),
       const SizedBox(height: 18),
-      choice(Icons.photo_camera_outlined, 'Saya punya buku catatan', 'Foto halaman buku, AI membaca, kamu periksa & konfirmasi.', () => _finish(3, push: '/scan'), highlight: true),
-      choice(Icons.upload_file_outlined, 'Saya punya CSV / Excel', 'Unggah file, cek pratinjau, lalu simpan.', () => _finish(3, push: '/impor'), bg: AppColors.info50, fg: AppColors.infoInk),
-      choice(Icons.edit_note_rounded, 'Isi manual', 'Catat rekap per hari di tab Rekap.', () => _finish(2)),
-      choice(Icons.auto_awesome_outlined, 'Mulai tanpa histori', 'Rencanakan manual; rekomendasi muncul setelah 7 hari data.', () => _finish(1), bg: AppColors.stockout50, fg: AppColors.stockout),
+      choice('buku', Icons.photo_camera_outlined, 'Saya punya buku catatan', 'Foto halaman buku, AI membaca, kamu periksa & konfirmasi.', () => _finish(3, push: '/scan'), highlight: true),
+      choice('file', Icons.upload_file_outlined, 'Saya punya CSV / Excel', 'Unggah file, cek pratinjau, lalu simpan.', () => _finish(3, push: '/impor'), bg: AppColors.info50, fg: AppColors.infoInk),
+      choice('manual', Icons.edit_note_rounded, 'Isi manual', 'Catat rekap per hari di tab Rekap.', () => _finish(2)),
+      choice('kosong', Icons.auto_awesome_outlined, 'Mulai tanpa histori', 'Rencanakan manual; rekomendasi muncul setelah 7 hari data.', () => _finish(1), bg: AppColors.stockout50, fg: AppColors.stockout),
     ];
   }
 }

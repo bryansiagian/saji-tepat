@@ -11,6 +11,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/category_chips.dart';
 import '../../widgets/photo.dart';
+import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
 import 'category_sheet.dart';
 
@@ -20,10 +21,38 @@ class MenusScreen extends ConsumerStatefulWidget {
   ConsumerState<MenusScreen> createState() => _MenusScreenState();
 }
 
+final _tour = Tour('menu');
+final _formTour = Tour('menu_form');
+const _steps = [
+  TourStep('tambah', 'Tambah', 'Tambah menu baru atau kategori baru.'),
+  TourStep('kategori', 'Kelola kategori', 'Buat, ganti nama, atau hapus kategori seperti Makanan dan Minuman.'),
+  TourStep('statistik', 'Ringkasan menu', 'Jumlah menu aktif dan rata-rata margin bahan dari harga jual.'),
+  TourStep('filter', 'Cari & saring', 'Cari menu atau saring per kategori.'),
+  TourStep('opsi', 'Ubah menu', 'Ubah nama, harga, foto, dan kapasitas. Menu yang sudah tidak dijual bisa dinonaktifkan tanpa menghapus riwayatnya.'),
+  TourStep('harga', 'Harga & biaya bahan', 'Dipakai untuk menghitung margin dan nilai kerugian makanan yang terbuang.'),
+  TourStep('alias', 'Alias di buku', 'Singkatan yang kamu tulis di buku catatan (mis. NG untuk Nasi Goreng) supaya Scan dan Impor langsung mengenali menunya.'),
+];
+const _formSteps = [
+  TourStep('foto', 'Foto makanan', 'Opsional. Foto membantu menu lebih mudah dikenali di semua halaman.'),
+  TourStep('nama', 'Nama menu', 'Nama menu seperti yang dijual, misalnya Nasi Goreng.'),
+  TourStep('kategori', 'Kategori', 'Kelompokkan menu supaya mudah disaring.'),
+  TourStep('harga', 'Harga & biaya', 'Harga jual dan biaya bahan per porsi. Boleh dikosongkan.'),
+  TourStep('kapasitas', 'Kapasitas per hari', 'Batas porsi yang sanggup dimasak sehari. Rekomendasi tidak akan melebihi angka ini.'),
+  TourStep('simpan', 'Simpan', 'Simpan menu. Menu langsung muncul di Rencana dan Rekap.'),
+];
+
 class _MenusScreenState extends ConsumerState<MenusScreen> {
   String _q = '';
   String _cat = '';
   final _search = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _tour.autoStart(context, _steps);
+    });
+  }
 
   @override
   void dispose() {
@@ -116,9 +145,10 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
       appBar: AppBar(
         title: const Text('Menu'),
         actions: [
-          const Padding(
-            padding: EdgeInsets.only(right: 4),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
             child: HelpTipButton(
+              onTour: () => _tour.start(context, _steps),
               title: 'Panduan Menu',
               items: [
                 HelpItem(label: 'Satuan porsi', text: 'Semua menu dihitung per porsi.'),
@@ -127,10 +157,11 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
               ],
             ),
           ),
-          IconButton(tooltip: 'Kelola kategori', icon: const Icon(Icons.category_outlined), onPressed: () => _categories(context)),
+          _tour.mark('kategori', IconButton(tooltip: 'Kelola kategori', icon: const Icon(Icons.category_outlined), onPressed: () => _categories(context))),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: PopupMenuButton<String>(
+              key: _tour.key('tambah'),
               tooltip: 'Tambah menu atau kategori',
               position: PopupMenuPosition.under,
               color: AppColors.surface,
@@ -186,7 +217,7 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
           if (all.isEmpty)
             const Panel(child: EmptyView(icon: Icons.restaurant_menu, title: 'Belum ada menu', text: 'Tambahkan menu yang kamu jual setiap hari.'))
           else ...[
-            Row(children: [
+            _tour.mark('statistik', Row(children: [
               Expanded(
                 child: _Stat(icon: Icons.restaurant_menu_rounded, bg: AppColors.brand50, fg: AppColors.brand, label: 'Menu aktif', value: '${active.length}', unit: '/ ${all.length}'),
               ),
@@ -200,13 +231,13 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
                     value: avgMargin == null ? '—' : '${avgMargin.round()}%',
                     unit: 'rata-rata'),
               ),
-            ]),
+            ])),
             if (missingCost > 0) ...[
               const SizedBox(height: 10),
               AlertBox.warn('$missingCost menu belum punya biaya bahan. Isi agar nilai makanan terbuang bisa dihitung.'),
             ],
             const SizedBox(height: 14),
-            SearchFilterBar(
+            _tour.mark('filter', SearchFilterBar(
               controller: _search,
               query: _q,
               onQueryChanged: (v) => setState(() => _q = v),
@@ -218,7 +249,7 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
               categories: catOpts,
               selectedCategory: _cat,
               onCategoryChanged: (c) => setState(() => _cat = c),
-            ),
+            )),
             const SizedBox(height: 14),
             if (menus.isEmpty)
               Padding(
@@ -250,6 +281,7 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
                         ]),
                       ),
                       PopupMenuButton<String>(
+                        key: i == 0 ? _tour.key('opsi') : null,
                         icon: const Icon(Icons.more_vert_rounded, color: AppColors.muted),
                         onSelected: (v) async {
                           if (v == 'edit') await _edit(context, ref, m);
@@ -272,6 +304,7 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
                     ]),
                     const SizedBox(height: 14),
                     Container(
+                      key: i == 0 ? _tour.key('harga') : null,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(14)),
                       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -298,7 +331,7 @@ class _MenusScreenState extends ConsumerState<MenusScreen> {
                     const SizedBox(height: 12),
                     const Divider(height: 1),
                     const SizedBox(height: 10),
-                    Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    Wrap(key: i == 0 ? _tour.key('alias') : null, spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                       const Padding(
                         padding: EdgeInsets.only(right: 2),
                         child: Text('Alias di buku:', style: TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w600)),
@@ -382,6 +415,14 @@ class _MenuSheetState extends State<_MenuSheet> {
   late String? _photoUrl = widget.menu?.photoUrl;
   XFile? _pendingPhoto;
   bool _photoBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _formTour.autoStart(context, _formSteps);
+    });
+  }
 
   Future<void> _photo() async {
     final has = _photoUrl != null || _pendingPhoto != null;
@@ -481,13 +522,25 @@ class _MenuSheetState extends State<_MenuSheet> {
   Widget build(BuildContext context) => Padding(
         padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(widget.menu == null ? 'Tambah menu' : 'Ubah menu', style: AppText.sheetTitle),
+          Row(children: [
+            Expanded(child: Text(widget.menu == null ? 'Tambah menu' : 'Ubah menu', style: AppText.sheetTitle)),
+            HelpTipButton(
+              small: true,
+              onTour: () => _formTour.start(context, _formSteps),
+              title: 'Isian menu',
+              items: const [
+                HelpItem(label: 'Wajib', text: 'Hanya nama menu yang wajib diisi.'),
+                HelpItem(label: 'Biaya bahan', text: 'Dipakai untuk menghitung margin dan kerugian makanan terbuang.'),
+              ],
+            ),
+          ]),
           const SizedBox(height: 14),
-          _photoField(),
+          _formTour.mark('foto', _photoField()),
           const SizedBox(height: 16),
-          TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: 'Nama menu', errorText: _f['name'])),
+          _formTour.mark('nama', TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: 'Nama menu', errorText: _f['name']))),
           const SizedBox(height: 12),
           DropdownButtonFormField<String?>(
+            key: _formTour.key('kategori'),
             initialValue: widget.categories.any((c) => c.id == _category) ? _category : null,
             decoration: InputDecoration(
                 labelText: 'Kategori',
@@ -500,17 +553,17 @@ class _MenuSheetState extends State<_MenuSheet> {
             onChanged: (v) => setState(() => _category = v),
           ),
           const SizedBox(height: 12),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _formTour.mark('harga', Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: MoneyField(label: 'Harga jual', value: _price, hint: 'opsional', errorText: _f['price_idr'], onChanged: (v) => _price = v)),
             const SizedBox(width: 8),
             Expanded(child: MoneyField(label: 'Bahan/porsi', value: _cost, hint: 'opsional', errorText: _f['cost_per_portion_idr'], onChanged: (v) => _cost = v)),
-          ]),
+          ])),
           const SizedBox(height: 12),
-          NumField(label: 'Kapasitas produksi/hari (porsi)', value: _cap, hint: 'opsional', errorText: _f['capacity'], onChanged: (v) => _cap = v),
+          _formTour.mark('kapasitas', NumField(label: 'Kapasitas produksi/hari (porsi)', value: _cap, hint: 'opsional', errorText: _f['capacity'], onChanged: (v) => _cap = v)),
           const SizedBox(height: 6),
           const Text('Rekomendasi tidak akan melebihi kapasitas.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
           const SizedBox(height: 18),
-          FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Menyimpan…' : 'Simpan')),
+          _formTour.mark('simpan', FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Menyimpan…' : 'Simpan'))),
         ]),
       );
 }

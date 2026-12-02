@@ -5,6 +5,7 @@ import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/validate.dart';
+import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
 
 /// Buka lembar tambah/ubah rekap. Mengembalikan true bila tersimpan/terhapus.
@@ -104,12 +105,31 @@ class RecordSheet extends StatefulWidget {
   State<RecordSheet> createState() => _RecordSheetState();
 }
 
+final _recTour = Tour('rekap_satu');
+const _recSteps = [
+  TourStep('menu', 'Pilih menu', 'Ketuk untuk mencari dan memilih menu yang mau dicatat.'),
+  TourStep('tanggal', 'Tanggal', 'Tanggal penjualan yang dicatat.'),
+  TourStep('tutup', 'Tidak dijual', 'Aktifkan kalau menu ini tidak dijual di hari itu.'),
+  TourStep('angka', 'Angka penjualan', 'Diproduksi, terjual, dan terbuang. Kosongkan kalau tidak tahu (kosong ≠ 0).'),
+  TourStep('stok', 'Stok habis?', 'Tandai kalau menu ini habis terjual.'),
+  TourStep('catatan', 'Catatan', 'Opsional, misalnya "hujan" atau "ada pesanan katering".'),
+  TourStep('simpan', 'Simpan', 'Simpan rekap ini ke riwayat.'),
+];
+
 class _RecordSheetState extends State<RecordSheet> {
   late final RecordInput _i = widget.rec != null
       ? RecordInput.from(widget.rec!)
       : RecordInput(menuId: widget.menuId ?? widget.menus.firstWhere((m) => m.active, orElse: () => widget.menus.first).id, businessDate: widget.date ?? addDays(todayStore(), -1));
   Map<String, String> _e = {};
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _recTour.autoStart(context, _recSteps);
+    });
+  }
 
   Future<void> _save() async {
     _e = validateRecord(_i, todayStore());
@@ -156,27 +176,40 @@ class _RecordSheetState extends State<RecordSheet> {
       padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(editing ? 'Ubah rekap' : 'Tambah rekap', style: AppText.sheetTitle),
+          Row(children: [
+            Expanded(child: Text(editing ? 'Ubah rekap' : 'Tambah rekap', style: AppText.sheetTitle)),
+            HelpTipButton(
+              small: true,
+              onTour: () => _recTour.start(context, _recSteps),
+              title: 'Isi rekap',
+              items: const [
+                HelpItem(label: 'Kosong ≠ 0', text: 'Biarkan kosong kalau angkanya tidak diketahui.'),
+                HelpItem(label: 'Terbuang', text: 'Hanya porsi yang benar-benar dibuang. Sisa yang masih layak bukan terbuang.'),
+              ],
+            ),
+          ]),
           const SizedBox(height: 14),
           if (!editing) ...[
             MenuPickerField(
+              key: _recTour.key('menu'),
               menus: widget.menus.where((m) => m.active).toList(),
               value: _i.menuId,
               onChanged: (v) => setState(() => _i.menuId = v),
             ),
             const SizedBox(height: 12),
-            DateBar(date: _i.businessDate, max: todayStore(), onChanged: (d) => setState(() => _i.businessDate = d)),
+            _recTour.mark('tanggal', DateBar(date: _i.businessDate, max: todayStore(), onChanged: (d) => setState(() => _i.businessDate = d))),
             if (_e['business_date'] != null) Text(_e['business_date']!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
             const SizedBox(height: 4),
           ] else
             Text('${widget.rec!.menuName} · ${dayLong(widget.rec!.businessDate)}', style: const TextStyle(color: AppColors.muted)),
           SwitchListTile(
+            key: _recTour.key('tutup'),
             contentPadding: EdgeInsets.zero,
             value: _i.isClosed,
             title: const Text('Tidak dijual hari itu'),
             onChanged: (v) => setState(() => _i.isClosed = v),
           ),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(key: _recTour.key('angka'), crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
                 child: PortionStepper(
                     label: 'Diproduksi', color: AppColors.produced, value: _i.produced, enabled: !_i.isClosed, error: _e['produced'] != null, onChanged: (v) => setState(() => _i.produced = v))),
@@ -196,12 +229,12 @@ class _RecordSheetState extends State<RecordSheet> {
                   style: const TextStyle(color: AppColors.danger, fontSize: 12.5, fontWeight: FontWeight.w700)),
             ),
           const SizedBox(height: 10),
-          Row(children: [
+          Row(key: _recTour.key('stok'), children: [
             const Expanded(child: Text('Stok habis di hari itu?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
             TriStateChips(value: _i.stockout, enabled: !_i.isClosed, onChanged: (v) => setState(() => _i.stockout = v)),
           ]),
           const SizedBox(height: 10),
-          TextFormField(initialValue: _i.note, decoration: const InputDecoration(labelText: 'Catatan (opsional)'), onChanged: (v) => _i.note = v),
+          TextFormField(key: _recTour.key('catatan'), initialValue: _i.note, decoration: const InputDecoration(labelText: 'Catatan (opsional)'), onChanged: (v) => _i.note = v),
           if (_e['is_closed'] != null) Text(_e['is_closed']!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
           const SizedBox(height: 16),
           Row(children: [
@@ -214,7 +247,7 @@ class _RecordSheetState extends State<RecordSheet> {
               ),
               const SizedBox(width: 10),
             ],
-            Expanded(child: FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Menyimpan…' : 'Simpan'))),
+            Expanded(child: FilledButton(key: _recTour.key('simpan'), onPressed: _busy ? null : _save, child: Text(_busy ? 'Menyimpan…' : 'Simpan'))),
           ]),
         ]),
       ),

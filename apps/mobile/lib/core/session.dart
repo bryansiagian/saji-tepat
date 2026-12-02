@@ -67,6 +67,20 @@ class Session extends StateNotifier<SessionState> {
   Future<void> register(String name, String email, String password, String storeName, String otp) async => _apply(await Api.I.post(
       '/api/v1/auth/register', {'name': name, 'email': email, 'password': password, 'store_name': storeName, 'otp': otp, 'timezone': 'Asia/Jakarta'}));
 
+  /// Lupa kata sandi: kirim kode OTP ke email terdaftar. Mengembalikan jeda (detik) sebelum boleh kirim ulang.
+  Future<int> requestResetOtp(String email) async {
+    final r = await Api.I.post('/api/v1/auth/password/forgot', {'email': email});
+    return (r['resend_after_seconds'] as num?)?.toInt() ?? 60;
+  }
+
+  /// Cek kode OTP reset (tanpa memakainya) sebelum pengguna mengisi kata sandi baru.
+  Future<void> verifyResetOtp(String email, String otp) async =>
+      Api.I.post('/api/v1/auth/password/forgot/verify', {'email': email, 'otp': otp});
+
+  /// Ganti kata sandi memakai kode OTP, lalu langsung masuk.
+  Future<void> resetPassword(String email, String otp, String newPassword) async => _apply(await Api.I.post(
+      '/api/v1/auth/password/reset', {'email': email, 'otp': otp, 'new_password': newPassword}));
+
   Future<void> loginWithGoogle(String idToken, {String storeName = ''}) async => _apply(await Api.I.post(
       '/api/v1/auth/google', {'id_token': idToken, 'store_name': storeName, 'timezone': 'Asia/Jakarta'}));
 

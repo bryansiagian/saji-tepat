@@ -13,7 +13,10 @@ import '../../widgets/common.dart';
 class AuthScaffold extends StatelessWidget {
   final String title, subtitle;
   final Widget child;
-  const AuthScaffold({super.key, required this.title, required this.subtitle, required this.child});
+
+  /// Tombol bantuan (?) di pojok kanan atas, sejajar logo.
+  final Widget? help;
+  const AuthScaffold({super.key, required this.title, required this.subtitle, required this.child, this.help});
 
   @override
   Widget build(BuildContext context) {
@@ -57,10 +60,14 @@ class AuthScaffold extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 7),
-                                child: Logo(size: 34, light: true),
-                              ),
+                              Row(children: [
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 7),
+                                  child: Logo(size: 34, light: true),
+                                ),
+                                const Spacer(),
+                                ?help,
+                              ]),
                               const SizedBox(height: 26),
                               Padding(
                                 padding: const EdgeInsets.only(right: 56),
@@ -192,8 +199,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
             ),
-            if (_error != null) ...[const SizedBox(height: 14), AlertBox.danger(_error!)],
-            const SizedBox(height: 20),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _busy
+                    ? null
+                    : () {
+                        final email = _email.text.trim();
+                        context.push(email.isEmpty ? '/lupa-sandi' : Uri(path: '/lupa-sandi', queryParameters: {'email': email}).toString());
+                      },
+                child: const Text('Lupa kata sandi?', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ),
+            if (_error != null) ...[const SizedBox(height: 6), AlertBox.danger(_error!)],
+            const SizedBox(height: 14),
             FilledButton(
               onPressed: _busy ? null : _submit,
               child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Masuk'),

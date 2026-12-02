@@ -10,7 +10,26 @@ import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
+
+final _tour = Tour('impor');
+final _previewTour = Tour('impor_pratinjau');
+const _tourSteps = [
+  TourStep('tahap', 'Tiga langkah', 'Unggah file, periksa hasil bacaan, lalu simpan. Posisi kamu sekarang ditandai hijau.'),
+  TourStep('pilih', 'Pilih file', 'Ketuk untuk memilih file Excel (.xlsx) atau CSV dari HP. Judul dan urutan kolom boleh bebas, AI yang mencocokkan.', radius: 20),
+  TourStep('bantuan', 'Contoh file', 'Lihat contoh isi file dan kolom apa saja yang dibaca lewat tombol ? ini.'),
+];
+const _previewSteps = [
+  TourStep('file', 'File yang dibaca', 'Jumlah baris, yang siap disimpan, yang bermasalah, dan yang tanggalnya sudah ada. Ketuk Ganti untuk memilih file lain.'),
+  TourStep('kolom', 'Kolom dibaca AI', 'Cek sekilas: kolom di file kamu dicocokkan ke Tanggal, Menu, Terjual, dan lainnya.'),
+  TourStep('menubaru', 'Menu baru', 'Menu yang belum ada akan dibuat otomatis saat disimpan. Ketuk kategorinya untuk mengubah.'),
+  TourStep('asing', 'Menu belum terdaftar', 'Tambahkan sebagai menu baru, atau jadikan alias (nama lain) dari menu yang sudah ada.'),
+  TourStep('saring', 'Saring pratinjau', 'Tampilkan hanya menu baru, data yang sudah ada, atau baris yang bermasalah.'),
+  TourStep('pratinjau', 'Pratinjau baris', 'Isi tiap baris setelah dibaca. Baris merah tidak akan disimpan.'),
+  TourStep('duplikat', 'Data tanggal yang sama', 'Perbarui untuk menimpa angka lama, atau Lewati supaya laporan lama tetap.'),
+  TourStep('simpan', 'Simpan ke riwayat', 'Simpan semua baris yang siap ke riwayat penjualan.'),
+];
 
 class ImportScreen extends ConsumerStatefulWidget {
   const ImportScreen({super.key});
@@ -27,6 +46,14 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   String _dup = 'replace';
   Map<String, dynamic>? _result;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _tour.autoStart(context, _tourSteps, stillValid: () => _p == null);
+    });
+  }
 
   Future<void> _pick() async {
     final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['csv', 'txt', 'xlsx']);
@@ -53,6 +80,9 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       final form = FormData.fromMap({'file': MultipartFile.fromBytes(bytes, filename: _fileName ?? 'riwayat.csv')});
       final r = await Api.I.upload('/api/v1/imports/csv/preview', form);
       setState(() => _p = Preview.fromJson(r));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _previewTour.autoStart(context, _previewSteps, stillValid: () => _p != null && _result == null);
+      });
     } catch (e) {
       setState(() {
         _p = null;
@@ -193,10 +223,11 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Impor Excel / CSV'),
-        actions: const [
+        actions: [
           Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: HelpTipButton(
+            padding: const EdgeInsets.only(right: 16),
+            child: _tour.mark('bantuan', HelpTipButton(
+              onTour: () => _p != null && _result == null ? _previewTour.start(context, _previewSteps) : _tour.start(context, _tourSteps),
               title: 'Panduan Impor Excel / CSV',
               items: [
                 HelpItem(label: 'Format file', text: 'Mendukung file Excel (.xlsx) dan CSV (.csv pemisah koma atau titik koma).'),
@@ -205,8 +236,8 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                 HelpItem(label: 'Pemetaan AI', text: 'Urutan & judul kolom bebas; AI membaca isi tabel untuk memetakan kolom serta mengelompokkan menu baru.'),
                 HelpItem(label: 'Kosong ≠ 0', text: 'Sel kosong berarti tidak diketahui (bukan nol); nominal rupiah tidak dianggap porsi.'),
               ],
-              extra: _SampleFileTable(),
-            ),
+              extra: const _SampleFileTable(),
+            )),
           ),
         ],
       ),
@@ -238,13 +269,13 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                             ]),
                           ),
                           const SizedBox(width: 8),
-                          SegmentedButton<String>(
+                          _previewTour.mark('duplikat', SegmentedButton<String>(
                             showSelectedIcon: false,
                             style: const ButtonStyle(visualDensity: VisualDensity.compact),
                             segments: const [ButtonSegment(value: 'replace', label: Text('Perbarui')), ButtonSegment(value: 'skip', label: Text('Lewati'))],
                             selected: {_dup},
                             onSelectionChanged: (v) => setState(() => _dup = v.first),
-                          ),
+                          )),
                         ]),
                       );
                     }
@@ -262,17 +293,17 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                   }),
                   SizedBox(
                     width: double.infinity,
-                    child: FilledButton(
+                    child: _previewTour.mark('simpan', FilledButton(
                       onPressed: _busy || p.valid == 0 ? null : _commit,
                       child: Text(_busy ? 'Menyimpan…' : 'Simpan ${p.valid} baris ke riwayat'),
-                    ),
+                    )),
                   ),
                 ]),
               ),
             )
           : null,
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
-        _steps(step),
+        _tour.mark('tahap', _steps(step)),
         const SizedBox(height: 18),
         if (_result != null) ...[
           Panel(
@@ -307,7 +338,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
             ]),
           ),
         ] else if (p == null) ...[
-          Material(
+          _tour.mark('pilih', Material(
             color: AppColors.brand50,
             borderRadius: BorderRadius.circular(20),
             child: InkWell(
@@ -333,11 +364,11 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                 ]),
               ),
             ),
-          ),
+          )),
           const SizedBox(height: 14),
           if (_error != null) ...[AlertBox.danger(_error!), const SizedBox(height: 12)],
         ] else ...[
-          Panel(
+          _previewTour.mark('file', Panel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 const IconBox(Icons.description_outlined, bg: AppColors.brand50, fg: AppColors.brand, size: 38, iconSize: 20, radius: 11),
@@ -353,14 +384,14 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                 if (p.duplicates > 0) Pill.amber('${p.duplicates} sudah ada'),
               ]),
             ]),
-          ),
+          )),
           if (p.missingFields.isNotEmpty) ...[
             const SizedBox(height: 10),
             AlertBox.danger('Kolom wajib tidak ditemukan: ${p.missingFields.join(', ')}. Ubah judul kolom di file (lihat template) atau gunakan versi web untuk memetakan kolom.'),
           ],
           if (p.autoMapped.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Panel(
+            _previewTour.mark('kolom', Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Icon(p.aiSource.isNotEmpty && p.aiSource != 'aturan' ? Icons.auto_awesome_rounded : Icons.view_column_outlined,
@@ -380,11 +411,11 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                     if (p.mapping[f] != null) Pill('${_fieldLabels[f]} ← ${p.mapping[f]}', bg: AppColors.brand50, fg: AppColors.brand700),
                 ]),
               ]),
-            ),
+            )),
           ],
           if (p.newMenus.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Container(
+            _previewTour.mark('menubaru', Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: AppColors.brand50, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.brand100)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -419,11 +450,11 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                     ]),
                   ),
               ]),
-            ),
+            )),
           ],
           if (p.unknownMenus.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Container(
+            _previewTour.mark('asing', Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: AppColors.warn50, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFEFDCB4))),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -442,14 +473,14 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                     TextButton(onPressed: () => _addAlias(n), child: const Text('Alias')),
                   ]),
               ]),
-            ),
+            )),
           ],
           const SizedBox(height: 12),
           const Text('Pratinjau', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           const SizedBox(height: 8),
           Builder(builder: (_) {
             final newCount = p.rows.where((r) => r.newMenu).length;
-            return SingleChildScrollView(
+            return _previewTour.mark('saring', SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
                 for (final opt in [
@@ -466,10 +497,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                   const SizedBox(width: 6),
                 ],
               ]),
-            );
+            ));
           }),
           const SizedBox(height: 10),
-          Panel(
+          _previewTour.mark('pratinjau', Panel(
             padding: EdgeInsets.zero,
             child: Column(children: [
               for (final (i, r) in p.rows
@@ -540,7 +571,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                 ),
               ],
             ]),
-          ),
+          )),
         ],
       ]),
     );

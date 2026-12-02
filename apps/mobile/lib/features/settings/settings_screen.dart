@@ -7,8 +7,23 @@ import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/photo.dart';
+import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
 import '../auth/login_screen.dart' show FieldLabel;
+
+final _tour = Tour('pengaturan');
+const _steps = [
+  TourStep('foto', 'Foto toko', 'Ketuk foto untuk mengganti foto atau logo toko.'),
+  TourStep('nama', 'Profil & toko', 'Nama pemilik dan nama usaha yang tampil di aplikasi.'),
+  TourStep('buffer', 'Buffer produksi', 'Cadangan porsi di atas perkiraan supaya tidak cepat kehabisan. Geser untuk mengatur, contohnya langsung terlihat di bawahnya.'),
+  TourStep('zona', 'Zona waktu', 'Menentukan kapan "hari ini" berganti: WIB, WITA, atau WIT.'),
+  TourStep('simpan', 'Simpan', 'Simpan perubahan profil, buffer, dan zona waktu.'),
+  TourStep('omzet', 'Perkiraan omzet', 'Aktifkan untuk melihat perkiraan omzet di Beranda dan Riwayat.'),
+  TourStep('google', 'Akun Google', 'Tautkan akun Google supaya bisa masuk dengan sekali ketuk.'),
+  TourStep('sandi', 'Kata sandi', 'Buat atau ubah kata sandi akun.'),
+  TourStep('panduan', 'Putar ulang panduan', 'Tampilkan lagi panduan seperti ini di semua halaman.'),
+  TourStep('keluar', 'Keluar', 'Keluar dari akun di HP ini.'),
+];
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -23,6 +38,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late String _tz = ref.read(sessionProvider).store?.timezone ?? 'Asia/Jakarta';
   String? _ownerErr, _nameErr;
   bool _photoBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _tour.autoStart(context, _steps);
+    });
+  }
 
   @override
   void dispose() {
@@ -129,10 +152,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Pengaturan'),
-        actions: const [
+        actions: [
           Padding(
-            padding: EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.only(right: 16),
             child: HelpTipButton(
+              onTour: () => _tour.start(context, _steps),
               title: 'Tentang Pengaturan',
               items: [
                 HelpItem(label: 'Profil & Toko', text: 'Ubah foto toko, nama pemilik, nama usaha, buffer produksi, dan zona waktu.'),
@@ -156,7 +180,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 32), children: [
         // ---------- Profil ----------
-        Panel(
+        _tour.mark('foto', Panel(
           child: Row(children: [
             PhotoBox(
               url: s.store?.photoUrl,
@@ -175,7 +199,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ]),
             ),
           ]),
-        ),
+        )),
         const SizedBox(height: 14),
         // ---------- Toko & Profil ----------
         Panel(
@@ -185,6 +209,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 14),
             const FieldLabel('Nama pemilik'),
             TextField(
+              key: _tour.key('nama'),
               controller: _ownerName,
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(errorText: _ownerErr),
@@ -218,7 +243,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const Spacer(),
               Pill.green('${_buffer.round()}%'),
             ]),
-            Slider(value: _buffer, min: 0, max: 30, divisions: 30, onChanged: (v) => setState(() => _buffer = v)),
+            _tour.mark('buffer', Slider(value: _buffer, min: 0, max: 30, divisions: 30, onChanged: (v) => setState(() => _buffer = v))),
             Text('Estimasi 40 porsi → disarankan ${(40 * (1 + _buffer / 100)).ceil()} porsi',
                 style: const TextStyle(color: AppColors.accent700, fontSize: 12.5, fontWeight: FontWeight.w600)),
             const SizedBox(height: 16),
@@ -236,6 +261,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ]),
             const SizedBox(height: 6),
             DropdownButtonFormField<String>(
+              key: _tour.key('zona'),
               initialValue: _tz,
               isExpanded: true,
               items: [
@@ -245,13 +271,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onChanged: (v) => setState(() => _tz = v ?? _tz),
             ),
             const SizedBox(height: 14),
-            FilledButton(onPressed: _busy ? null : _save, child: const Text('Simpan')),
+            _tour.mark('simpan', FilledButton(onPressed: _busy ? null : _save, child: const Text('Simpan'))),
           ]),
         ),
         const SizedBox(height: 14),
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           child: SwitchListTile.adaptive(
+            key: _tour.key('omzet'),
             secondary: const IconBox(Icons.payments_outlined, bg: AppColors.brand50, fg: AppColors.brand, size: 36, iconSize: 18, radius: 10),
             title: const Text('Tampilkan perkiraan omzet', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
             subtitle: const Text(
@@ -267,6 +294,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           padding: EdgeInsets.zero,
           child: Column(children: [
             ListTile(
+              key: _tour.key('google'),
               leading: IconBox(
                 s.user?.googleEmail != null ? Icons.link_rounded : Icons.add_link_rounded,
                 bg: s.user?.googleEmail != null ? AppColors.brand50 : AppColors.info50,
@@ -291,6 +319,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const Divider(height: 1),
             ListTile(
+              key: _tour.key('sandi'),
               leading: const IconBox(Icons.key_rounded, bg: AppColors.brand50, fg: AppColors.brand, size: 36, iconSize: 18, radius: 10),
               title: Text(s.user?.hasPassword == false ? 'Buat kata sandi' : 'Ubah kata sandi', style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: s.user?.hasPassword == false
@@ -306,6 +335,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const Divider(height: 1),
             ListTile(
+              key: _tour.key('panduan'),
+              leading: const IconBox(Icons.tour_outlined, bg: AppColors.accent50, fg: AppColors.accent700, size: 36, iconSize: 18, radius: 10),
+              title: const Text('Putar ulang panduan', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Tampilkan lagi panduan di setiap halaman', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+              onTap: () async {
+                await Tour.resetAll();
+                if (context.mounted) showSnack(context, 'Panduan akan tampil lagi saat kamu membuka tiap halaman.');
+              },
+            ),
+            const Divider(height: 1),
+            ListTile(
+              key: _tour.key('keluar'),
               leading: const IconBox(Icons.logout_rounded, bg: AppColors.danger50, fg: AppColors.danger, size: 36, iconSize: 18, radius: 10),
               title: const Text('Keluar', style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700)),
               onTap: () => ref.read(sessionProvider.notifier).logout(),
@@ -325,10 +367,26 @@ class _PasswordSheet extends ConsumerStatefulWidget {
   ConsumerState<_PasswordSheet> createState() => _PasswordSheetState();
 }
 
+final _pwTour = Tour('kata_sandi');
+const _pwSteps = [
+  TourStep('saat_ini', 'Kata sandi saat ini', 'Masukkan kata sandi yang sekarang dipakai.'),
+  TourStep('baru', 'Kata sandi baru', 'Minimal 8 karakter, lalu ulangi sekali lagi di bawahnya.'),
+  TourStep('lihat', 'Tampilkan', 'Lihat kata sandi yang kamu ketik supaya tidak salah.'),
+  TourStep('simpan', 'Simpan', 'Simpan kata sandi baru. Perangkat lain akan otomatis keluar.'),
+];
+
 class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
   final _cur = TextEditingController(), _new = TextEditingController(), _conf = TextEditingController();
   Map<String, String> _e = {};
   bool _busy = false, _hide = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _pwTour.autoStart(context, _pwSteps);
+    });
+  }
 
   @override
   void dispose() {
@@ -366,7 +424,8 @@ class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
     }
   }
 
-  Widget _field(String label, TextEditingController c, String key, {String? hint}) => Padding(
+  Widget _field(String label, TextEditingController c, String key, {String? hint, String? tour}) => Padding(
+        key: tour == null ? null : _pwTour.key(tour),
         padding: const EdgeInsets.only(bottom: 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           FieldLabel(label),
@@ -380,12 +439,13 @@ class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(widget.hasPassword ? 'Ubah kata sandi' : 'Buat kata sandi', style: AppText.sheetTitle),
           const SizedBox(height: 18),
-          if (widget.hasPassword) _field('Kata sandi saat ini', _cur, 'current_password'),
-          _field('Kata sandi baru', _new, 'new_password', hint: 'Minimal 8 karakter'),
+          if (widget.hasPassword) _field('Kata sandi saat ini', _cur, 'current_password', tour: 'saat_ini'),
+          _field('Kata sandi baru', _new, 'new_password', hint: 'Minimal 8 karakter', tour: 'baru'),
           _field('Ulangi kata sandi baru', _conf, 'confirm'),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
+              key: _pwTour.key('lihat'),
               style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: AppColors.muted),
               onPressed: () => setState(() => _hide = !_hide),
               icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 18),
@@ -394,6 +454,7 @@ class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
           ),
           const SizedBox(height: 8),
           FilledButton(
+            key: _pwTour.key('simpan'),
             onPressed: _busy ? null : _submit,
             child: Text(_busy ? 'Menyimpan…' : (widget.hasPassword ? 'Ubah kata sandi' : 'Buat kata sandi')),
           ),

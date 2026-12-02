@@ -121,6 +121,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, extractor vision.Extractor) *App
 	v1.POST("/auth/register/otp", otpLimit.Middleware("otp"), authSvc.RequestRegisterOTP)
 	v1.POST("/auth/register", loginLimit.Middleware("register"), authSvc.Register)
 	v1.POST("/auth/login", loginLimit.Middleware("login"), authSvc.Login)
+	v1.POST("/auth/password/forgot", otpLimit.Middleware("otp-reset"), authSvc.RequestResetOTP)
+	v1.POST("/auth/password/forgot/verify", loginLimit.Middleware("reset-verify"), authSvc.VerifyResetOTP)
+	v1.POST("/auth/password/reset", loginLimit.Middleware("reset"), authSvc.ResetPassword)
 	v1.POST("/auth/google", loginLimit.Middleware("google"), authSvc.GoogleAuth)
 
 	p := v1.Group("", authSvc.Middleware())

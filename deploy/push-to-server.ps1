@@ -35,7 +35,7 @@ if (Test-Path $localEnv) {
 Step "1/4 Membungkus kode (deploy + services/api + apps/web)"
 $archive = Join-Path $env:TEMP "sajitepat-deploy.tgz"
 if (Test-Path $archive) { Remove-Item $archive -Force }
-& tar -czf $archive --exclude "services/api/.env" --exclude "services/api/data" --exclude "deploy/.env" --exclude "deploy/backups" `
+& tar -czf $archive --exclude "services/api/.env" --exclude "services/api/data" --exclude "deploy/.env" --exclude "deploy/backups" --exclude "deploy/downloads" `
   --exclude "apps/web/node_modules" --exclude "apps/web/dist" --exclude "apps/web/.env.local" --exclude "apps/web/.vscode" `
   deploy services/api apps/web
 if ($LASTEXITCODE -ne 0) { throw "Gagal membuat arsip." }
@@ -50,7 +50,7 @@ Step "3/4 Membuka arsip & menjalankan container di server"
 $remote = @"
 set -e
 DIR=$Dir
-mkdir -p `$DIR
+mkdir -p `$DIR/deploy/downloads
 tar -xzf ~/sajitepat-deploy.tgz -C `$DIR
 rm -f ~/sajitepat-deploy.tgz
 cd `$DIR/deploy

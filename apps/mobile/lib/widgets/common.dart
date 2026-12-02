@@ -641,7 +641,10 @@ class HelpTipButton extends StatelessWidget {
   final List<HelpItem> items;
   final bool small;
   final Widget? extra;
-  const HelpTipButton({super.key, required this.title, required this.items, this.small = false, this.extra});
+
+  /// Memutar ulang panduan sorotan (coach mark) halaman ini.
+  final VoidCallback? onTour;
+  const HelpTipButton({super.key, required this.title, required this.items, this.small = false, this.extra, this.onTour});
 
   void _show(BuildContext context) {
     showModalBottomSheet<void>(
@@ -687,6 +690,18 @@ class HelpTipButton extends StatelessWidget {
                 const SizedBox(height: 12),
               ],
               const SizedBox(height: 8),
+              if (onTour != null) ...[
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(c);
+                    // tunggu sheet tertutup dulu, baru tampilkan panduan
+                    Future<void>.delayed(const Duration(milliseconds: 280), onTour);
+                  },
+                  icon: const Icon(Icons.tour_outlined, size: 18),
+                  label: const Text('Lihat panduan halaman ini'),
+                ),
+                const SizedBox(height: 8),
+              ],
               FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Mengerti')),
             ],
           ),

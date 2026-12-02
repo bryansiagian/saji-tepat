@@ -316,7 +316,7 @@ function go(id: string) {
             >
           </div>
           <div class="hero-dl">
-            <div class="dl-badge" aria-label="Download Aplikasi Android">
+            <a class="dl-badge" href="/downloads/SajiTepat-v1.0.0.apk" download="SajiTepat-v1.0.0.apk" aria-label="Download Aplikasi Android">
               <span class="dl-ico" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
                   <path d="M17.523 15.341a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-11.046 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152l-2.022 3.504A11.86 11.86 0 0 0 12 7.826c-1.833 0-3.562.404-5.137 1.124L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.659 0 18.76h24c-.344-4.101-2.688-7.574-6.118-9.439" />
@@ -327,7 +327,7 @@ function go(id: string) {
                 <b>Download Aplikasi</b>
               </span>
               <span class="dl-act" aria-hidden="true"><Download :size="17" /></span>
-            </div>
+            </a>
           </div>
           <ul class="ticks">
             <li><ShieldCheck :size="16" /> Data tiap toko terpisah</li>
@@ -802,8 +802,16 @@ function go(id: string) {
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: var(--shadow);
-  user-select: none;
-  cursor: default;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+.dl-badge:hover {
+  transform: translateY(-1px);
+  background: #27372d;
+}
+.dl-badge:active {
+  transform: translateY(0);
 }
 .dl-ico {
   width: 34px;

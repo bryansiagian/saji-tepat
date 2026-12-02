@@ -10,6 +10,7 @@ const router = createRouter({
     { path: '/privasi', name: 'privacy', component: () => import('./views/PrivacyView.vue'), meta: { public: true, title: 'Kebijakan Privasi' } },
     { path: '/masuk', name: 'login', component: () => import('./views/LoginView.vue'), meta: { guest: true, title: 'Masuk' } },
     { path: '/daftar', name: 'register', component: () => import('./views/RegisterView.vue'), meta: { guest: true, title: 'Daftar' } },
+    { path: '/lupa-sandi', name: 'forgot', component: () => import('./views/ForgotPasswordView.vue'), meta: { guest: true, title: 'Lupa Kata Sandi' } },
     { path: '/mulai', name: 'onboarding', component: () => import('./views/OnboardingView.vue'), meta: { title: 'Mulai' } },
     {
       path: '/',

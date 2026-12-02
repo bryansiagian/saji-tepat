@@ -6,9 +6,22 @@ import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/coach_tour.dart';
 import '../../widgets/common.dart';
 
 /// Tinjauan hasil AI: penjual memeriksa foto asli, memperbaiki baris, memilih yang disimpan, lalu konfirmasi.
+final _tour = Tour('tinjau_scan');
+const _steps = [
+  TourStep('foto', 'Foto yang dibaca', 'Foto halaman buku yang dibaca AI. Ketuk untuk memperbesar dan mencocokkan dengan tabel di bawah.'),
+  TourStep('ringkas', 'Ringkasan hasil', 'Berapa baris yang terbaca yakin, berapa yang perlu dicek, dan berapa yang dipilih untuk disimpan.'),
+  TourStep('info', 'Belum tersimpan', 'Tidak ada data yang tersimpan otomatis. Semua masih draf sampai kamu menekan Simpan.'),
+  TourStep('filter', 'Saring baris', 'Tampilkan hanya menu baru, data yang tanggalnya sudah ada, atau baris yang perlu dicek.'),
+  TourStep('baris', 'Periksa tiap baris', 'Cocokkan menu, tanggal, dan angkanya dengan buku. Ketuk untuk mengubah, hilangkan centang kalau baris tidak mau disimpan.'),
+  TourStep('duplikat', 'Data tanggal yang sama', 'Pilih Perbarui untuk menimpa angka lama, atau Lewati supaya laporan lama tetap.'),
+  TourStep('ulang', 'Foto ulang', 'Buang hasil ini dan foto ulang kalau tulisannya banyak yang salah terbaca.'),
+  TourStep('simpan', 'Simpan ke riwayat', 'Simpan baris yang dicentang ke riwayat penjualan.'),
+];
+
 class ScanReviewScreen extends ConsumerStatefulWidget {
   final LedgerScan scan;
   const ScanReviewScreen({super.key, required this.scan});
@@ -24,6 +37,14 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
   Map<String, String> _fieldErr = {};
 
   int get _selected => _rows.where((r) => r.include).length;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _tour.autoStart(context, _steps);
+    });
+  }
 
   Future<void> _confirm() async {
     final chosen = _rows.where((r) => r.include).toList();
@@ -160,6 +181,16 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
         ),
         actions: [
           const Padding(padding: EdgeInsets.only(right: 4), child: Pill.amber('Draf')),
+          HelpTipButton(
+            small: true,
+            onTour: () => _tour.start(context, _steps),
+            title: 'Tinjau hasil scan',
+            items: const [
+              HelpItem(label: 'Belum tersimpan', text: 'Hasil scan masih draf sampai kamu menekan Simpan.'),
+              HelpItem(label: 'Kosong', text: 'Angka kosong berarti tidak diketahui, bukan nol.'),
+              HelpItem(label: 'Menu baru', text: 'Menu yang belum ada bisa dibuat otomatis beserta kategorinya.'),
+            ],
+          ),
           IconButton(tooltip: 'Buang hasil scan', onPressed: _discard, icon: const Icon(Icons.delete_outline_rounded)),
         ],
       ),
@@ -194,7 +225,7 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    SegmentedButton<String>(
+                    _tour.mark('duplikat', SegmentedButton<String>(
                       showSelectedIcon: false,
                       style: const ButtonStyle(visualDensity: VisualDensity.compact),
                       segments: const [
@@ -203,7 +234,7 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                       ],
                       selected: {_dup},
                       onSelectionChanged: (v) => setState(() => _dup = v.first),
-                    ),
+                    )),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -221,22 +252,22 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                 children: [
                   Tooltip(
                     message: 'Buang & foto ulang',
-                    child: OutlinedButton(
+                    child: _tour.mark('ulang', OutlinedButton(
                       style: OutlinedButton.styleFrom(minimumSize: const Size(50, 50), padding: EdgeInsets.zero),
                       onPressed: _busy ? null : _discard,
                       child: const Icon(Icons.refresh_rounded),
-                    ),
+                    )),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: FilledButton(
+                    child: _tour.mark('simpan', FilledButton(
                       onPressed: _busy || _selected == 0 ? null : _confirm,
                       child: Text(
                         _busy
                             ? 'Menyimpan…'
                             : (_selected == 0 && sameDups > 0 ? 'Tidak ada perubahan baru' : 'Simpan $_selected baris ke riwayat'),
                       ),
-                    ),
+                    )),
                   ),
                 ],
               ),
@@ -249,7 +280,7 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
         children: [
           // ---------- Foto ----------
           if (widget.scan.pageCount > 1 && widget.scan.hasImage) ...[
-            SizedBox(
+            _tour.mark('foto', SizedBox(
               height: 170,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
@@ -308,9 +339,9 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                   );
                 },
               ),
-            ),
+            )),
           ] else
-            ClipRRect(
+            _tour.mark('foto', ClipRRect(
               borderRadius: BorderRadius.circular(18),
               child: Container(
                 height: 190,
@@ -364,9 +395,9 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                   ],
                 ),
               ),
-            ),
+            )),
           const SizedBox(height: 14),
-          Wrap(
+          _tour.mark('ringkas', Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
@@ -374,13 +405,13 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
               if (needs > 0) Pill('$needs perlu dicek', bg: AppColors.accent50, fg: AppColors.accent700, icon: Icons.warning_amber_rounded),
               Pill('$_selected dipilih', bg: AppColors.surface, fg: AppColors.ink2),
             ],
-          ),
+          )),
           const SizedBox(height: 12),
           for (final e in widget.scan.pageErrors) ...[AlertBox.warn(e), const SizedBox(height: 8)],
-          const AlertBox.info('Belum ada yang tersimpan. Periksa tiap baris, ketuk untuk mengubah, lalu tekan Simpan. Kosong = tidak diketahui.'),
+          _tour.mark('info', const AlertBox.info('Belum ada yang tersimpan. Periksa tiap baris, ketuk untuk mengubah, lalu tekan Simpan. Kosong = tidak diketahui.')),
           if (newCount > 0 || dupCount > 0 || needs > 0) ...[
             const SizedBox(height: 10),
-            SingleChildScrollView(
+            _tour.mark('filter', SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
@@ -399,7 +430,7 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
                   ],
                 ],
               ),
-            ),
+            )),
           ],
           const SizedBox(height: 14),
           if (_rows.isEmpty)
@@ -416,7 +447,10 @@ class _ScanReviewScreenState extends ConsumerState<ScanReviewScreen> {
               ),
               child: Column(
                 children: [
-                  for (final (i, r) in shownRows.indexed) ...[if (i > 0) const Divider(height: 1, color: AppColors.line), _rowCard(i, r, menus)],
+                  for (final (i, r) in shownRows.indexed) ...[
+                    if (i > 0) const Divider(height: 1, color: AppColors.line),
+                    i == 0 ? _tour.mark('baris', _rowCard(i, r, menus)) : _rowCard(i, r, menus),
+                  ],
                 ],
               ),
             ),

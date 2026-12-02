@@ -25,6 +25,7 @@ import (
 
 const (
 	otpPurposeRegister = "register"
+	otpPurposeReset    = "reset_password"
 	otpMaxAttempts     = 5
 	otpResendAfter     = 60 * time.Second
 	otpMaxPerHour      = 5
@@ -84,11 +85,16 @@ func (s *Service) RequestRegisterOTP(c *gin.Context) {
 		httpx.Fail(c, httpx.Validation("Email sudah terdaftar.", map[string]string{"email": "Email sudah terdaftar. Silakan masuk."}))
 		return
 	}
+	s.sendOTP(c, email, otpPurposeRegister)
+}
 
+// sendOTP membuat kode baru untuk email & tujuan tertentu (dengan jeda kirim ulang dan batas per jam),
+// lalu mengirimkannya lewat email.
+func (s *Service) sendOTP(c *gin.Context, email, purpose string) {
 	var lastAt *time.Time
 	var lastHour int
 	if err := s.Pool.QueryRow(c, `SELECT max(created_at), count(*) FILTER (WHERE created_at > now() - interval '1 hour')
-		FROM email_otps WHERE lower(email)=$1 AND purpose=$2`, email, otpPurposeRegister).Scan(&lastAt, &lastHour); err != nil {
+		FROM email_otps WHERE lower(email)=$1 AND purpose=$2`, email, purpose).Scan(&lastAt, &lastHour); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
@@ -113,11 +119,11 @@ func (s *Service) RequestRegisterOTP(c *gin.Context) {
 	err = pgx.BeginFunc(c, s.Pool, func(tx pgx.Tx) error {
 		// Kode lama tidak berlaku lagi begitu kode baru dibuat.
 		if _, err := tx.Exec(c, `UPDATE email_otps SET consumed_at=now()
-			WHERE lower(email)=$1 AND purpose=$2 AND consumed_at IS NULL`, email, otpPurposeRegister); err != nil {
+			WHERE lower(email)=$1 AND purpose=$2 AND consumed_at IS NULL`, email, purpose); err != nil {
 			return err
 		}
 		return tx.QueryRow(c, `INSERT INTO email_otps (email, purpose, code_hash, expires_at) VALUES ($1,$2,$3,$4) RETURNING id`,
-			email, otpPurposeRegister, s.hashOTP(email, otpPurposeRegister, code), expires).Scan(&id)
+			email, purpose, s.hashOTP(email, purpose, code), expires).Scan(&id)
 	})
 	if err != nil {
 		httpx.Fail(c, err)
@@ -126,7 +132,7 @@ func (s *Service) RequestRegisterOTP(c *gin.Context) {
 
 	ctx, cancel := context.WithTimeout(c, 25*time.Second)
 	defer cancel()
-	if err := s.mailer().Send(ctx, otpMessage(email, code, s.otpTTL())); err != nil {
+	if err := s.mailer().Send(ctx, otpMessage(email, purpose, code, s.otpTTL())); err != nil {
 		slog.Error("gagal mengirim email OTP", "err", err)
 		_, _ = s.Pool.Exec(context.Background(), `DELETE FROM email_otps WHERE id=$1`, id)
 		httpx.Fail(c, httpx.Unavailable("EMAIL_SEND_FAILED", "Kode OTP gagal dikirim. Periksa alamat email atau coba lagi sebentar lagi."))
@@ -193,17 +199,25 @@ func (s *Service) mailer() mailer.Sender {
 	return s.Mailer
 }
 
-func otpMessage(email, code string, ttl time.Duration) mailer.Message {
+func otpMessage(email, purpose, code string, ttl time.Duration) mailer.Message {
 	mins := int(ttl.Minutes())
-	text := fmt.Sprintf("Kode verifikasi SajiTepat kamu: %s\n\nKode berlaku %d menit. Jangan berikan kode ini kepada siapa pun.\n"+
-		"Jika kamu tidak merasa mendaftar di SajiTepat, abaikan email ini.", code, mins)
+	intro := "Halo, gunakan kode berikut untuk memverifikasi email"
+	ignore := "Jika kamu tidak merasa mendaftar di SajiTepat, abaikan email ini."
+	subject := "Kode verifikasi SajiTepat: "
+	if purpose == otpPurposeReset {
+		intro = "Halo, ada permintaan mengatur ulang kata sandi untuk akun"
+		ignore = "Jika kamu tidak meminta reset kata sandi, abaikan email ini. Kata sandimu tidak berubah."
+		subject = "Kode reset kata sandi SajiTepat: "
+	}
+	text := fmt.Sprintf("%s %s.\n\nKode kamu: %s\n\nKode berlaku %d menit. Jangan berikan kode ini kepada siapa pun.\n%s",
+		intro, email, code, mins, ignore)
 	htmlBody := fmt.Sprintf(`<!doctype html><html><body style="margin:0;background:#f6f3ec;font-family:Arial,Helvetica,sans-serif;color:#1d2a22">
 <table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%%" style="max-width:460px;background:#ffffff;border-radius:16px;padding:32px" cellpadding="0" cellspacing="0">
 <tr><td style="font-size:22px;font-weight:700"><span style="color:#0f5135">Saji</span><span style="color:#e8743b">Tepat</span></td></tr>
-<tr><td style="padding-top:20px;font-size:15px;line-height:1.5">Halo, gunakan kode berikut untuk memverifikasi email <b>%s</b>:</td></tr>
+<tr><td style="padding-top:20px;font-size:15px;line-height:1.5">%s <b>%s</b>. Gunakan kode berikut:</td></tr>
 <tr><td align="center" style="padding:24px 0"><div style="display:inline-block;font-size:34px;font-weight:800;letter-spacing:10px;color:#0f5135;background:#e8f3ec;border-radius:12px;padding:14px 22px">%s</div></td></tr>
-<tr><td style="font-size:13px;line-height:1.5;color:#5b6b61">Kode berlaku %d menit. Jangan berikan kode ini kepada siapa pun, termasuk yang mengaku dari SajiTepat.<br><br>Jika kamu tidak merasa mendaftar, abaikan email ini.</td></tr>
-</table></td></tr></table></body></html>`, html.EscapeString(email), code, mins)
-	return mailer.Message{To: email, Subject: "Kode verifikasi SajiTepat: " + code, Text: text, HTML: htmlBody}
+<tr><td style="font-size:13px;line-height:1.5;color:#5b6b61">Kode berlaku %d menit. Jangan berikan kode ini kepada siapa pun, termasuk yang mengaku dari SajiTepat.<br><br>%s</td></tr>
+</table></td></tr></table></body></html>`, intro, html.EscapeString(email), code, mins, html.EscapeString(ignore))
+	return mailer.Message{To: email, Subject: subject + code, Text: text, HTML: htmlBody}
 }
