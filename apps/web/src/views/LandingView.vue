@@ -20,6 +20,8 @@ import {
   Monitor,
   Menu as MenuIcon,
   X,
+  Mail,
+  Phone,
 } from "lucide-vue-next";
 import Logo from "../components/Logo.vue";
 import PhoneFrame from "../components/landing/PhoneFrame.vue";
@@ -212,6 +214,33 @@ const backShot = computed(() => backShots[shotIdx.value % backShots.length]);
 
 let flowTimer: ReturnType<typeof setInterval> | undefined;
 let shotTimer: ReturnType<typeof setInterval> | undefined;
+
+const navItems = [
+  { id: "fitur", label: "Fitur" },
+  { id: "cara-kerja", label: "Cara kerja" },
+  { id: "tampilan", label: "Tampilan" },
+  { id: "faq", label: "FAQ" },
+];
+const activeSection = ref("");
+
+function updateActiveSection() {
+  const scrollBottom = window.innerHeight + window.scrollY;
+  const docHeight = document.documentElement.scrollHeight;
+  if (scrollBottom >= docHeight - 24) {
+    activeSection.value = "faq";
+    return;
+  }
+  let currentId = "";
+  for (const item of navItems) {
+    const el = document.getElementById(item.id);
+    if (!el) continue;
+    if (el.getBoundingClientRect().top <= 160) {
+      currentId = item.id;
+    }
+  }
+  activeSection.value = currentId;
+}
+
 onMounted(() => {
   flowTimer = setInterval(
     () => (flowIdx.value = (flowIdx.value + 1) % flow.length),
@@ -221,14 +250,20 @@ onMounted(() => {
     () => (shotIdx.value = (shotIdx.value + 1) % 2),
     7000,
   );
+  updateActiveSection();
+  window.addEventListener("scroll", updateActiveSection, { passive: true });
+  window.addEventListener("resize", updateActiveSection, { passive: true });
 });
 onBeforeUnmount(() => {
   clearInterval(flowTimer);
   clearInterval(shotTimer);
+  window.removeEventListener("scroll", updateActiveSection);
+  window.removeEventListener("resize", updateActiveSection);
 });
 
 function go(id: string) {
   menuOpen.value = false;
+  activeSection.value = id;
   document
     .getElementById(id)
     ?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -243,10 +278,15 @@ function go(id: string) {
         <RouterLink to="/" class="home-link" aria-label="SajiTepat"
           ><Logo :size="34" animated /></RouterLink>
         <nav class="links" :class="{ open: menuOpen }">
-          <a href="#fitur" @click.prevent="go('fitur')">Fitur</a>
-          <a href="#cara-kerja" @click.prevent="go('cara-kerja')">Cara kerja</a>
-          <a href="#tampilan" @click.prevent="go('tampilan')">Tampilan</a>
-          <a href="#faq" @click.prevent="go('faq')">FAQ</a>
+          <a
+            v-for="item in navItems"
+            :key="item.id"
+            :href="'#' + item.id"
+            :class="{ active: activeSection === item.id }"
+            :aria-current="activeSection === item.id ? 'location' : undefined"
+            @click.prevent="go(item.id)"
+            >{{ item.label }}</a
+          >
           <div class="nav-cta-mobile">
             <template v-if="auth.isLoggedIn"
               ><RouterLink to="/dashboard" class="btn btn-primary btn-block"
@@ -594,8 +634,20 @@ function go(id: string) {
 
     <footer class="foot">
       <div class="wrap foot-in">
-        <Logo :size="28" />
-        <span class="muted small">© 2026 Opsionalll x Piforrr</span>
+        <div class="foot-top">
+          <Logo :size="28" />
+          <div class="foot-contact">
+            <a class="foot-link" href="mailto:sajitepat@gmail.com">
+              <Mail :size="15" /> sajitepat@gmail.com
+            </a>
+            <a class="foot-link" href="tel:+62881080811110">
+              <Phone :size="15" /> +62881080811110
+            </a>
+          </div>
+        </div>
+        <div class="foot-bottom muted small">
+          © 2026 SajiTepat · Opsionalll. Dilindungi hak cipta.
+        </div>
       </div>
     </footer>
   </div>
@@ -641,17 +693,34 @@ function go(id: string) {
 }
 .links {
   display: flex;
-  gap: 24px;
+  gap: 6px;
   margin-left: 12px;
 }
 .links a {
   color: var(--ink-2);
   font-weight: 600;
   font-size: 0.93rem;
+  padding: 8px 14px;
+  border-radius: 10px;
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease;
 }
 .links a:hover {
   color: var(--brand);
+  background: rgba(30, 122, 78, 0.06);
   text-decoration: none;
+}
+.links a.active {
+  color: var(--brand-700);
+  background: var(--brand-50);
+  font-weight: 700;
+}
+#fitur,
+#cara-kerja,
+#tampilan,
+#faq {
+  scroll-margin-top: 68px;
 }
 .nav-cta {
   margin-left: auto;
@@ -1455,16 +1524,45 @@ function go(id: string) {
   font-size: 1.05rem;
 }
 .foot {
-  padding: 28px 0;
+  padding: 28px 0 22px;
   border-top: 1px solid var(--line);
   background: #fffdf9;
 }
 .foot-in {
   display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.foot-top {
+  display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: 16px 24px;
   flex-wrap: wrap;
+}
+.foot-contact {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.foot-bottom {
+  padding-top: 14px;
+  border-top: 1px solid var(--line-2);
+  text-align: center;
+}
+.foot-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.foot-link:hover {
+  color: var(--brand);
+  text-decoration: underline;
 }
 
 /* ---------- responsif ---------- */
@@ -1521,7 +1619,7 @@ function go(id: string) {
     display: flex;
   }
   .links a {
-    padding: 10px 0;
+    padding: 10px 14px;
   }
   .nav-cta {
     display: none;
@@ -1609,6 +1707,16 @@ function go(id: string) {
   }
   .show-art {
     min-height: 0;
+  }
+  .foot-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .foot-contact {
+    align-items: flex-start;
+  }
+  .foot-bottom {
+    text-align: left;
   }
 }
 @media (prefers-reduced-motion: reduce) {
