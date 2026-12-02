@@ -231,7 +231,7 @@ func otpMessage(email, purpose, code string, ttl time.Duration) mailer.Message {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f6f3ec">%[2]s</div>
 <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#f6f3ec"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="max-width:480px">
-<tr><td style="padding:0 4px 16px;font-size:22px;font-weight:700;letter-spacing:-0.3px"><span style="color:#0f5135">Saji</span><span style="color:#e8743b">Tepat</span></td></tr>
+<tr><td style="padding:0 4px 16px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td valign="middle" style="padding-right:10px"><img src="https://sajitepat.web.id/logo.png" width="32" height="32" alt="" style="display:block;border:0;outline:none;text-decoration:none;width:32px;height:32px"></td><td valign="middle" style="font-size:22px;font-weight:700;letter-spacing:-0.3px;line-height:1"><span style="color:#0f5135">Saji</span><span style="color:#e8743b">Tepat</span></td></tr></table></td></tr>
 <tr><td style="background:#ffffff;border:1px solid #e7e1d4;border-radius:18px;overflow:hidden">
 <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
 <tr><td style="height:6px;background:#0f5135;font-size:0;line-height:0">&nbsp;</td></tr>

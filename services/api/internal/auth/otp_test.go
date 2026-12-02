@@ -22,6 +22,9 @@ func TestOTPMessage(t *testing.T) {
 		if !strings.Contains(m.HTML, "Berlaku 10 menit") {
 			t.Errorf("%s: masa berlaku hilang", purpose)
 		}
+		if !strings.Contains(m.HTML, "https://sajitepat.web.id/logo.png") {
+			t.Errorf("%s: logo SajiTepat hilang dari header email", purpose)
+		}
 		// Simpan pratinjau bila diminta: SAJI_EMAIL_PREVIEW=<folder> go test ./internal/auth
 		if dir := os.Getenv("SAJI_EMAIL_PREVIEW"); dir != "" {
 			_ = os.WriteFile(dir+"/email_"+purpose+".html", []byte(m.HTML), 0o644)
